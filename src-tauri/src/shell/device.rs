@@ -22,8 +22,9 @@ use super::system_clipboard::{Cleared, SystemClipboard};
 /// output, the clock, the passing of time, the generator of random numbers, whether an installer
 /// put the app on the device, the install of an update with the opening of the app again, the
 /// setting of how dates and numbers are written, the system's store of secrets, the directory of
-/// the device store, the device's name, the system's clipboard, the system's opener of addresses
-/// and of folders, and the system's file picker and save panel.
+/// the device store, the device's name, the system's clipboard, the system's opener of addresses, the
+/// system's file picker and save panel, the directory of what the app may lose, the person's folder
+/// for downloads, and the showing of a file in its folder.
 pub trait Device: Send + Sync + 'static {
     /// The directory that holds the app's log file. `None` leaves it to the system's own place
     /// for an app's logs.

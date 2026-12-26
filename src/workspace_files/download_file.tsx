@@ -19,8 +19,8 @@ export interface Downloading {
   readonly buttonOf: (file: File) => ReactNode;
 }
 
-/** The downloads of the files of the workspace whose ID is `workspace`. */
-export function useDownloading(workspace: string): Downloading {
+/** The downloads of the files of the workspace whose ID is `workspace`. `onGone` takes a file of which the API says that it is gone. */
+export function useDownloading(workspace: string, onGone: (file: File) => void): Downloading {
   const { downloads, begin, resume, stop } = useDownloads();
   const mayDownload = useMaySend()(CONTENT);
   const downloadOf = ({ id }: File): Download | null => downloads.get(idOf(id)) ?? null;
@@ -34,7 +34,9 @@ export function useDownloading(workspace: string): Downloading {
       <DownloadButton
         name={file.name}
         download={downloadOf(file)}
-        onDownload={() => begin(id, { request, name: file.name, size: file.size_bytes })}
+        onDownload={() =>
+          begin(id, { request, name: file.name, size: file.size_bytes, onGone: () => onGone(file) })
+        }
         onStop={() => stop(id)}
         onResume={() => resume(id)}
       />

@@ -17,32 +17,14 @@ use super::transfers::{Latest, OwnFailure, dialog, tells, under_way};
 use crate::contract::FromObject;
 use crate::contract::requests::UploadRequest;
 
-/// The extensions of the kinds of file that the API takes, each by the media type under which the
-/// copy documents its download.
-pub const EXTENSIONS: [(&str, &[&str]); 11] = [
-    ("application/pdf", &["pdf"]),
-    (
-        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-        &["pptx"],
-    ),
-    (
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        &["xlsx"],
-    ),
-    (
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        &["docx"],
-    ),
-    ("image/gif", &["gif"]),
-    ("image/jpeg", &["jpg", "jpeg"]),
-    ("image/png", &["png"]),
-    ("image/webp", &["webp"]),
-    ("text/csv", &["csv"]),
-    ("text/markdown", &["md"]),
-    ("text/plain", &["txt"]),
+/// The extensions of the kinds of file that the API takes: of each media type under which the copy
+/// documents the download of a file, in the order of their names.
+const EXTENSIONS: [&str; 12] = [
+    "pdf", "pptx", "xlsx", "docx", "gif", "jpg", "jpeg", "png", "webp", "csv", "md", "txt",
 ];
 
-/// The file that the person chose last, until an upload takes it.
+/// The file that the person chose last, until an upload takes it. A thread that panicked while it held
+/// the lock left it whole, since each change of it is one step.
 #[derive(Default)]
 pub struct Uploads(Mutex<Latest>);
 
@@ -81,7 +63,7 @@ pub enum UploadFailure {
 /// # Errors
 ///
 /// Fails, as [`ChooseFailure::Unreadable`], where the file can't be read, of which the log gets the
-/// line `file.unreadable`, at `warn`, with the kind of the failure.
+/// line `file.unreadable`, at `error`, with the kind of the failure.
 #[tauri::command]
 pub async fn choose_file<R: Runtime>(
     app: AppHandle<R>,
@@ -90,11 +72,7 @@ pub async fn choose_file<R: Runtime>(
 ) -> Result<Option<ChosenFile>, ChooseFailure> {
     let kinds = Kinds {
         words,
-        extensions: EXTENSIONS
-            .iter()
-            .flat_map(|(_, each)| *each)
-            .copied()
-            .collect(),
+        extensions: EXTENSIONS.to_vec(),
     };
     let Some(path) = dialog(&app, move |device| device.choose_file(&window, kinds)).await else {
         return Ok(None);
@@ -128,15 +106,17 @@ pub async fn upload<R: Runtime>(
     let sends = {
         let app = app.clone();
         async move {
-            let file = file_at(&app, path, tells(&app, transfer))
-                .await
-                .map_err(|()| unreadable())?;
+            let read = file_at(&app, path, tells(&app, transfer)).await;
+            let file = Arc::new(read.map_err(|()| unreadable())?);
             let device = Arc::clone(app.state::<Arc<dyn Device>>().inner());
             let log = Arc::clone(app.state::<Arc<Log>>().inner());
             app.state::<Sender>()
-                .upload(&request.0, &Arc::new(file), &device, &log)
+                .upload(&request.0, &file, &device, &log)
                 .await
-                .map_err(UploadFailure::Sent)
+                .map_err(|failure| match failure {
+                    SendFailure::NoAnswer if file.is_lost() => unreadable(),
+                    failure => UploadFailure::Sent(failure),
+                })
         }
     };
     under_way(&app, transfer, sends)
@@ -145,7 +125,7 @@ pub async fn upload<R: Runtime>(
 }
 
 /// The file at `path`, whose upload tells `tells` how far it is, read where the async runtime puts
-/// blocking work. Where it can't be read, the log gets the line `file.unreadable`, at `warn`, with
+/// blocking work. Where it can't be read, the log gets the line `file.unreadable`, at `error`, with
 /// the kind of the failure and nothing of the path (SEC-11).
 async fn file_at<R: Runtime>(
     app: &AppHandle<R>,
@@ -157,6 +137,6 @@ async fn file_at<R: Runtime>(
         .unwrap_or_else(|error| Err(FailureKind::of(&error)))
         .map_err(|kind| {
             app.state::<Arc<Log>>()
-                .warn("file.unreadable", &[("kind", kind.name())]);
+                .error("file.unreadable", &[("kind", kind.name())]);
         })
 }

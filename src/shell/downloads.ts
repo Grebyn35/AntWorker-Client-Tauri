@@ -31,6 +31,13 @@ export interface DownloadableFile {
   readonly request: DownloadRequest;
   readonly name: string;
   readonly size: number;
+  /** Has the area take the file from what it holds, since the API says that it is gone (UI-06). */
+  readonly onGone: () => void;
+}
+
+/** Whether `failure` says that the file is gone: a refusal of a code of an area's that ends so. */
+function saysGone(failure: DownloadFailure): boolean {
+  return failure.kind === 'refusal' && failure.code.endsWith('.not_found');
 }
 
 /** The downloads that the window holds, by the ID that the API gave each file. */
@@ -140,6 +147,9 @@ export class HeldDownloads implements Transfers {
           const broke = failure.kind === 'broke' || (resumed && failure.kind === 'no_answer');
           this.hold(id, broke ? { ...held, broke } : null);
           saidFailed(file.name, failure);
+          if (saysGone(failure)) {
+            file.onGone();
+          }
         }
       },
     );

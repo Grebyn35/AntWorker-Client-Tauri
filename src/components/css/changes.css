@@ -205,13 +205,14 @@
   .scroll-shadow.scroll-shadow--fade.scroll-shadow--horizontal[data-scroll-shadow-mode="auto"][data-left-scroll="false"][data-right-scroll="false"] {
     animation: none;
   }
-  /* The line between two rows of a menu, as `App-06-Files-states.dc.html` draws it: the kit's
-     stylesheet has no rule of one. */
-  :is(.menu, .dropdown__menu) > .separator {
-    margin: 4px 0;
-    border: 0;
-    border-top: 1px solid var(--line);
-  }
+}
+
+/* The line between two rows of a menu, as `App-06-Files-states.dc.html` draws it: the kit's
+   stylesheet has no rule of one. */
+:is(.menu, .dropdown__menu) > .separator {
+  margin: 4px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
 }
 
 /* While the system asks for more contrast (`prefers-contrast: more`), as the components' spec says

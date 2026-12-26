@@ -40,6 +40,28 @@ fn shell_111_the_window_gets_the_number_the_name_and_the_size_of_the_file_and_no
     }
 }
 
+/// The extensions of a file of the media type `media`.
+///
+/// # Panics
+///
+/// Panics where the copy documents a media type that this names none of.
+fn extensions_of(media: &str) -> &'static [&'static str] {
+    match media {
+        "application/pdf" => &["pdf"],
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation" => &["pptx"],
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" => &["xlsx"],
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document" => &["docx"],
+        "image/gif" => &["gif"],
+        "image/jpeg" => &["jpg", "jpeg"],
+        "image/png" => &["png"],
+        "image/webp" => &["webp"],
+        "text/csv" => &["csv"],
+        "text/markdown" => &["md"],
+        "text/plain" => &["txt"],
+        _ => panic!("no extension of {media}"),
+    }
+}
+
 #[test]
 fn shell_111_the_picker_offers_the_kinds_of_file_that_the_copy_documents_under_the_windows_words() {
     let started = started();
@@ -55,19 +77,11 @@ fn shell_111_the_picker_offers_the_kinds_of_file_that_the_copy_documents_under_t
 
     assert_eq!(asked(&started), Ok(Value::Null));
 
-    let named: BTreeSet<&str> = client::EXTENSIONS.iter().map(|(media, _)| *media).collect();
-    assert_eq!(named, documented);
-    let extensions: Vec<&str> = client::EXTENSIONS
+    let extensions: Vec<&str> = documented
         .iter()
-        .flat_map(|(_, each)| *each)
+        .flat_map(|media| extensions_of(media))
         .copied()
         .collect();
-    assert_eq!(
-        extensions,
-        [
-            "pdf", "pptx", "xlsx", "docx", "gif", "jpg", "jpeg", "png", "webp", "csv", "md", "txt"
-        ]
-    );
     assert_eq!(started.device.offered(), [("Files".to_owned(), extensions)]);
 }
 
@@ -86,7 +100,7 @@ fn shell_111_a_file_that_cant_be_read_fails_as_unreadable_with_a_line_that_holds
     }
 
     let lines = started.wait_for_lines("file.unreadable", 2);
-    assert_eq!(lines[0]["level"], "warn");
+    assert_eq!(lines[0]["level"], "error");
     assert_eq!(lines[0]["kind"], "NotFound");
     assert!(!started.log_text().contains("secret plans"));
 }

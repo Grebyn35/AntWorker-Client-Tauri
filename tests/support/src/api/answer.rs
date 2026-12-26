@@ -5,7 +5,7 @@ use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::sync::Mutex;
 
-use super::{Cut, Events, HELD, Received, Reply, State, events, locked, request, trace};
+use super::{Cut, Events, HELD, Received, Reply, State, copy, events, locked, request, trace};
 use crate::try_for;
 
 /// Keeps `received`, an open of the stream apart from the other requests, and gives its reply: of a
@@ -43,6 +43,19 @@ fn reply_to(received: Received, state: &Mutex<State>) -> Reply {
     })
 }
 
+/// Whether the next reply to the operation of `received` is one of [`Reply::before_the_body`].
+fn is_answered_early(received: &Received, state: &Mutex<State>) -> bool {
+    let sent = copy::operation(&received.method, &received.path);
+    sent.is_some_and(|(operation, _)| {
+        let state = locked(state);
+        let next = state
+            .replies
+            .get(&operation.name)
+            .and_then(|replies| replies.first());
+        next.is_some_and(|reply| reply.before_the_body)
+    })
+}
+
 /// Takes the request on `stream`, keeps it, and answers it as the stand-in's state says, with the
 /// reply that [`reply_to`] gives, which gives the request's trace ID as [`TRACE_ID`](super::TRACE_ID) says. Of a
 /// reply that [`Reply::stalled_in_body`] or [`Reply::closed_in_body`] gives, it sends the head and
@@ -53,7 +66,8 @@ pub fn answer(mut stream: TcpStream, state: &Mutex<State>) {
     if !stream.peek(&mut [0]).is_ok_and(|read| read > 0) {
         return;
     }
-    let Some(received) = request::read(&mut stream) else {
+    let read = request::read(&mut stream, |head| is_answered_early(head, state));
+    let Some(received) = read else {
         locked(state)
             .refused
             .push("bytes that are no whole request of HTTP/1.1".to_owned());

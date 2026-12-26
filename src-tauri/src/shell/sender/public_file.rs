@@ -20,7 +20,7 @@ const FILES: [&str; 2] = [
 ];
 
 /// A public file, by the path that an answer gave it, which is the path of an operation of [`FILES`]
-/// ([`Served::at`]), and so no signed address, which a private file's `content_url` is. It is read from
+/// ([`Served::at`]), and so no signed URL, which a private file's `content_url` is. It is read from
 /// a text alone.
 pub struct PublicFile(Served);
 

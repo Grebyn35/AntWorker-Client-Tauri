@@ -76,7 +76,8 @@ struct Progress {
 
 /// Opens the dialog of the system's that `opens` asks the device for, on the thread that runs the
 /// window, from which each system opens its own, and gives the path that the person chose, or `None`
-/// where they chose none.
+/// where they chose none. Where that thread takes no ask, as once the app ends, the log gets the line
+/// `dialog.unopened`, at `error`, with the kind of the failure, and this gives `None`.
 pub async fn dialog<R: Runtime>(
     app: &AppHandle<R>,
     opens: impl FnOnce(&dyn Device) -> Choice + Send + 'static,
@@ -84,24 +85,35 @@ pub async fn dialog<R: Runtime>(
     let (tell, told) = oneshot::channel();
     let device = Arc::clone(app.state::<Arc<dyn Device>>().inner());
     // Where the command is gone, nobody waits for the dialog.
-    app.run_on_main_thread(move || drop(tell.send(opens(device.as_ref()))))
-        .ok()?;
-    told.await.ok()?.await
+    let asked = app.run_on_main_thread(move || drop(tell.send(opens(device.as_ref()))));
+    let choice = match asked {
+        Ok(()) => told.await.map_err(|error| FailureKind::of(&error)),
+        Err(error) => Err(FailureKind::of(&error)),
+    };
+    match choice {
+        Ok(choice) => choice.await,
+        Err(kind) => {
+            let log = app.state::<Arc<Log>>();
+            log.error("dialog.unopened", &[("kind", kind.name())]);
+            None
+        }
+    }
 }
 
-/// Ends the transfer that the window numbered `transfer`, where it is under way, and drops what the
-/// shell keeps of one that broke.
+/// Ends the transfer that the window numbered `transfer`, where it is under way, but for a download
+/// whose file takes its place, and drops what the shell keeps of one that broke. The try that was under
+/// way leaves no line of the log (SHELL-026).
 #[tauri::command]
 pub fn stop_transfer(
     transfers: State<'_, Transfers>,
     downloads: State<'_, Downloads>,
     transfer: u32,
 ) {
-    let ends = transfers.0.lock().held().remove(&transfer);
-    if let Some(ends) = ends {
+    if downloads.stop(transfer)
+        && let Some(ends) = transfers.0.lock().held().remove(&transfer)
+    {
         ends.abort();
     }
-    downloads.forget(transfer);
 }
 
 /// What tells the window how far the transfer `transfer` is, by the message [`TRANSFER`]. Where the

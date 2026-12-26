@@ -35,9 +35,10 @@
 //!
 //! The operations that [`paths::Operation::window`] names, those of [`paths::Operation::upload`],
 //! whose body is a file that the person chose, and those of [`paths::Operation::download`], whose
-//! answer is a file that the shell saves, are those that the window sends through the shell. Each has a request of its own type, of the parameters of its path
-//! and its query, its body, and the `etag` of `If-Match`, each where it takes it, and the shell reads the
-//! body of each of its answers that is no problem into the type that the copy gives that status.
+//! answer is a file that the shell saves, are those that the window sends through the shell. Each has a
+//! request of its own type, of the parameters of its path and its query, the `etag` of `If-Match`, and,
+//! but of an upload, its body, each where it takes it. The shell reads the body of each answer that is no
+//! problem, but a download's, into the type that the copy gives its status.
 //! The shell's types read each struct and each union of the copy, in the window's request and in
 //! an answer's body, from an object alone, where serde reads one from a list too, and each `enum`
 //! from a text alone, where serde reads one from an object whose one field names its value too, as

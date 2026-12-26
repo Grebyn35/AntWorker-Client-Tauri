@@ -25,8 +25,8 @@ function rounded(count: number, { decimals }: Unit): number {
 }
 
 /**
- * Writes `bytes`, the size of a file, in the largest unit of which it is at least 1 once it is
- * rounded: as `512 B` and `48 KB`, whole, and as `1.2 MB` and `3.4 GB`, to one decimal, or whole
+ * Writes `bytes`, the size of a file, in a unit up to a thousand of it once the number is rounded,
+ * and from there in the next: as `512 B` and `48 KB`, whole, and as `1.2 MB` and `3.4 GB`, to one decimal, or whole
  * where the decimal is 0. A unit is a thousand of the one before, and gigabytes are the largest.
  */
 export function formatSize(bytes: number): string {

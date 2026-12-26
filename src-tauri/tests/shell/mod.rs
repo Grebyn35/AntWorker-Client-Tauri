@@ -3,6 +3,7 @@
 mod address;
 mod answers;
 mod bounds;
+mod broken_downloads;
 mod canvas;
 mod choice_of_a_file;
 mod choices;
@@ -42,6 +43,7 @@ mod traceparent;
 mod tries;
 mod unsent;
 mod update;
+mod upload_tries;
 mod uploads;
 mod window_line;
 mod zoom;

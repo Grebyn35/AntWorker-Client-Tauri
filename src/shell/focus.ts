@@ -14,6 +14,9 @@ const nowhere = (): boolean => document.activeElement === null || document.activ
 const dialogOf = (element: Element | null): Element | null =>
   element?.closest('[role="dialog"], [role="alertdialog"]:not([role="region"] *)') ?? null;
 
+/** What finds the dialog, a confirmation among them, or the menu that an element stands in. */
+const OVERLAY = '[role="dialog"], [role="alertdialog"], [role="menu"]';
+
 /** The focus that a button of a screen took with it as it went, which the screen holds for the next element. */
 export interface LostFocus {
   /** Whether a button went with focus, which no element has held since but in a dialog over where it stood. */
@@ -103,24 +106,52 @@ function onceGone(dialog: Element, then: () => void): () => void {
 
 /**
  * The ref of a button that is drawn and goes with the component that calls this: it tells `focus`
- * where the button goes while it holds focus, or while `opened`, where one is given, holds that a
- * dialog that the button opened holds it, which can't give it back.
+ * where the button goes while it holds focus.
  */
-export function useLosesFocus(
-  { lose }: LostFocus,
-  opened?: RefObject<boolean>,
-): RefObject<HTMLButtonElement | null> {
+export function useLosesFocus({ lose }: LostFocus): RefObject<HTMLButtonElement | null> {
   const button = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     const drawn = button.current;
     // React cleans up before it takes the button from the page, which is when the button still holds focus.
     return () => {
-      if (drawn !== null && (drawn === document.activeElement || opened?.current === true)) {
+      if (drawn !== null && drawn === document.activeElement) {
         lose(drawn);
       }
     };
-  }, [lose, opened]);
+  }, [lose]);
   return button;
+}
+
+/**
+ * Has `give` give focus on once the dialog or the menu that is open while `isOpen` has closed, or has
+ * gone with what drew it, where the element that `opener` holds as it opens, what opened it, has gone
+ * from the page by then (UI-10). React Aria gives focus back to one that is still there, and otherwise
+ * to what it finds, such as a cell of the table that the element stood in.
+ */
+export function useGivesFocusOn(isOpen: boolean, opener: RefObject<Element | null>, give: () => void): void {
+  const gives = useRef(give);
+  useLayoutEffect(() => {
+    gives.current = give;
+  });
+  useLayoutEffect(() => {
+    if (!isOpen) {
+      return undefined;
+    }
+    const opened = opener.current;
+    return () => {
+      const closes = document.activeElement?.closest(OVERLAY);
+      const then = (): void => {
+        if (!opened?.isConnected) {
+          gives.current();
+        }
+      };
+      if (closes) {
+        onceGone(closes, then);
+      } else {
+        requestAnimationFrame(then);
+      }
+    };
+  }, [isOpen, opener]);
 }
 
 /**

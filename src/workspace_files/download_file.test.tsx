@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect, test } from 'vitest';
 import { tabTo } from '../../tests/window/controls';
-import { comes, downloadsOf, holdsDownloads, PLACE } from '../../tests/window/downloads';
+import { comes, downloadsOf, type Ends, holdsDownloads, PLACE } from '../../tests/window/downloads';
 import {
   ACME_AS_A_MEMBER,
   fileFrame,
@@ -13,16 +13,29 @@ import {
   filesShown,
   LOGO,
   menuButtonOf,
+  NO_SUCH_FILE,
   REPORT,
   rowOf,
   sends,
 } from '../../tests/window/files';
+import { toastOf } from '../../tests/window/page';
+import type { StandInShell } from '../../tests/window/shell';
+import { reduceMotion } from '../../tests/window/system';
 import { ACME } from '../../tests/window/workspaces';
 import type { File } from '../contract';
 
 /** The button of `file`'s row whose name starts with `word`, or `null` where it has none. */
 function buttonOf(word: 'Download' | 'Stop downloading' | 'Resume downloading', { name }: File) {
   return screen.queryByRole('button', { name: `${word} ${name}` });
+}
+
+/** The list of the report and the logo, whose rows go at once, on which the download of the report is under way. */
+async function downloadingTheReport(): Promise<{ readonly shell: StandInShell; readonly ends: Ends }> {
+  const shell = await filesOfTwo();
+  const ends = holdsDownloads(shell, PLACE);
+  reduceMotion();
+  await userEvent.click(buttonOf('Download', REPORT) as HTMLElement);
+  return { shell, ends };
 }
 
 test('workspace_files_025_each_row_has_the_button_that_downloads_its_file_for_a_member_too', async () => {
@@ -65,9 +78,7 @@ test('workspace_files_025_a_press_downloads_the_file_with_its_name_and_its_size'
 });
 
 test('workspace_files_025_the_files_row_shows_its_download_stops_it_and_resumes_one_that_broke', async () => {
-  const shell = await filesOfTwo();
-  const ends = holdsDownloads(shell, PLACE);
-  await userEvent.click(buttonOf('Download', REPORT) as HTMLElement);
+  const { shell, ends } = await downloadingTheReport();
 
   await comes(shell, 0, 58);
 
@@ -81,9 +92,7 @@ test('workspace_files_025_the_files_row_shows_its_download_stops_it_and_resumes_
 });
 
 test('workspace_files_025_a_file_that_is_deleted_meanwhile_is_saved_all_the_same', async () => {
-  const shell = await filesOfTwo();
-  const ends = holdsDownloads(shell, PLACE);
-  await userEvent.click(buttonOf('Download', REPORT) as HTMLElement);
+  const { shell, ends } = await downloadingTheReport();
 
   await sends(shell, fileFrame('file.deleted', REPORT));
   await filesShown(1);
@@ -91,4 +100,13 @@ test('workspace_files_025_a_file_that_is_deleted_meanwhile_is_saved_all_the_same
 
   expect(screen.getByRole('alertdialog', { name: 'Q3.pdf saved' })).toBeDefined();
   expect(shell.inputsOf('stop_transfer')).toEqual([]);
+});
+
+test('workspace_files_025_a_file_of_which_the_api_says_that_it_is_gone_leaves_the_list_as_its_download_is_refused', async () => {
+  const { ends } = await downloadingTheReport();
+
+  await ends.failed(0, { ...NO_SUCH_FILE, errors: [], trace_id: '0'.repeat(32) });
+
+  expect(toastOf("Couldn't download Q3 report.pdf")).toBeDefined();
+  expect(filesNow()).toEqual(['logo.png']);
 });

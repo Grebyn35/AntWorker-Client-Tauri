@@ -173,7 +173,11 @@ test('shell_122_a_file_that_can_t_be_read_is_an_alert_until_the_person_picks_aga
   const said = await within(uploadDialog()).findByRole('alert');
   expect(said.textContent).toBe("That file can't be read. Choose another.");
   expect(dialogsButton('Upload')).toHaveProperty('disabled', true);
-  picks(shell, BUDGET);
-  await chooses(BUDGET);
+  const picked = deferred<ChosenFile | null>();
+  shell.answer('choose_file', () => picked.promise);
+  await userEvent.click(dialogsButton('Choose a file'));
   expect(within(uploadDialog()).queryByRole('alert')).toBeNull();
+  await act(async () => picked.resolve(BUDGET));
+  expect(within(uploadDialog()).queryByRole('alert')).toBeNull();
+  expect(within(uploadDialog()).getByText('budget.xlsx')).toBeDefined();
 });

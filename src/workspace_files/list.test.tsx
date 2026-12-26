@@ -32,7 +32,13 @@ import {
   searchFor,
 } from '../../tests/window/files';
 import { changeTheSearch, FAILURES } from '../../tests/window/list';
-import { expectAccessible, expectNoBars, expectRightUnder, expectStillBars } from '../../tests/window/page';
+import {
+  expectAccessible,
+  expectNoBars,
+  expectRightBeside,
+  expectRightUnder,
+  expectStillBars,
+} from '../../tests/window/page';
 import { columnsOf } from '../../tests/window/workspace_page';
 import { followRegion } from '../components';
 
@@ -42,6 +48,13 @@ const COLUMNS = ['Name', 'Size', 'Added by', 'Added', 'Visibility', 'Actions'];
 /** The table of the files. */
 function table(): HTMLElement {
   return screen.getByRole('grid', { name: 'Files' });
+}
+
+/** Fails unless the table's foot, which holds `Load more`, stands right under its rows. */
+function expectTheFootUnderTheRows(): void {
+  const foot = screen.getByRole('button', { name: 'Load more' }).closest('.table__footer');
+  const rows = screen.getByRole('grid', { name: 'Files' }).closest('.table__scroll-container');
+  expectRightUnder(foot as Element, rows as Element);
 }
 
 test('workspace_files_002_the_page_shows_its_title_over_a_row_of_each_file_in_the_answers_order', async () => {
@@ -73,6 +86,8 @@ test('workspace_files_004_while_the_files_are_read_the_page_shows_its_title_over
   expect(within(loading).getAllByRole('rowheader', { name: 'Loading' })).toHaveLength(3);
   expectStillBars(screen.getByRole('main'));
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Files');
+  const [field] = screen.getByRole('main').querySelectorAll('.skeleton');
+  expectRightUnder(field as Element, screen.getByRole('heading', { level: 1 }).parentElement as Element);
   expect(screen.queryByRole('searchbox')).toBeNull();
   expect(screen.queryByRole('button')).toBeNull();
   await expectAccessible(screen.getByRole('main'));
@@ -115,7 +130,7 @@ test('workspace_files_005_load_more_adds_the_next_page_read_with_the_search_and_
   expect(document.querySelector('.table__footer')).toBeNull();
   await searchFor('o');
   const more = await screen.findByRole('button', { name: 'Load more' });
-  expect(more.closest('.table__footer')).not.toBeNull();
+  expectTheFootUnderTheRows();
 
   await pressByKey(more);
 
@@ -133,7 +148,10 @@ test('workspace_files_006_a_change_of_the_search_reads_the_first_page_with_it_an
 
   await searchFor('logo');
 
-  expect(screen.getByText('Searching').closest('[role="status"]')).not.toBeNull();
+  expectRightBeside(
+    field().closest('.search-field') as Element,
+    screen.getByText('Searching').closest('[role="status"]') as Element,
+  );
   expect(filesNow()).toEqual(['Q3 report.pdf', 'logo.png']);
   await act(async () => shell.answerWaiting(FILES, filesRead(LOGO)));
   expect(await filesShown(1)).toEqual(['logo.png']);
@@ -174,7 +192,7 @@ test('workspace_files_007_a_page_with_no_file_that_has_a_next_one_stands_as_the_
 
   const more = await screen.findByRole('button', { name: 'Load more' });
 
-  expect(more.closest('.table__footer')).not.toBeNull();
+  expectTheFootUnderTheRows();
   expect(fileRows()).toEqual([]);
   expect(screen.queryByText('No files yet')).toBeNull();
   await userEvent.click(more);

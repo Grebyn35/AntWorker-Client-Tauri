@@ -4,7 +4,7 @@
 // held of one beside its row is that it was read, or that it is gone.
 
 import type { File, Frame } from '../contract';
-import { type List, type ListPage, type Moving, RowMoves, send } from '../shell';
+import { type List, type ListPage, type Moving, RowMoves, type SendFailure, send } from '../shell';
 
 /** The operation that reads the files of a workspace. */
 export const FILES = 'GET /v1/workspaces/{workspace_id}/files';
@@ -176,7 +176,7 @@ export class Live {
     }
   };
 
-  /** Reads the file `id`, whose row comes once its answer does, where the file isn't gone since. */
+  /** Reads the file `id`, whose row comes once its answer does, where the file isn't gone since, or goes where a page brought it meanwhile and the API says that it is gone. */
   private readFile(id: string): void {
     this.reading.add(id);
     send({
@@ -185,7 +185,12 @@ export class Live {
     })
       .then(
         ({ body }) => this.comes(id, body, false),
-        () => undefined,
+        (failure: SendFailure) => {
+          // After any other failure, the rows stay as they were.
+          if (failure.kind === 'refusal' && failure.code === 'files.not_found') {
+            this.deleted(id);
+          }
+        },
       )
       .finally(() => this.reading.delete(id));
   }

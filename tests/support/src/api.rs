@@ -43,6 +43,8 @@ pub struct Reply {
     cut: Option<Cut>,
     /// Whether the stand-in checks the reply against the copy when a test sets it.
     checked: bool,
+    /// Whether the stand-in answers once it read the request's head, and reads nothing of its body.
+    before_the_body: bool,
     /// Whether the stand-in holds the reply until a release lets it go ([`StandInApi::release`]).
     held: bool,
     /// The stream whose frames the stand-in sends after the reply's head, where the reply is the
@@ -171,6 +173,17 @@ impl Reply {
         Self { held: true, ..self }
     }
 
+    /// The reply, which the stand-in gives once it read the request's head, of whose body it reads
+    /// nothing, as an API may that turns a file away by its length. The request that the stand-in
+    /// keeps holds no body.
+    #[must_use]
+    pub fn before_the_body(self) -> Self {
+        Self {
+            before_the_body: true,
+            ..self
+        }
+    }
+
     /// The reply without its `Server-Timing`, and continuing no trace of the request's: the
     /// `trace_id` of its problem, where it is one of [`Reply::problem`] to which the test gives
     /// none, and of each frame of the stream's own, is [`TRACE_ID`]. A `Server-Timing` that the
@@ -219,6 +232,7 @@ impl Reply {
             closed: false,
             cut: None,
             checked: true,
+            before_the_body: false,
             held: false,
             events: None,
             continues: true,

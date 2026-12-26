@@ -57,7 +57,7 @@ function Percent({ percent, file }: { readonly percent: number; readonly file: s
 }
 
 /** The look of how far a file is, beside its name. */
-const HOW_FAR = 'shrink-0 whitespace-nowrap font-normal tabular-nums';
+const HOW_FAR = 'type-table shrink-0 whitespace-nowrap tabular-nums';
 
 /** The spinner of a file that goes or comes. */
 function Moving() {

@@ -34,7 +34,8 @@ pub enum Unanswered {
     Request,
     /// The answer's body ended before its end.
     Body,
-    /// The answer didn't end within [`super::ANSWER_WAIT`].
+    /// The answer didn't end within [`super::ANSWER_WAIT`], or nothing of a file went, or came, for as
+    /// long as [`super::patience::FILE_WAIT`] says.
     Waited,
     /// Another failure of reqwest's.
     Other,

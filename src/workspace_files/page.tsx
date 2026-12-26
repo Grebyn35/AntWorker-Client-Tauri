@@ -111,8 +111,9 @@ interface PlaceProps {
   readonly uploads: readonly Upload[];
   readonly downloading: Downloading;
   readonly clearSearch: () => void;
-  readonly onUpload: (() => void) | null;
-  readonly onDelete: ((file: File) => void) | null;
+  readonly onUpload: ((button: Element) => void) | null;
+  readonly onDelete: ((file: File, button: Element | null) => void) | null;
+  readonly giveFocus: () => void;
   readonly focus: ListFocus;
   readonly rowFocus: LostFocus;
 }
@@ -170,7 +171,7 @@ function noteOf({ list, shown, uploads, clearSearch, onUpload, focus, rowFocus }
  * files, over its foot (WORKSPACE_FILES-002, WORKSPACE_FILES-005, WORKSPACE_FILES-021), but where a
  * note ({@link noteOf}) has nothing to stand under, the note alone.
  */
-function Place({ workspace, moving, downloading, onDelete, ...of }: PlaceProps) {
+function Place({ workspace, moving, downloading, onDelete, giveFocus, ...of }: PlaceProps) {
   const { list, shown, uploads, focus, rowFocus } = of;
   const read = shown.kind === 'rows' ? shown : null;
   const files = read?.rows ?? NONE;
@@ -193,6 +194,7 @@ function Place({ workspace, moving, downloading, onDelete, ...of }: PlaceProps) 
           added={read?.added ?? null}
           addedRow={focus.addedRow}
           onDelete={onDelete}
+          giveFocus={giveFocus}
           focus={rowFocus}
           foot={(read?.next_cursor ?? null) === null ? undefined : foot}
         />
@@ -202,18 +204,12 @@ function Place({ workspace, moving, downloading, onDelete, ...of }: PlaceProps) 
   );
 }
 
-/** The page's title, beside the button that uploads a file, which `onUpload` answers, where there is one. */
-function Title({ onUpload = null }: { readonly onUpload?: (() => void) | null }) {
+/** The page's title, beside `children`. */
+function Title({ children }: { readonly children?: ReactNode }) {
   return (
     <header className="flex min-h-9 items-center justify-between gap-4">
       <h1 className="type-title m-0">{say.files}</h1>
-      {onUpload === null ? null : (
-        <span className="motion-fade-in flex">
-          <Button variant="primary" onPress={onUpload}>
-            {say.uploadFile}
-          </Button>
-        </span>
-      )}
+      {children}
     </header>
   );
 }
@@ -229,19 +225,24 @@ function WorkspaceFiles(workspace: { readonly id: string; readonly name: string 
   const [words, setWords] = useState('');
   const field = useRef<HTMLInputElement>(null);
   const focus = useListFocus(field);
-  const rowFocus = useLostFocus(() => field.current?.focus());
+  const giveFocus = (): void => field.current?.focus();
+  const rowFocus = useLostFocus(giveFocus);
   const uploading = useUploading(workspace, {
     onBegun: files.uploading,
     onUploaded: files.uploaded,
+    giveFocus,
   });
-  const downloading = useDownloading(workspace.id);
-  const deletion = useDeletion(workspace, (file) => {
-    if (field.current !== null) {
-      // The row whose menu opened the confirmation goes, so its button may not take focus back.
-      rowFocus.lose(field.current);
-    }
-    files.deleted(file);
-    toastDone(say.fileDeleted);
+  const downloading = useDownloading(workspace.id, files.deleted);
+  const deletion = useDeletion(workspace, {
+    onDeleted: (file) => {
+      if (field.current !== null) {
+        // The row whose menu opened the confirmation goes, so its button may not take focus back.
+        rowFocus.lose(field.current);
+      }
+      files.deleted(file);
+      toastDone(say.fileDeleted);
+    },
+    giveFocus,
   });
   const searchFor = (next: string): void => {
     setWords(next);
@@ -250,7 +251,7 @@ function WorkspaceFiles(workspace: { readonly id: string; readonly name: string 
   const clearSearch = (): void => {
     searchFor('');
     // The button that clears goes with what it stood in, so focus goes to the list's first control.
-    field.current?.focus();
+    giveFocus();
   };
   const { shown } = list;
   if (shown.kind === 'bars') {
@@ -263,7 +264,16 @@ function WorkspaceFiles(workspace: { readonly id: string; readonly name: string 
   }
   return (
     <>
-      <Title onUpload={uploading.ask} />
+      <Title>
+        {/* Fades in with the page's content, and not where the permission comes later. */}
+        <span className="motion-fade-in flex">
+          {uploading.ask === null ? null : (
+            <Button variant="primary" onPress={({ target }) => uploading.ask?.(target)}>
+              {say.uploadFile}
+            </Button>
+          )}
+        </span>
+      </Title>
       <div className="motion-fade-in flex flex-col gap-5">
         <div className="flex flex-wrap items-center gap-3">
           <SearchField aria-label={say.searchFiles} value={words} onChange={searchFor} className="w-[280px]">
@@ -286,6 +296,7 @@ function WorkspaceFiles(workspace: { readonly id: string; readonly name: string 
           clearSearch={clearSearch}
           onUpload={uploading.ask}
           onDelete={deletion.ask}
+          giveFocus={giveFocus}
           focus={focus}
           rowFocus={rowFocus}
         />

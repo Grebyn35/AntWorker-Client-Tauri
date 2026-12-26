@@ -75,7 +75,8 @@ pub const ANSWER_BOUND: usize = 4 * 1024 * 1024;
 
 /// How long the sender waits for an answer, from the start of a request's first try to the end
 /// of the answer's body, or to the end of its head for the open of the stream, whose body is the
-/// stream's (SHELL-024), before the request ends with no answer, and with no further try.
+/// stream's, and for a download, whose body is a file's (SHELL-024), before the request ends with no
+/// answer, and with no further try. An upload ends as [`patience::FILE_WAIT`] says.
 pub const ANSWER_WAIT: Duration = Duration::from_secs(30);
 
 /// The area's settings in the build's settings, `plugins.shell`.
@@ -126,7 +127,8 @@ pub enum SendFailure {
     Refusal(Refusal),
     /// No answer: the request reached no API, or its answer never came, as where the shell
     /// couldn't make its last try, the try reached no API or got no answer, or its answer, or the
-    /// head of the stream's, didn't end within [`ANSWER_WAIT`].
+    /// head of the stream's or of a download's, didn't end within [`ANSWER_WAIT`], or nothing of an
+    /// upload's file went for as long as [`patience::FILE_WAIT`] says.
     NoAnswer,
     /// An answer that is neither a refusal nor a success that the copy of the contract documents
     /// for the operation, which [`answer`] says the forms of.

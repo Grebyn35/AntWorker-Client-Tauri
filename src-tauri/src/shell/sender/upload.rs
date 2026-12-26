@@ -65,6 +65,8 @@ pub struct UploadFile {
     moved: AtomicU64,
     /// Whether a try broke, as [`UploadFile::broke`] says.
     broke: AtomicBool,
+    /// Whether a try found that the file can't be opened any more.
+    lost: AtomicBool,
     tells: Tells,
 }
 
@@ -90,6 +92,7 @@ impl UploadFile {
             modified: known.modified().ok(),
             moved: AtomicU64::new(0),
             broke: AtomicBool::new(false),
+            lost: AtomicBool::new(false),
             tells,
         })
     }
@@ -102,6 +105,12 @@ impl UploadFile {
     /// The file's size, in bytes.
     pub const fn size(&self) -> u64 {
         self.size
+    }
+
+    /// Whether a try of the upload couldn't be made, since the file can't be opened any more, as one of
+    /// a drive that the person took out.
+    pub fn is_lost(&self) -> bool {
+        self.lost.load(Ordering::SeqCst)
     }
 
     /// How many bytes went in all the tries of the upload.
@@ -132,7 +141,10 @@ impl UploadFile {
         let file = tauri::async_runtime::spawn_blocking(move || opened(&path))
             .await
             .map_err(|error| FailureKind::of(&error))?
-            .map_err(|error| FailureKind::of(&error.kind()))?;
+            .map_err(|error| {
+                self.lost.store(true, Ordering::SeqCst);
+                FailureKind::of(&error.kind())
+            })?;
         let (gives, pieces) = mpsc::channel(AHEAD);
         let size = self.size;
         let held_back = self.broke.load(Ordering::SeqCst);
@@ -259,7 +271,8 @@ impl Sender {
         if operation.content_disposition {
             parts["content_disposition"] = json!(attachment(&file.name));
         }
-        parts["file"] = json!({ "name": file.name, "size": file.size, "modified": modified });
+        // The key is the file's too, whose name the header holds.
+        parts["file"] = json!({ "size": file.size, "modified": modified });
         self.read_secrets(device, log).await;
         let taken = operation
             .idempotency_key

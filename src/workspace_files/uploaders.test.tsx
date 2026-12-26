@@ -1,4 +1,4 @@
-import { waitFor } from '@testing-library/dom';
+import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
@@ -35,7 +35,9 @@ import { FAILURES } from '../../tests/window/list';
 import { AVATAR_PATH, pictureBytes, pictureShownIn } from '../../tests/window/pictures';
 import type { StandInShell } from '../../tests/window/shell';
 import { opened } from '../../tests/window/start';
-import { SIDE_PROJECT } from '../../tests/window/workspaces';
+import { workspaceRead, workspaceUpdated } from '../../tests/window/window_frame_reads';
+import { BY_ID } from '../../tests/window/workspace_again';
+import { ACME, SIDE_PROJECT } from '../../tests/window/workspaces';
 
 /** The cell of the column `Added by` of the row at `at`. */
 function cellAt(at: number): HTMLElement {
@@ -71,7 +73,7 @@ test('workspace_files_003_the_uploaders_of_a_next_page_are_read_as_it_comes_and_
   await waitFor(() => expect(uploadersNow()).toEqual(['Olivia Owner']));
   shell.replies(MEMBER, memberRead(ADAM), memberRead(MIA));
 
-  await userEvent.click(document.querySelector('.table__footer button') as HTMLElement);
+  await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
 
   await waitFor(() =>
     expect(uploadersNow()).toEqual(['Olivia Owner', 'Adam Admin', 'Mia Member', 'Someone who left']),
@@ -97,7 +99,7 @@ test('workspace_files_003_where_the_read_of_an_uploader_failed_they_are_read_aga
   const shell = await filesWithNextPage([REPORT], filesRead(LOGO));
   await waitFor(() => expect(uploadersNow()).toEqual(['Olivia Owner']));
   shell.replies(MEMBER, { kind: 'no_answer' });
-  await userEvent.click(document.querySelector('.table__footer button') as HTMLElement);
+  await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
   await waitFor(() => expect(uploadersNow()).toEqual(['Olivia Owner', '']));
   shell.replies(FILE, fileRead(PLAN));
   shell.replies(MEMBER, { kind: 'waits' });
@@ -137,6 +139,31 @@ test('workspace_files_003_someone_who_left_the_workspace_reads_so_and_one_who_ma
   );
   await waitFor(() => expect(uploadersNow()).toEqual(['', 'Someone who left']));
   expect(without.requestsOf(MEMBER)).toEqual([]);
+});
+
+test('workspace_files_003_once_the_person_may_not_read_the_members_no_name_shows_and_nobody_is_read_until_they_may_again', async () => {
+  const shell = await bothNamed();
+  const { permissions } = ACME_WITH_FILES;
+  const without = permissions.filter((permission) => permission !== 'members.read');
+  shell.replies(
+    BY_ID,
+    workspaceRead({ ...ACME_WITH_FILES, permissions: without }),
+    workspaceRead({ ...ACME_WITH_FILES, permissions: without }),
+    workspaceRead(ACME_WITH_FILES),
+  );
+  shell.replies(MEMBER, { kind: 'waits' });
+  await sends(shell, memberFrame('member.updated', ADAM));
+
+  await sends(shell, workspaceUpdated(ACME.id));
+
+  await waitFor(() => expect(uploadersNow()).toEqual(['', '']));
+  await act(async () => shell.answerWaiting(MEMBER, memberRead(ADAM)));
+  await sends(shell, memberFrame('member.updated', ADAM), opened(true));
+  await settled();
+  expect(shell.requestsOf(MEMBER)).toHaveLength(3);
+  shell.replies(MEMBER, memberRead(OLIVIA), memberRead(ADAM, { name: 'Ada King' }));
+  await sends(shell, workspaceUpdated(ACME.id));
+  await waitFor(() => expect(uploadersNow()).toEqual(['Olivia Owner', 'Ada King']));
 });
 
 test('workspace_files_019_a_frame_that_names_an_uploader_has_them_read_again_and_one_that_names_another_doesnt', async () => {

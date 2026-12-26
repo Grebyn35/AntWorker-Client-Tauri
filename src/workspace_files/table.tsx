@@ -2,7 +2,7 @@
 // place (SHELL-092, WORKSPACE_FILES-002, WORKSPACE_FILES-004, `App-05-Files.dc.html`,
 // `App-06-Files-states.dc.html`).
 
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import {
   buttonVariants,
   Dropdown,
@@ -26,6 +26,7 @@ import {
   rowMotion,
   type Upload,
   UploadName,
+  useGivesFocusOn,
   useLosesFocus,
 } from '../shell';
 import type { Downloading } from './download_file';
@@ -102,10 +103,14 @@ function AddedBy({ uploader }: { readonly uploader: Uploader }) {
   }
 }
 
-/** What the menu of a file takes: the file, what `Delete` does, or `null` where the person may not, and what holds the focus that its button takes with it as its row goes. */
+/** What the menu of a file takes. */
 interface ActionsProps {
   readonly file: File;
-  readonly onDelete: (() => void) | null;
+  /** What `Delete` does, which takes the menu's button, or `null` where the person may not. */
+  readonly onDelete: ((button: Element | null) => void) | null;
+  /** Gives focus to the list's first control, as the row goes while the menu is open. */
+  readonly giveFocus: () => void;
+  /** What holds the focus that the menu's button takes with it as its row goes. */
   readonly focus: LostFocus;
 }
 
@@ -113,11 +118,13 @@ interface ActionsProps {
  * The menu of what the person may do with `file` beside its download, which its button opens: a public
  * file gives its link (WORKSPACE_FILES-014, WORKSPACE_FILES-026).
  */
-function Actions({ file: { name, visibility, content_url }, onDelete, focus }: ActionsProps) {
+function Actions({ file: { name, visibility, content_url }, onDelete, giveFocus, focus }: ActionsProps) {
   const button = useLosesFocus(focus);
+  const [isOpen, setOpen] = useState(false);
+  useGivesFocusOn(isOpen, button, giveFocus);
   const isPublic = visibility === 'public';
   return (
-    <Dropdown>
+    <Dropdown isOpen={isOpen} onOpenChange={setOpen}>
       <Tooltip>
         <Dropdown.Trigger
           ref={button}
@@ -138,7 +145,12 @@ function Actions({ file: { name, visibility, content_url }, onDelete, focus }: A
           ) : null}
           {isPublic && onDelete !== null ? <Dropdown.Separator /> : null}
           {onDelete === null ? null : (
-            <Dropdown.Item id="delete" textValue={say.delete} variant="danger" onAction={onDelete}>
+            <Dropdown.Item
+              id="delete"
+              textValue={say.delete}
+              variant="danger"
+              onAction={() => onDelete(button.current)}
+            >
               <Icons.Trash />
               <Label>{say.delete}</Label>
             </Dropdown.Item>
@@ -188,8 +200,10 @@ interface RowsProps {
   /** The file of the row that a page of the list added, where one did, with the ref of that row. */
   readonly added: File | null;
   readonly addedRow: (row: HTMLElement | null) => void;
-  /** Asks to delete a file, or `null` where the person may not. */
-  readonly onDelete: ((file: File) => void) | null;
+  /** Asks to delete a file, by the menu that a button opened, or `null` where the person may not. */
+  readonly onDelete: ((file: File, button: Element | null) => void) | null;
+  /** Gives focus to the list's first control, as the row of an open menu goes. */
+  readonly giveFocus: () => void;
   /** What holds the focus that the button of a row took with it as the row went. */
   readonly focus: LostFocus;
   readonly foot?: ReactNode;
@@ -202,7 +216,7 @@ interface RowsProps {
  * WORKSPACE_FILES-003, WORKSPACE_FILES-014, WORKSPACE_FILES-025).
  */
 export function Rows({ uploads, files, ...props }: RowsProps) {
-  const { downloading, uploaderOf, moving, added, addedRow, onDelete, focus, foot } = props;
+  const { downloading, uploaderOf, moving, added, addedRow, onDelete, giveFocus, focus, foot } = props;
   const fileRows = files.map((file) => (
     <Table.Row
       key={file.id}
@@ -238,7 +252,12 @@ export function Rows({ uploads, files, ...props }: RowsProps) {
           <ButtonPlace>{downloading.buttonOf(file)}</ButtonPlace>
           <ButtonPlace>
             {onDelete === null && file.visibility !== 'public' ? null : (
-              <Actions file={file} onDelete={onDelete && (() => onDelete(file))} focus={focus} />
+              <Actions
+                file={file}
+                onDelete={onDelete && ((button) => onDelete(file, button))}
+                giveFocus={giveFocus}
+                focus={focus}
+              />
             )}
           </ButtonPlace>
         </span>

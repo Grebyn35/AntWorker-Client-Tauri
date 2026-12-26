@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { DENIED, INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
+import { moveClock } from '../../tests/window/clock';
 import {
   closedFading,
   expectNoWaitLine,
@@ -81,6 +82,17 @@ test('workspace_files_014_tab_walks_to_the_button_of_each_menu_which_has_the_too
   await tabTo(menuButtonOf(LOGO) as HTMLElement);
 });
 
+test('workspace_files_014_where_the_row_goes_while_its_menu_is_open_the_search_field_takes_the_focus', async () => {
+  const shell = await filesOfTwo();
+  reduceMotion();
+  await openMenuOf(REPORT);
+
+  await sends(shell, fileFrame('file.deleted', REPORT));
+
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(field()));
+});
+
 test('workspace_files_015_delete_asks_first_with_focus_on_cancel_and_says_what_is_lost_of_a_private_and_of_a_public_file', async () => {
   const shell = await deletingTheReport(DELETED);
   expect(screen.getByText("It is deleted for everyone in Acme. This can't be undone.")).toBeDefined();
@@ -107,8 +119,21 @@ test('workspace_files_015_closing_the_confirmation_gives_focus_back_to_the_butto
   await waitFor(() => expect(document.activeElement).toBe(menuButtonOf(REPORT)));
 });
 
+test('workspace_files_015_where_the_files_row_has_gone_meanwhile_cancel_gives_focus_to_the_search_field', async () => {
+  const shell = await deletingTheReport(DELETED);
+  reduceMotion();
+  await sends(shell, fileFrame('file.deleted', REPORT));
+
+  await userEvent.click(confirmationsButton('Cancel'));
+
+  await waitFor(() => expect(confirmation()).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(field()));
+  expect(filesNow()).toEqual(['logo.png']);
+});
+
 test('workspace_files_016_delete_file_deletes_it_and_closes_the_confirmation_with_a_toast_as_its_row_goes', async () => {
   const shell = await deletingTheReport({ kind: 'waits' });
+  reduceMotion();
 
   await confirmTheDeletion();
 
@@ -119,7 +144,7 @@ test('workspace_files_016_delete_file_deletes_it_and_closes_the_confirmation_wit
   await act(async () => shell.answerWaiting(DELETE_FILE, DELETED));
   await waitFor(() => expect(confirmation()).toBeNull());
   expect(toastOf('File deleted')).toBeDefined();
-  await waitFor(() => expect(filesNow()).toEqual(['logo.png']));
+  expect(filesNow()).toEqual(['logo.png']);
   expect(shell.requestsOf(DELETE_FILE)).toEqual([askedOf(DELETE_FILE, REPORT)]);
 });
 
@@ -144,15 +169,19 @@ test('workspace_files_016_a_press_of_delete_file_as_the_confirmation_fades_out_s
 
 test('workspace_files_016_once_the_row_has_gone_focus_is_on_the_search_field', async () => {
   for (const reduced of [false, true]) {
-    await deletingTheReport(DELETED);
+    const shell = await deletingTheReport({ kind: 'waits' });
     if (reduced) {
       reduceMotion();
     }
-
     await confirmTheDeletion();
+    vi.useFakeTimers();
 
-    await waitFor(() => expect(rowOf(REPORT)).toBeUndefined());
-    await waitFor(() => expect(document.activeElement).toBe(field()));
+    await act(async () => shell.answerWaiting(DELETE_FILE, DELETED));
+    moveClock(400);
+
+    expect(rowOf(REPORT)).toBeUndefined();
+    expect(document.activeElement).toBe(field());
+    vi.useRealTimers();
     undrawAndRemoveStandInShell();
   }
 });
@@ -233,6 +262,7 @@ test('workspace_files_014_where_the_permission_to_delete_goes_the_menus_and_the_
 
   await waitFor(() => expect(confirmation()).toBeNull());
   expect(menuButtonOf(REPORT)).toBeNull();
+  await waitFor(() => expect(document.activeElement).toBe(field()));
   await sends(shell, workspaceUpdated(ACME.id));
   await waitFor(() => expect(menuButtonOf(REPORT)).not.toBeNull());
   expect(confirmation()).toBeNull();

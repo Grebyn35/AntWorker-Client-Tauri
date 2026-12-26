@@ -2,7 +2,7 @@
 // `DELETE /v1/workspaces/{workspace_id}/files/{file_id}` (WORKSPACE_FILES-015 to
 // WORKSPACE_FILES-017).
 
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { AlertDialog, Button, Icons } from '../components';
 import type { File } from '../contract';
 import {
@@ -11,6 +11,7 @@ import {
   type SendFailure,
   send,
   toastFailure,
+  useGivesFocusOn,
   useWait,
   WaitLine,
 } from '../shell';
@@ -34,18 +35,25 @@ interface Asked {
 
 /** The deletion of the files of a workspace, as its page draws it. */
 interface Deletion {
-  /** Asks the person to confirm the deletion of a file, or `null` where they may delete none. */
-  readonly ask: ((file: File) => void) | null;
+  /** Asks the person to confirm the deletion of a file, by the menu that a button opened, or `null` where they may delete none. */
+  readonly ask: ((file: File, button: Element | null) => void) | null;
   /** The confirmation, open or not, which the page draws. */
   readonly dialog: ReactNode;
 }
 
-/**
- * The deletion of the files of `workspace`, each after a confirmation. `onDeleted` is called with a
- * file that is gone, as its confirmation closes.
- */
-export function useDeletion(workspace: Workspace, onDeleted: (file: File) => void): Deletion {
+/** What the page does of a deletion. */
+interface Does {
+  /** Takes a file that is gone, as its confirmation closes. */
+  readonly onDeleted: (file: File) => void;
+  /** Gives focus to the list's first control, as the confirmation closes of a file whose menu has gone. */
+  readonly giveFocus: () => void;
+}
+
+/** The deletion of the files of `workspace`, each after a confirmation, of which the page does what the second parameter says. */
+export function useDeletion(workspace: Workspace, { onDeleted, giveFocus }: Does): Deletion {
   const [asked, setAsked] = useState<Asked | null>(null);
+  const opener = useRef<Element>(null);
+  useGivesFocusOn(asked?.open === true, opener, giveFocus);
   const mayDelete = useMaySend()(DELETE);
   const close = (): void => setAsked((asked) => asked && { ...asked, open: false });
   if (asked?.open === true && !mayDelete) {
@@ -67,8 +75,11 @@ export function useDeletion(workspace: Workspace, onDeleted: (file: File) => voi
         }}
       />
     );
-  const ask = mayDelete ? (file: File) => setAsked({ file, open: true }) : null;
-  return { ask, dialog };
+  const ask = (file: File, button: Element | null): void => {
+    opener.current = button;
+    setAsked({ file, open: true });
+  };
+  return { ask: mayDelete ? ask : null, dialog };
 }
 
 /** What the confirmation takes. */

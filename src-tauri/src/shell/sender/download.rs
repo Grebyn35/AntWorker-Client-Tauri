@@ -56,27 +56,25 @@ impl Partial {
         })
     }
 
-    /// Writes the bytes that came to the file at `path`, in the place of what stands there: into a
-    /// file beside it, which then takes its name, so that the file at `path` is whole or as it was.
-    /// `begins` hears the path of that file before anything is written to it. It may block its thread.
+    /// The bytes that came in a new file beside the place `path`, which goes unless it takes the place's
+    /// name. `begins` hears the path of that file before anything is written to it. It may block its
+    /// thread.
     ///
     /// # Errors
     ///
     /// Fails where the system doesn't let the file be written there.
-    pub fn save(mut self, path: &Path, begins: impl FnOnce(&Path)) -> io::Result<()> {
+    pub fn copied_beside(
+        mut self,
+        path: &Path,
+        begins: impl FnOnce(&Path),
+    ) -> io::Result<tempfile::NamedTempFile> {
         let folder = path.parent().ok_or(io::ErrorKind::InvalidInput)?;
         let mut beside = beside(folder)?;
         begins(beside.path());
         self.bytes.seek(SeekFrom::Start(0))?;
         io::copy(&mut self.bytes, &mut beside)?;
         beside.as_file().sync_all()?;
-        beside.persist(path).map_err(|failure| failure.error)?;
-        Ok(())
-    }
-
-    /// Whether nothing of the file came.
-    pub const fn is_empty(&self) -> bool {
-        self.length == 0
+        Ok(beside)
     }
 
     /// The byte from which the rest of the file is asked for, with the entity tag that the rest must
@@ -89,14 +87,11 @@ impl Partial {
     }
 
     /// Goes on with what `opened` gives, which is the rest of the file or the whole of it: gives the
-    /// file to write to, after the bytes that stay.
+    /// file to write to, from the byte [`Opened::from`] on.
     fn goes_on(&mut self, opened: &Opened) -> io::Result<File> {
         self.length = opened.from;
         self.etag.clone_from(&opened.etag);
-        let mut file = self.bytes.try_clone()?;
-        file.set_len(self.length)?;
-        file.seek(SeekFrom::Start(self.length))?;
-        Ok(file)
+        self.bytes.try_clone()
     }
 }
 
@@ -133,9 +128,28 @@ pub enum Undownloaded {
     Sent(SendFailure),
     /// The connection broke while the file came, or nothing of it came for [`FILE_WAIT`]: the bytes
     /// that came are kept.
-    Broke(FailureKind),
+    Broke(Broken),
     /// The bytes can't be written on the device, by the kind of the failure.
     Unwritten(FailureKind),
+}
+
+/// What a line of the log says of a download whose connection broke (CODE-21).
+pub struct Broken {
+    operation: &'static str,
+    trace_id: Option<String>,
+    kind: FailureKind,
+}
+
+impl Broken {
+    /// The values of the line: the operation, the trace ID that the answer gave, where it gave one, and
+    /// the kind of the failure.
+    pub fn values(&self) -> Vec<(&'static str, &str)> {
+        let trace_id = self.trace_id.as_deref().map(|id| ("trace_id", id));
+        [("operation", self.operation), ("kind", self.kind.name())]
+            .into_iter()
+            .chain(trace_id)
+            .collect()
+    }
 }
 
 /// The answer that a download reads its file of: its connection, whose body is the file's bytes from
@@ -145,6 +159,8 @@ struct Opened {
     connection: reqwest::Response,
     from: u64,
     etag: Option<String>,
+    /// The trace ID that the answer gave ([`answer::trace_id`]).
+    trace_id: Option<String>,
 }
 
 impl Success for Opened {
@@ -183,6 +199,7 @@ fn opened(
             connection,
             from,
             etag,
+            trace_id: answer::trace_id(&answered.headers),
         }),
         _ => Err(undocumented()),
     }
@@ -242,14 +259,21 @@ impl Sender {
         let unwritten = |error: io::Error| Undownloaded::Unwritten(FailureKind::of(&error.kind()));
         let file = partial.goes_on(&opened).map_err(unwritten)?;
         let (gives, pieces) = mpsc::channel(BEHIND);
-        let writes = tauri::async_runtime::spawn_blocking(move || write(file, pieces));
+        let from = opened.from;
+        let writes = tauri::async_runtime::spawn_blocking(move || write(file, from, pieces));
         let mut told = percent(partial.length, size);
         tells(told);
         let came = loop {
             let piece = match next(&mut opened.connection, device.as_ref()).await {
                 Ok(Some(piece)) => piece,
                 Ok(None) => break Ok(()),
-                Err(kind) => break Err(Undownloaded::Broke(kind)),
+                Err(kind) => {
+                    break Err(Undownloaded::Broke(Broken {
+                        operation: operation.name,
+                        trace_id: opened.trace_id.take(),
+                        kind,
+                    }));
+                }
             };
             partial.length += u64::try_from(piece.len()).unwrap_or(u64::MAX);
             if gives.send(piece).await.is_err() {
@@ -289,8 +313,11 @@ async fn next(
     })
 }
 
-/// Writes each of `pieces` to `file`, until their end or the first failure.
-fn write(mut file: File, mut pieces: Receiver<Bytes>) -> io::Result<()> {
+/// Writes each of `pieces` to `file`, after its first `from` bytes, which alone stay of it, until their
+/// end or the first failure.
+fn write(mut file: File, from: u64, mut pieces: Receiver<Bytes>) -> io::Result<()> {
+    file.set_len(from)?;
+    file.seek(SeekFrom::Start(from))?;
     while let Some(piece) = pieces.blocking_recv() {
         file.write_all(&piece)?;
     }

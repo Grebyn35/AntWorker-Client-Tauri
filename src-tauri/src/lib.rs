@@ -12,8 +12,8 @@ use std::sync::Arc;
 use tauri::{App, Builder, Context, Runtime};
 
 pub use shell::{
-    ANSWER_BOUND, Choice, Cleared, Computer, Device, EXTENSIONS, FailureKind, Kinds, LOG_FILE,
-    Over, SystemDevice, UPDATE_CHECK_EVERY, openable,
+    ANSWER_BOUND, Choice, Cleared, Computer, Device, FailureKind, Kinds, LOG_FILE, Over,
+    SystemDevice, UPDATE_CHECK_EVERY, openable,
 };
 
 /// Runs the app on this device until its window closes.

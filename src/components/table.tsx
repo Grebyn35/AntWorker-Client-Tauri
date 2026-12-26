@@ -21,7 +21,7 @@ const keep = (event: Event): void => event.stopPropagation();
 /**
  * Has Tab go from what has focus in the rows to the next control in them, and Shift+Tab to the one
  * before, or from the first control to its row, where React Aria's table goes out of the table from
- * each. Where there is none, the key is left to the table, which goes out.
+ * each. Where there is none, as before the first row, the key is left to the table, which goes out.
  */
 function walk(event: KeyboardEvent): void {
   const { currentTarget: body, target } = event;

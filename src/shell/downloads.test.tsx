@@ -1,11 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 import { focusByKeyboard } from '../../tests/window/controls';
 import { comes, downloadsOf, type Ends, holdsDownloads, PLACE } from '../../tests/window/downloads';
 import { type Drawn, draw, settled } from '../../tests/window/draw';
 import { toastOf, tooltip } from '../../tests/window/page';
 import { REFUSED, type StandInShell, shellTakingLines } from '../../tests/window/shell';
+import { Icons } from '../components';
 import type { DownloadRequest } from '../contract';
 import { DownloadButton, FileName, HeldTransfers, Toasts, useDownloads } from './index';
 
@@ -17,6 +19,9 @@ const NOTES = { id: 'b', name: 'notes.txt', size: 2_000 };
 function requestOf(id: string): DownloadRequest {
   return { operation: 'GET /v1/users/me/files/{file_id}/content', path: { file_id: id } };
 }
+
+/** The ID of each file of which the API said that it is gone, in turn. */
+let gone: string[] = [];
 
 /** A page of files, as an area draws one: each file's name with its button. */
 function Files() {
@@ -30,7 +35,9 @@ function Files() {
             <DownloadButton
               name={name}
               download={downloads.get(id) ?? null}
-              onDownload={() => begin(id, { request: requestOf(id), name, size })}
+              onDownload={() =>
+                begin(id, { request: requestOf(id), name, size, onGone: () => gone.push(id) })
+              }
               onStop={() => stop(id)}
               onResume={() => resume(id)}
             />
@@ -60,6 +67,7 @@ interface Page {
 
 /** Draws the page of the files, whose person chooses `places` in the save panels, in turn. */
 function drawnFor(...places: (typeof PLACE | null)[]): Page {
+  gone = [];
   const shell = shellTakingLines();
   const ends = holdsDownloads(shell, ...places);
   return { shell, ends, redraw: draw(drawing()).redraw };
@@ -79,6 +87,20 @@ async function downloadingTheReport(): Promise<Page> {
 /** The words that the page shows of the report, without its button's. */
 function theReport(): string | null | undefined {
   return screen.getAllByRole('listitem')[0]?.textContent;
+}
+
+/** What stands before the report's name: the path that its icon draws, or `spinner`. */
+function beforeTheReport(): string | null | undefined {
+  const before = screen.getAllByRole('listitem')[0]?.querySelector('[aria-hidden="true"]');
+  return before?.matches('.spinner') || before?.querySelector('.spinner')
+    ? 'spinner'
+    : before?.querySelector('path')?.getAttribute('d');
+}
+
+/** The first path that the kit's icon `name` draws. */
+function drawingOf(name: 'Page' | 'WarningCircle'): string | undefined {
+  const Icon = Icons[name];
+  return / d="([^"]+)"/.exec(renderToStaticMarkup(<Icon />))?.[1];
 }
 
 /** The words that the page shows of the notes, without their button's. */
@@ -180,6 +202,7 @@ test('shell_132_a_panel_that_the_shell_can_t_open_is_a_line_of_the_log', async (
 test('shell_133_a_file_shows_how_far_its_download_is_and_its_button_stops_it_with_the_focus_that_it_held', async () => {
   const { shell } = drawnFor(PLACE);
   const pressed = button('Download Q3 report.pdf');
+  expect(beforeTheReport()).toBe(drawingOf('Page'));
   await focusByKeyboard(pressed);
   expect(tooltip()).toBe('Download');
 
@@ -187,6 +210,7 @@ test('shell_133_a_file_shows_how_far_its_download_is_and_its_button_stops_it_wit
   await comes(shell, 0, 58);
 
   expect(theReport()).toBe('Q3 report.pdf58%');
+  expect(beforeTheReport()).toBe('spinner');
   const progress = screen.getByRole('progressbar', { name: 'Q3 report.pdf' });
   expect([progress.ariaValueNow, progress.ariaValueText]).toEqual(['58', '58%']);
   expect(document.activeElement).toBe(button('Stop downloading Q3 report.pdf'));
@@ -227,6 +251,7 @@ test('shell_133_a_download_that_broke_says_where_and_its_button_resumes_it', asy
 
   expect(screen.getByRole('alert').textContent).toBe('Stopped at 58%');
   expect(theReport()).toBe('Q3 report.pdfStopped at 58%');
+  expect(beforeTheReport()).toBe(drawingOf('WarningCircle'));
   await focusByKeyboard(button('Resume downloading Q3 report.pdf'));
   expect(tooltip()).toBe('Resume');
   await userEvent.keyboard('{Enter}');
@@ -258,7 +283,8 @@ test('shell_134_where_the_system_doesn_t_show_the_folder_a_toast_says_so', async
 
   await userEvent.click(button('Show in folder'));
 
-  await waitFor(() => toastOf("Couldn't show Q3.pdf in its folder"));
+  const said = await waitFor(() => toastOf("Couldn't show Q3.pdf in its folder"));
+  expect(within(said).getByText('Nothing was changed. Try again.')).toBeDefined();
 });
 
 test('shell_134_a_download_that_is_refused_ends_with_a_toast_and_nothing_to_resume', async () => {
@@ -268,6 +294,16 @@ test('shell_134_a_download_that_is_refused_ends_with_a_toast_and_nothing_to_resu
 
   expect(toastOf("Couldn't download Q3 report.pdf")).toBeDefined();
   expect(button('Download Q3 report.pdf')).toBeDefined();
+  expect(gone).toEqual([]);
+});
+
+test('shell_134_of_a_file_that_is_gone_the_area_hears_beside_the_toast', async () => {
+  const { ends } = await downloadingTheReport();
+
+  await ends.failed(0, { ...REFUSED, status: 404, code: 'files.not_found' });
+
+  expect(toastOf("Couldn't download Q3 report.pdf")).toBeDefined();
+  expect(gone).toEqual([REPORT.id]);
 });
 
 test('shell_134_a_download_that_is_refused_as_it_is_resumed_has_nothing_left_to_resume', async () => {

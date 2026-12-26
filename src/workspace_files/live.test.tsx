@@ -112,6 +112,18 @@ test('workspace_files_008_where_the_read_of_the_file_fails_the_list_stays_as_it_
   }
 });
 
+test('workspace_files_008_where_the_api_says_that_the_file_is_gone_a_row_that_a_page_brought_meanwhile_goes', async () => {
+  const shell = await filesOf([REPORT], filesRead(PLAN, REPORT));
+  reduceMotion();
+  shell.replies(FILE, { kind: 'waits' });
+  await sends(shell, fileFrame('file.uploaded', PLAN), opened(true));
+  expect(await filesShown(2)).toEqual(['plan.pdf', 'Q3 report.pdf']);
+
+  await act(async () => shell.answerWaiting(FILE, NO_SUCH_FILE));
+
+  expect(filesNow()).toEqual(['Q3 report.pdf']);
+});
+
 test('workspace_files_008_a_file_that_a_row_shows_or_whose_read_is_under_way_is_not_read_again', async () => {
   const shell = await filesOfTwo();
   shell.replies(FILE, { kind: 'waits' });

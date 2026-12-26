@@ -23,14 +23,21 @@ class Uploaders {
   private readonly held = new Map<string, Uploader>();
   /** Whose read is under way, by their ID, each with whether a frame asked for another meanwhile. */
   private readonly under = new Map<string, boolean>();
+  /** Whether the person may read the members of the workspace. */
+  private mayRead = false;
 
   constructor(
     private readonly workspace: string,
     private readonly draw: (held: ReadonlyMap<string, Uploader>) => void,
   ) {}
 
-  /** Reads each of `ids` whom no read has answered yet. */
-  readonly need = (ids: readonly string[]): void => {
+  /** Reads each of `ids` whom no read has answered yet, or where the person may not read them, nobody, and holds nobody any more. */
+  readonly need = (ids: readonly string[], mayRead: boolean): void => {
+    this.mayRead = mayRead;
+    if (!mayRead) {
+      this.held.clear();
+      return;
+    }
     for (const id of ids) {
       const held = this.held.get(id);
       if (held === undefined || held === 'unknown') {
@@ -90,6 +97,9 @@ class Uploaders {
   private ended(id: string, uploader: Uploader): void {
     const again = this.under.get(id) === true;
     this.under.delete(id);
+    if (!this.mayRead) {
+      return;
+    }
     if (again) {
       this.read(id);
     } else {
@@ -115,9 +125,8 @@ export function useUploaders(
   const [uploaders] = useState(() => new Uploaders(workspace, draw));
   const mayRead = useMaySend()(MEMBER);
   useEffect(() => {
-    if (mayRead) {
-      uploaders.need([...new Set(files.flatMap(({ uploader_id: id }) => (id === null ? [] : [idOf(id)])))]);
-    }
+    const ids = files.flatMap(({ uploader_id: id }) => (id === null ? [] : [idOf(id)]));
+    uploaders.need([...new Set(ids)], mayRead);
   }, [uploaders, files, mayRead]);
   useFrames('member.updated', uploaders.frame);
   useFrames('member.left', uploaders.frame);
@@ -128,6 +137,6 @@ export function useUploaders(
     if (id === null) {
       return 'left';
     }
-    return held.get(idOf(id)) ?? (mayRead ? 'reading' : 'unknown');
+    return mayRead ? (held.get(idOf(id)) ?? 'reading') : 'unknown';
   };
 }

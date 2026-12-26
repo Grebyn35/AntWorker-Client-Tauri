@@ -8,8 +8,8 @@ use serde_json::{Value, json};
 use test_support::Reply;
 
 use super::command::command_in;
-use super::requests::WORKSPACE;
-use super::{Started, started};
+use super::requests::{ANSWER_WAIT, WORKSPACE};
+use super::{Started, joined, started};
 
 /// The download of a workspace's file.
 pub const DOWNLOAD: &str = "GET /v1/workspaces/{workspace_id}/files/{file_id}/content";
@@ -125,4 +125,19 @@ pub fn download_of(started: &Started, place: u64, size: usize) -> Result<Value, 
 pub fn download_aside(started: &Started, place: u64) -> JoinHandle<Result<Value, Value>> {
     let window = started.window();
     thread::spawn(move || command_in(&window, "plugin:shell|download", input(place, FILE.len())))
+}
+
+/// The failure of a download of the kind `kind`.
+pub fn failure(kind: &str) -> Result<Value, Value> {
+    Err(json!({ "kind": kind }))
+}
+
+/// Sends the download of the file into the place numbered `place`, which the API, whose next reply is
+/// [`Reply::silent`], never answers, and has the time of its answer pass.
+pub fn unanswered(started: &Started, place: u64) {
+    let sent = started.api.requests().len() + 1;
+    let asked = download_aside(started, place);
+    assert_eq!(started.api.wait_for_requests(sent).len(), sent);
+    started.device.pass_the_wait_of(ANSWER_WAIT);
+    assert_eq!(joined("the download ends", asked), failure("no_answer"));
 }

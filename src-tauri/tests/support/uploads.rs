@@ -3,14 +3,16 @@
 //! was chosen.
 
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::Receiver;
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use serde_json::{Value, json};
+use test_support::Reply;
 
 use super::command::command_in;
 use super::requests::{USER, WORKSPACE};
-use super::{Started, started};
+use super::{Started, next_message, started};
 
 /// The upload to a workspace's files.
 pub const UPLOAD: &str = "POST /v1/workspaces/{workspace_id}/files";
@@ -20,6 +22,9 @@ pub const FILE_WAIT: Duration = Duration::from_secs(60);
 
 /// How long a try of an upload holds the file back after one that broke (SHELL-112).
 pub const HELD_BACK: Duration = Duration::from_secs(2);
+
+/// The bytes of a file, 12 of them.
+pub const BYTES: &[u8] = b"twelve bytes";
 
 /// Writes `bytes` into a file named `name` in the test's own directory, and gives its path.
 pub fn file(started: &Started, name: &str, bytes: &[u8]) -> PathBuf {
@@ -58,6 +63,33 @@ pub fn started_with_a_file(name: &str, bytes: &[u8]) -> (Started, u64) {
     let path = file(&started, name, bytes);
     let number = chosen_file(&started, path);
     (started, number)
+}
+
+/// An app that has started, whose uploads the API answers with a file, and in which the person chose
+/// a file named `name`, of [`BYTES`], with the file's number.
+pub fn started_taking(name: &str) -> (Started, u64) {
+    let (started, number) = started_with_a_file(name, BYTES);
+    started.api.reply(UPLOAD, Reply::json(201, &uploaded(name)));
+    (started, number)
+}
+
+/// The failure of an upload whose file the shell can't read.
+pub fn unreadable() -> Result<Value, Value> {
+    Err(json!({ "kind": "unreadable" }))
+}
+
+/// Waits until the upload that is under way waits for its next try, and has that wait pass.
+pub fn next_try(started: &Started) {
+    let (device, but) = (&started.device, &[FILE_WAIT]);
+    device.wait_until_shell_is_in_waits_but(1, but);
+    device.pass_the_last_wait_but(but);
+}
+
+/// The next `count` percents that the messages `told`, of the name `transfer`, hold.
+pub fn percents(told: &Receiver<Value>, count: usize) -> Vec<Value> {
+    (0..count)
+        .map(|_| next_message(told, "transfer")["percent"].clone())
+        .collect()
 }
 
 /// The window's request of [`UPLOAD`] of a public file to [`WORKSPACE`].

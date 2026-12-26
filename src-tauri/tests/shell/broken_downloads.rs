@@ -1,0 +1,208 @@
+//! A download whose connection broke, and how it goes on (SHELL-127, SHELL-128, SHELL-130).
+
+use serde_json::{Value, json};
+use test_support::{Reply, TRACE_ID};
+
+use crate::support::{
+    DOWNLOAD, ETAG, FILE, FILE_WAIT, Started, bytes_at, chosen_place, download, download_aside,
+    failure, joined, next_message, overloaded, place, refused, rest, saved_names,
+    started_with_a_place, unanswered, whole,
+};
+
+/// The value of the header `name` of each request that the API got, in their order.
+fn headers(started: &Started, name: &str) -> Vec<Option<String>> {
+    let requests = started.api.requests();
+    let value = |sent: &test_support::Received| sent.header(name).map(str::to_owned);
+    requests.iter().map(value).collect()
+}
+
+#[test]
+fn shell_026_the_lines_of_a_download_and_of_its_rest_name_the_status_of_each_answer() {
+    let (started, number) = started_with_a_place(vec![whole(FILE).closed_in_body(), rest(6)]);
+    download(&started, number).expect_err("the connection breaks");
+    download(&started, number).expect("the file is saved");
+
+    let lines = started.wait_for_lines("request.answered", 2);
+
+    let named = |line: &Value| (line["operation"].clone(), line["status"].clone());
+    let named: Vec<(Value, Value)> = lines.iter().map(named).collect();
+    assert_eq!(
+        named,
+        [
+            (json!(DOWNLOAD), json!("200")),
+            (json!(DOWNLOAD), json!("206"))
+        ]
+    );
+}
+
+#[test]
+fn shell_127_a_download_whose_connection_broke_goes_on_where_it_stopped() {
+    let (started, number) = started_with_a_place(vec![whole(FILE).closed_in_body(), rest(6)]);
+    let told = started.messages("transfer");
+
+    assert_eq!(download(&started, number), failure("broke"));
+
+    assert_eq!(saved_names(&started), Vec::<String>::new());
+    let line = started.wait_for_line("download.broke");
+    assert_eq!(
+        (&line["level"], &line["operation"], &line["trace_id"]),
+        (&json!("warn"), &json!(DOWNLOAD), &json!(TRACE_ID))
+    );
+    download(&started, number).expect("the file is saved");
+    assert_eq!(bytes_at(&place(&started, "report.pdf")), FILE);
+    assert_eq!(
+        headers(&started, "range"),
+        [None, Some("bytes=6-".to_owned())]
+    );
+    assert_eq!(headers(&started, "if-range"), [None, Some(ETAG.to_owned())]);
+    let percents: Vec<Value> = (0..4)
+        .map(|_| next_message(&told, "transfer")["percent"].clone())
+        .collect();
+    assert_eq!(percents, [0, 50, 50, 100]);
+}
+
+#[test]
+fn shell_127_where_the_api_gives_the_whole_file_again_it_starts_again() {
+    let (started, number) =
+        started_with_a_place(vec![whole(FILE).closed_in_body(), whole(b"another file")]);
+    download(&started, number).expect_err("the connection breaks");
+
+    download(&started, number).expect("the file is saved");
+
+    assert_eq!(bytes_at(&place(&started, "report.pdf")), b"another file");
+}
+
+#[test]
+fn shell_127_where_the_api_gave_no_tag_of_the_bytes_the_file_is_asked_for_whole() {
+    for first in [
+        whole(FILE).without("ETag"),
+        whole(FILE).without("ETag").header("ETag", "W/\"7c6b\""),
+    ] {
+        let (started, number) = started_with_a_place(vec![first.closed_in_body(), whole(FILE)]);
+        download(&started, number).expect_err("the connection breaks");
+
+        download(&started, number).expect("the file is saved");
+
+        assert_eq!(headers(&started, "range"), [None, None]);
+        assert_eq!(bytes_at(&place(&started, "report.pdf")), FILE);
+    }
+}
+
+#[test]
+fn shell_127_where_nothing_came_before_the_connection_broke_the_file_is_asked_for_whole() {
+    // The stand-in closes the connection after the first half of the body, which is none of 1 byte.
+    let (started, number) = started_with_a_place(vec![whole(b"x").closed_in_body(), whole(FILE)]);
+    assert_eq!(download(&started, number), failure("broke"));
+
+    download(&started, number).expect("the file is saved");
+
+    assert_eq!(headers(&started, "range"), [None, None]);
+    assert_eq!(bytes_at(&place(&started, "report.pdf")), FILE);
+}
+
+#[test]
+fn shell_127_one_of_which_nothing_came_can_go_on_after_an_ask_that_got_no_answer() {
+    let (started, number) =
+        started_with_a_place(vec![whole(b"x").closed_in_body(), Reply::silent()]);
+    download(&started, number).expect_err("the connection breaks");
+    unanswered(&started, number);
+    started.api.reply(DOWNLOAD, whole(FILE));
+
+    download(&started, number).expect("the file is saved");
+
+    assert_eq!(bytes_at(&place(&started, "report.pdf")), FILE);
+}
+
+#[test]
+fn shell_127_a_download_of_its_number_at_another_place_begins_anew() {
+    let (started, number) = started_with_a_place(vec![whole(FILE).closed_in_body(), whole(FILE)]);
+    download(&started, number).expect_err("the connection breaks");
+    let second = chosen_place(&started, place(&started, "second.pdf"));
+
+    download(&started, second).expect("the file is saved");
+
+    assert_eq!(headers(&started, "range"), [None, None]);
+    assert_eq!(saved_names(&started), ["second.pdf"]);
+}
+
+#[test]
+fn shell_127_an_answer_of_another_part_than_the_rest_is_one_that_the_copy_doesnt_document() {
+    for range in [
+        "bytes 5-11/12",
+        "bytes 6-10/12",
+        "bytes 6-5/6",
+        "bytes 6-11/*",
+        "bytes 6-+11/12",
+        "6-11/12",
+    ] {
+        let answer = Reply::bytes(206, "application/pdf", FILE[6..].to_vec())
+            .header("ETag", ETAG)
+            .header("Content-Range", range);
+        let (started, number) = started_with_a_place(vec![whole(FILE).closed_in_body(), answer]);
+        download(&started, number).expect_err("the connection breaks");
+
+        assert_eq!(
+            download(&started, number),
+            failure("undocumented"),
+            "{range}"
+        );
+
+        assert_eq!(saved_names(&started), Vec::<String>::new());
+    }
+}
+
+#[test]
+fn shell_127_what_came_stays_where_the_next_ask_gets_no_answer_and_goes_where_it_is_refused() {
+    let (started, number) = started_with_a_place(vec![
+        whole(FILE).closed_in_body(),
+        overloaded().header("Retry-After", "60"),
+    ]);
+    download(&started, number).expect_err("the connection breaks");
+    started.api.reply(DOWNLOAD, Reply::silent());
+    unanswered(&started, number);
+
+    started
+        .api
+        .reply(DOWNLOAD, refused(500, "request.internal_error"));
+    download(&started, number).expect_err("the download is refused");
+
+    assert_eq!(
+        headers(&started, "range"),
+        [
+            None,
+            Some("bytes=6-".to_owned()),
+            Some("bytes=6-".to_owned()),
+        ]
+    );
+    assert_eq!(download(&started, number), failure("unwritable"));
+}
+
+#[test]
+fn shell_128_a_download_breaks_once_60_seconds_passed_in_which_nothing_of_the_file_came() {
+    let (started, number) = started_with_a_place(vec![whole(FILE).stalled_in_body(), rest(6)]);
+    let told = started.messages("transfer");
+    let broken = download_aside(&started, number);
+    while next_message(&told, "transfer")["percent"] != 50 {}
+
+    started.device.wait_until_shell_waits_for(FILE_WAIT);
+    assert!(!broken.is_finished());
+    started.device.pass_the_wait_of(FILE_WAIT);
+
+    assert_eq!(joined("the download ends", broken), failure("broke"));
+    assert_eq!(started.wait_for_line("download.broke")["kind"], "Waited");
+    download(&started, number).expect("the file is saved");
+    assert_eq!(bytes_at(&place(&started, "report.pdf")), FILE);
+}
+
+#[test]
+fn shell_130_a_stop_drops_what_came_of_a_download_that_broke() {
+    let (started, number) = started_with_a_place(vec![whole(FILE).closed_in_body(), rest(6)]);
+    download(&started, number).expect_err("the connection breaks");
+
+    started
+        .command("stop_transfer", json!({ "transfer": 7 }))
+        .expect("the shell takes the stop");
+
+    assert_eq!(download(&started, number), failure("unwritable"));
+    assert_eq!(started.api.requests().len(), 1);
+}

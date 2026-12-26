@@ -60,7 +60,6 @@ pub use sender::{ANSWER_BOUND, Ending, Next, OperationAnswer, SendFailure, Strea
 pub use system_clipboard::Cleared;
 pub use telemetry::{Consent, Consents};
 pub use update::UPDATE_CHECK_EVERY;
-pub use uploads::EXTENSIONS;
 
 use device_store::DeviceStore;
 use log::Log;
@@ -211,7 +210,7 @@ pub fn log_error<R: Runtime>(app: &AppHandle<R>, event: &str, values: &[(&str, &
 fn leave<R: Runtime>(app: &AppHandle<R>) {
     let log = app.state::<Arc<Log>>();
     clipboard::clear(app.state::<Arc<dyn Device>>().inner().as_ref(), log.inner());
-    app.state::<downloads::Downloads>().clear();
+    app.state::<downloads::Downloads>().clear(&log);
     log.flush();
 }
 

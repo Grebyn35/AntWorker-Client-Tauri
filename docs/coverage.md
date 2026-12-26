@@ -121,7 +121,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | `plugin/file-system.mdx`, `plugin/upload.mdx` | SHELL-112 to SHELL-116 and SHELL-125 to SHELL-130 of [the `shell` spec](spec/shell.md#the-files-that-go-to-the-api). [On the device](plan.md#on-the-device): Files, for what is under way when the app closes. SHELL-006 for the log file |
 | `plugin/http-client.mdx` | ARCH-03, SEC-06, SEC-18, and ADR-0025: through the proxy that the system names |
 | `plugin/logging.mdx` | ADR-0019, CODE-15, CODE-21 |
-| `plugin/opener.mdx` | SEC-07, and [On the device](plan.md#on-the-device): Pages elsewhere, and Files for a saved file shown in its folder. For what is built, SHELL-072 of [the `shell` spec](spec/shell.md#pages-elsewhere), whose Design says what the system's opener is and what a run showed of each system |
+| `plugin/opener.mdx` | SEC-07, and [On the device](plan.md#on-the-device): Pages elsewhere, and for what is built, SHELL-131 of [the `shell` spec](spec/shell.md#the-files-that-come-from-the-api), for a saved file shown in its folder, and [SHELL-072](spec/shell.md#pages-elsewhere), whose Design says what the system's opener is and what a run showed of each system |
 | `plugin/os-info.mdx` | SHELL-034 of [the `shell` spec](spec/shell.md#the-device), whose Design says what each system gives as the device's name |
 | `plugin/process.mdx` | SHELL-014: the restart that installs an update. SHELL-106: the opening of the app again |
 | `plugin/single-instance.mdx` | [On the device](plan.md#on-the-device): One instance |

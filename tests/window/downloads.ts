@@ -4,7 +4,9 @@
 
 import { act } from 'react';
 import type { DownloadRequest } from '../../src/contract';
+import type { DownloadFailure } from '../../src/shell/bridge';
 import { deferred } from './page';
+import { checkReply } from './reply_checks';
 import type { StandInShell } from './shell';
 
 /** A place that a person chooses, as the shell gives the window one: `Q3.pdf`, in Downloads. */
@@ -27,8 +29,11 @@ export function downloadsOf(shell: StandInShell): SentDownload[] {
 export interface Ends {
   /** Ends the download at `at` of those that the window sent, counted from 0, with the file saved. */
   readonly saved: (at: number) => Promise<void>;
-  /** Ends it with `failure`, as the shell gives the window one. */
-  readonly failed: (at: number, failure: unknown) => Promise<void>;
+  /**
+   * Ends it with `failure`, as the shell gives the window one. Throws where the copy of the contract
+   * documents no such refusal of the download's operation (TEST-04).
+   */
+  readonly failed: (at: number, failure: DownloadFailure) => Promise<void>;
 }
 
 /**
@@ -51,7 +56,13 @@ export function holdsDownloads(
   });
   return {
     saved: (at) => act(async () => sent[at]?.resolve(null)),
-    failed: (at, failure) => act(async () => sent[at]?.reject(failure)),
+    failed: (at, failure) => {
+      const operation = downloadsOf(shell)[at]?.request.operation;
+      if (failure.kind === 'refusal' && operation !== undefined) {
+        checkReply(operation, failure);
+      }
+      return act(async () => sent[at]?.reject(failure));
+    },
   };
 }
 

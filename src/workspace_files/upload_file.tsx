@@ -5,7 +5,7 @@
 import { type ReactNode, useRef, useState } from 'react';
 import { Button } from '../components';
 import type { File } from '../contract';
-import { type LostFocus, UploadDialog, useLosesFocus, useUploads } from '../shell';
+import { type LostFocus, UploadDialog, useGivesFocusOn, useLosesFocus, useUploads } from '../shell';
 import { useMaySend } from '../workspaces';
 import { idOf } from './live';
 import { say } from './words';
@@ -21,8 +21,8 @@ interface Workspace {
 
 /** The uploads to a workspace, as its page draws them. */
 interface Uploading extends Pick<ReturnType<typeof useUploads>, 'underWay' | 'refused' | 'dismiss'> {
-  /** What a press of `Upload file` does, or `null` where the person may upload no file. */
-  readonly ask: (() => void) | null;
+  /** What a press of a button `Upload file` does, which takes the button, or `null` where the person may upload no file. */
+  readonly ask: ((button: Element) => void) | null;
   /** The dialog, open or not, which the page draws. */
   readonly dialog: ReactNode;
 }
@@ -33,13 +33,17 @@ interface Does {
   readonly onBegun: (transfer: number) => void;
   /** Takes the file that an upload ended with. */
   readonly onUploaded: (file: File) => void;
+  /** Gives focus to the list's first control, as the dialog closes whose button has gone. */
+  readonly giveFocus: () => void;
 }
 
 /** The uploads to `workspace`, of which the page does what the second parameter says. */
-export function useUploading({ id, name }: Workspace, { onBegun, onUploaded }: Does): Uploading {
+export function useUploading({ id, name }: Workspace, { onBegun, onUploaded, giveFocus }: Does): Uploading {
   const { underWay, refused, begin, dismiss } = useUploads(`workspace_files ${idOf(id)}`);
   const mayUpload = useMaySend()(UPLOAD);
   const [isOpen, setOpen] = useState(false);
+  const opener = useRef<Element>(null);
+  useGivesFocusOn(isOpen, opener, giveFocus);
   if (isOpen && !mayUpload) {
     // The dialog goes with the permission, and doesn't come back with it.
     setOpen(false);
@@ -56,27 +60,23 @@ export function useUploading({ id, name }: Workspace, { onBegun, onUploaded }: D
       }}
     />
   );
-  const ask = mayUpload ? () => setOpen(true) : null;
-  return { underWay, refused, dismiss, ask, dialog };
+  const ask = (button: Element): void => {
+    opener.current = button;
+    setOpen(true);
+  };
+  return { underWay, refused, dismiss, ask: mayUpload ? ask : null, dialog };
+}
+
+/** What the button of the place with no file yet takes: what a press does, which takes the button, and what holds the focus that it takes with it. */
+interface UploadFirstProps {
+  readonly onPress: (button: Element) => void;
+  readonly focus: LostFocus;
 }
 
 /** The button `Upload file` of the place where there is no file yet, which goes with the place as a file comes. */
-export function UploadFirst({ onPress, focus }: { readonly onPress: () => void; readonly focus: LostFocus }) {
-  const opened = useRef(false);
-  const button = useLosesFocus(focus, opened);
+export function UploadFirst({ onPress, focus }: UploadFirstProps) {
   return (
-    <Button
-      ref={button}
-      variant="primary"
-      size="sm"
-      onPress={() => {
-        opened.current = true;
-        onPress();
-      }}
-      onFocus={() => {
-        opened.current = false;
-      }}
-    >
+    <Button ref={useLosesFocus(focus)} variant="primary" size="sm" onPress={({ target }) => onPress(target)}>
       {say.uploadFile}
     </Button>
   );

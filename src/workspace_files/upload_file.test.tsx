@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
+import { moveClock } from '../../tests/window/clock';
 import { focusComesBackTo } from '../../tests/window/controls';
 import { settled } from '../../tests/window/draw';
 import {
@@ -35,6 +36,7 @@ import { workspaceRead, workspaceUpdated } from '../../tests/window/window_frame
 import { BY_ID } from '../../tests/window/workspace_again';
 import { ACME } from '../../tests/window/workspaces';
 import type { WorkspaceItem } from '../contract';
+import type { ChosenFile } from '../shell';
 
 /** Olivia's plan, as they pick it in the system's file picker. */
 const PLAN_PICKED = { file: 7, name: PLAN.name, size: PLAN.size_bytes };
@@ -48,14 +50,25 @@ const ACME_WITH_NO_UPLOAD: WorkspaceItem = {
 /** The buttons `Upload file` that show: the page's, and that of the place with no file yet, in that order. */
 const uploadButtons = (): HTMLElement[] => screen.queryAllByRole('button', { name: 'Upload file' });
 
-/** Uploads the plan by the button `Upload file` at `at` of those that show, whose upload `shell` answers with `replies`, in turn. */
-async function uploadsThePlan(shell: StandInShell, at: number, ...replies: Reply[]): Promise<void> {
-  picks(shell, PLAN_PICKED);
-  shell.replies(UPLOAD_FILE, ...replies);
+/** Chooses `picked` in the dialog that the button `Upload file` at `at` of those that show opens. */
+async function choosesToUpload(shell: StandInShell, at: number, picked: ChosenFile): Promise<void> {
+  picks(shell, picked);
   await userEvent.click(uploadButtons()[at] as HTMLElement);
   await screen.findByRole('dialog', { name: 'Upload a file to Acme' });
-  await chooses(PLAN_PICKED);
+  await chooses(picked);
+}
+
+/** Uploads the plan by the button `Upload file` at `at` of those that show, whose upload `shell` answers with `replies`, in turn. */
+async function uploadsThePlan(shell: StandInShell, at: number, ...replies: Reply[]): Promise<void> {
+  shell.replies(UPLOAD_FILE, ...replies);
+  await choosesToUpload(shell, at, PLAN_PICKED);
   await userEvent.click(dialogsButton('Upload'));
+}
+
+/** Presses the dialog's `Upload`, on a clock that the test moves from here on. */
+async function uploadsWithTheClock(): Promise<void> {
+  vi.useFakeTimers();
+  await act(async () => dialogsButton('Upload').click());
 }
 
 /** The list of the report and the logo, on which the upload of the plan is under way. */
@@ -63,6 +76,15 @@ async function uploadingToTheList(...reads: Reply[]): Promise<StandInShell> {
   const shell = await filesOfTwo(...reads);
   await uploadsThePlan(shell, 0, { kind: 'waits' });
   await filesShown(3);
+  return shell;
+}
+
+/** The list of the report and the logo, on which the upload of the plan has just begun, on a clock that the test moves. */
+async function uploadingWithTheClock(): Promise<StandInShell> {
+  const shell = await filesOfTwo();
+  shell.replies(UPLOAD_FILE, { kind: 'waits' });
+  await choosesToUpload(shell, 0, PLAN_PICKED);
+  await uploadsWithTheClock();
   return shell;
 }
 
@@ -95,8 +117,13 @@ test('workspace_files_020_the_button_shows_once_the_list_was_read_and_only_where
   await filesShown(1);
 
   expect(uploadButtons()).toHaveLength(1);
+  const fades = document.querySelectorAll('.motion-fade-in');
   await sends(shell, workspaceUpdated(ACME.id));
   await waitFor(() => expect(uploadButtons()).toEqual([]));
+  await sends(shell, workspaceUpdated(ACME.id));
+  await waitFor(() => expect(uploadButtons()).toHaveLength(1));
+  // What fades in is what did with the page's content: nothing fades where the button comes later (UI-09).
+  expect([...document.querySelectorAll('.motion-fade-in')]).toEqual([...fades]);
 });
 
 test('workspace_files_020_where_the_permission_goes_the_dialog_goes_and_doesn_t_come_back_with_it', async () => {
@@ -108,6 +135,7 @@ test('workspace_files_020_where_the_permission_goes_the_dialog_goes_and_doesn_t_
   await sends(shell, workspaceUpdated(ACME.id));
 
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(field()));
   await sends(shell, workspaceUpdated(ACME.id));
   await waitFor(() => expect(uploadButtons()).toHaveLength(1));
   expect(screen.queryByRole('dialog')).toBeNull();
@@ -131,7 +159,7 @@ test('workspace_files_020_where_there_is_no_file_yet_and_the_person_may_upload_n
 });
 
 test('workspace_files_021_an_upload_is_a_row_over_the_files_with_its_name_how_far_it_is_and_its_size', async () => {
-  const shell = await uploadingToTheList();
+  const shell = await uploadingWithTheClock();
   const [request] = uploadsOf(shell);
   expect(request).toMatchObject({
     request: { operation: UPLOAD_FILE, path: { workspace_id: ACME.id }, query: { visibility: 'private' } },
@@ -140,26 +168,26 @@ test('workspace_files_021_an_upload_is_a_row_over_the_files_with_its_name_how_fa
 
   await goes(shell, 0, 34);
 
+  expect(comingNow()).toEqual([true, false, false]);
+  moveClock(400);
+  expect(comingNow()).toEqual([false, false, false]);
+  vi.useRealTimers();
   const [upload, ...files] = await rowsShown(3);
   expect(upload).toEqual(['plan.pdf34%', '210 KB', '', '', '', '']);
   expect(files.map(([name]) => name)).toEqual(['Q3 report.pdf', 'logo.png']);
-  expect(comingNow()).toEqual([true, false, false]);
-  await waitFor(() => expect(comingNow()).toEqual([false, false, false]));
 });
 
 test('workspace_files_021_of_two_uploads_each_has_a_row_the_one_that_began_last_first', async () => {
-  const shell = await uploadingToTheList();
-  await waitFor(() => expect(comingNow()).toEqual([false, false, false]));
-  picks(shell, SETUP);
-  await userEvent.click(uploadButtons()[0] as HTMLElement);
-  await screen.findByRole('dialog');
-  await chooses(SETUP);
+  const shell = await uploadingWithTheClock();
+  moveClock(400);
+  vi.useRealTimers();
+  await choosesToUpload(shell, 0, SETUP);
 
-  await userEvent.click(dialogsButton('Upload'));
+  await uploadsWithTheClock();
   await goes(shell, 1, 7);
 
   expect(comingNow()).toEqual([true, false, false, false]);
-  expect(await filesShown(4)).toEqual(['setup.exe7%', 'plan.pdf0%', 'Q3 report.pdf', 'logo.png']);
+  expect(filesNow()).toEqual(['setup.exe7%', 'plan.pdf0%', 'Q3 report.pdf', 'logo.png']);
 });
 
 test('workspace_files_021_in_a_workspace_of_no_file_the_table_of_the_upload_takes_the_place_of_the_words', async () => {
@@ -198,14 +226,17 @@ test('workspace_files_021_where_the_list_couldn_t_be_read_the_upload_stands_over
 
 test('workspace_files_022_an_upload_becomes_the_row_of_its_file_by_when_it_was_uploaded_with_no_read', async () => {
   const shell = await uploadingToTheList();
+  vi.useFakeTimers();
 
   await act(async () =>
     shell.answerWaiting(UPLOAD_FILE, fileUploaded({ ...PLAN, created_at: '2026-12-01T10:00:00Z' })),
   );
 
-  expect(await filesShown(3)).toEqual(['Q3 report.pdf', 'plan.pdf', 'logo.png']);
+  expect(filesNow()).toEqual(['Q3 report.pdf', 'plan.pdf', 'logo.png']);
   expect(rowOf(PLAN)?.classList.contains('motion-fade-in')).toBe(true);
-  await waitFor(() => expect(rowOf(PLAN)?.classList.contains('motion-fade-in')).toBe(false));
+  moveClock(400);
+  expect(rowOf(PLAN)?.classList.contains('motion-fade-in')).toBe(false);
+  vi.useRealTimers();
   await sends(shell, fileFrame('file.uploaded', PLAN));
   await settled();
   expect(shell.requestsOf(FILE)).toEqual([]);

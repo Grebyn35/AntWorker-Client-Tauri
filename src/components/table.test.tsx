@@ -118,6 +118,16 @@ test('components_047_from_a_row_that_the_arrows_reached_tab_goes_to_its_own_cont
   expect(await walked(2)).toEqual(['Actions for logo', 'Actions for notes']);
 });
 
+test('components_047_from_a_row_under_the_first_shift_tab_goes_to_the_control_of_the_row_above', async () => {
+  draw(filesTable(['report', 'logo']));
+  act(() => screen.getByRole('button', { name: 'Before' }).focus());
+  await userEvent.tab();
+  await userEvent.keyboard('{ArrowDown}');
+  expect(focused()).toMatch(/^row logo/);
+
+  expect(await walked(2, true)).toEqual(['Actions for report', expect.stringMatching(/^row report/)]);
+});
+
 test('components_047_a_table_whose_rows_hold_no_control_is_one_stop', async () => {
   draw(filesTable(['report', 'logo'], false));
   act(() => screen.getByRole('button', { name: 'Before' }).focus());
@@ -134,17 +144,4 @@ test('components_048_focus_comes_back_to_the_control_of_a_row_whose_menu_closes'
   await userEvent.keyboard('{Escape}');
 
   await focusComesBackTo(() => menuOf('logo'));
-});
-
-test('components_049_a_menu_opens_with_focus_on_its_first_row_by_a_pointer_as_by_a_key', async () => {
-  draw(actionsMenu('report'));
-  const first = () => screen.findByRole('menuitem', { name: 'Rename' });
-  await userEvent.click(menuOf('report'));
-  expect(document.activeElement).toBe(await first());
-  await userEvent.keyboard('{Escape}');
-  await focusComesBackTo(() => menuOf('report'));
-
-  await userEvent.keyboard('{Enter}');
-
-  expect(document.activeElement).toBe(await first());
 });

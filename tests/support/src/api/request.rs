@@ -67,13 +67,17 @@ impl Received {
     }
 }
 
-/// Reads a request of HTTP/1.1 from `stream`: `None` where the stream ends or fails before the line
+/// Reads a request of HTTP/1.1 from `stream`, its head alone where `head_alone` says so of what the head
+/// holds: `None` where the stream ends or fails before the line
 /// feed of the empty line that ends its headers, or before the last byte of the body that its
 /// `Content-Length` gives, where a line of its head is no UTF-8, where its first line holds no
 /// method and target, where a header holds no `:`, where a name or a value of its query holds a
 /// `%` without two digits of hexadecimal after it, or is no UTF-8 once decoded, and where its
 /// `Content-Length` is no number.
-pub fn read(stream: &mut TcpStream) -> Option<Received> {
+pub fn read(
+    stream: &mut TcpStream,
+    head_alone: impl FnOnce(&Received) -> bool,
+) -> Option<Received> {
     let mut reader = BufReader::new(stream);
     let mut line = String::new();
     reader.read_line(&mut line).ok()?;
@@ -109,16 +113,19 @@ pub fn read(stream: &mut TcpStream) -> Option<Received> {
         .iter()
         .find(|(name, _)| name == "content-length")
         .map_or(Some(0), |(_, value)| value.parse::<usize>().ok())?;
-    let mut body = vec![0; length];
-    reader.read_exact(&mut body).ok()?;
-    Some(Received {
+    let mut received = Received {
         method,
         path: path.to_owned(),
         query,
         sent_query,
         headers,
-        body,
-    })
+        body: Vec::new(),
+    };
+    if !head_alone(&received) {
+        received.body.resize(length, 0);
+        reader.read_exact(&mut received.body).ok()?;
+    }
+    Some(received)
 }
 
 /// The name of the operation of the copy that `received` sends.

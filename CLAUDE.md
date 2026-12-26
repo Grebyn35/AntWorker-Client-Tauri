@@ -71,7 +71,7 @@ What is left to do is in the repository's issues (DOC-07). Each step of the plan
 | `just checks` | Runs the checks that need neither a built app, nor a database of advisories, nor a browser: the formatters, the lints, the links of the doc comments, the checks that read the repository's files, the licenses, the shell tests but those of `just device-test`, the window tests and the tests of the checks |
 | `just ci` | Runs what CI's jobs run on a push but the release job's, on this system: `just checks`, `just advisories`, `just device-test`, `just app-test`, `just dev-check`, `just update-check`, `just check-rename` and `just kit-check` |
 | `just advisories` | Fails while a dependency has an advisory that a database lists, a vulnerability or another kind |
-| `just device-test` | Runs the shell tests of the system's store of secrets, clipboard and browser. On Windows and on macOS they lose what the person copied last, and open a page in the browser |
+| `just device-test` | Runs the shell tests of the system's store of secrets, clipboard, browser and program for files. On Windows and on macOS they lose what the person copied last, and open a page in the browser and a folder |
 | `just app-test` | Builds the app as the app tests run it, and runs them |
 | `just dev-check` | Runs the app from the working tree as `just dev` does, until its log names its start |
 | `just update-check` | Shows an update from end to end, with this system's installer |
