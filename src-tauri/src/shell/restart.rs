@@ -45,7 +45,7 @@ pub async fn open_again<R: Runtime>(
     log: Arc<Log>,
 ) -> Result<(), OpenFailure> {
     let opening = tauri::async_runtime::spawn_blocking(move || {
-        leave_once_saved(&app);
+        let _leaving = leave_once_saved(&app);
         device.restart(&app.env());
     });
     opening.await.map_err(|error| {

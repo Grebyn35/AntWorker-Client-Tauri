@@ -49,7 +49,8 @@ pub fn fields(operation: &Operation, place: Place) -> Vec<Field> {
 /// The text of `requests.rs`: [`OperationRequest`'s](START) variant of each operation that the
 /// window sends ([`Operation::window`]), [`UploadRequest`'s](UPLOADS) of each that it sends as an
 /// upload ([`Operation::upload`]), and [`DownloadRequest`'s](DOWNLOADS) of each that it sends as a
-/// download ([`Operation::download`]), with the types of its path's and its query's parameters, and
+/// download ([`Operation::download`]), with the types of its path's and its query's parameters
+/// ([`fields`]), and
 /// `ANSWERS`, by which `answer` reads the body of each answer that is no problem of the first two.
 ///
 /// # Errors

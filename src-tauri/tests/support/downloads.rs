@@ -128,14 +128,18 @@ pub fn download_as(started: &Started, place: u64, transfer: u32) -> Result<Value
 /// Sends the shell the download as [`download`] does, on a thread of its own, which ends with the
 /// answer, or the failure.
 pub fn download_aside(started: &Started, place: u64) -> JoinHandle<Result<Value, Value>> {
+    download_as_aside(started, place, 7)
+}
+
+/// Sends the shell the download as [`download_aside`] does, as the transfer `transfer`.
+pub fn download_as_aside(
+    started: &Started,
+    place: u64,
+    transfer: u32,
+) -> JoinHandle<Result<Value, Value>> {
     let window = started.window();
-    thread::spawn(move || {
-        command_in(
-            &window,
-            "plugin:shell|download",
-            input(place, FILE.len(), 7),
-        )
-    })
+    let input = input(place, FILE.len(), transfer);
+    thread::spawn(move || command_in(&window, "plugin:shell|download", input))
 }
 
 /// The failure of a download of the kind `kind`.

@@ -222,7 +222,7 @@ async fn install<R: Runtime>(
         let (app, log) = (app.clone(), Arc::clone(log));
         move || {
             // The installer may end this process.
-            leave_once_saved(&app);
+            let _leaving = leave_once_saved(&app);
             device.install(&ready.update, &ready.package)?;
             log.info("update.installed", &[("version", &ready.update.version)]);
             Ok::<(), FailureKind>(())

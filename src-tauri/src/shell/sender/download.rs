@@ -9,6 +9,7 @@ use std::sync::Arc;
 use bytes::Bytes;
 use reqwest::header::CONTENT_RANGE;
 use serde_json::json;
+use tauri::async_runtime::JoinHandle;
 use tokio::sync::mpsc::{self, Receiver};
 
 use super::answer::{self, Answered, Success, Unread};
@@ -123,6 +124,22 @@ fn beside(folder: &Path) -> io::Result<tempfile::NamedTempFile> {
     tempfile::NamedTempFile::new_in(folder)
 }
 
+/// The bytes of a file that came whole, the last of which a thread may still write.
+pub struct Whole(JoinHandle<io::Result<()>>);
+
+impl Whole {
+    /// Completes once each byte that came is written.
+    ///
+    /// # Errors
+    ///
+    /// Fails, with the kind of the failure, where the bytes can't be written on the device.
+    pub async fn written(self) -> Result<(), FailureKind> {
+        let written = self.0.await;
+        let written = written.unwrap_or_else(|error| Err(io::Error::other(error)));
+        written.map_err(|error| FailureKind::of(&error.kind()))
+    }
+}
+
 /// How a download ends where the file didn't come whole.
 pub enum Undownloaded {
     /// The request ended with no answer of a file, as any request that the window sent may (ARCH-05).
@@ -224,7 +241,7 @@ impl Sender {
     /// already: the request then asks for the rest alone ([`Partial::rest`]), and where the API answers
     /// with the whole file, the file starts again. The request goes through the tries and the answers
     /// of any (SHELL-036, SHELL-044). `tells` hears how far the file is, of `size` bytes, each time that
-    /// this changes.
+    /// this changes. Gives the file as soon as it came whole.
     ///
     /// # Errors
     ///
@@ -236,7 +253,7 @@ impl Sender {
         (size, tells): (u64, &Tells),
         device: &Arc<dyn Device>,
         log: &Arc<Log>,
-    ) -> Result<(), Undownloaded> {
+    ) -> Result<Whole, Undownloaded> {
         let Some((operation, mut parts)) = parts(request) else {
             return Err(Undownloaded::Sent(SendFailure::Undocumented));
         };
@@ -257,8 +274,9 @@ impl Sender {
         let attempted = self.attempt(&sent, device, log).await;
         let (ended, _) = self.answered(&sent, attempted, device, log).await;
         let mut opened = ended.map_err(Undownloaded::Sent)?;
-        let unwritten = |error: io::Error| Undownloaded::Unwritten(FailureKind::of(&error.kind()));
-        let file = partial.goes_on(&opened).map_err(unwritten)?;
+        let file = partial
+            .goes_on(&opened)
+            .map_err(|error| Undownloaded::Unwritten(FailureKind::of(&error.kind())))?;
         let (gives, pieces) = mpsc::channel(BEHIND);
         let from = opened.from;
         let writes = tauri::async_runtime::spawn_blocking(move || write(file, from, pieces));
@@ -278,7 +296,7 @@ impl Sender {
             };
             partial.length += u64::try_from(piece.len()).unwrap_or(u64::MAX);
             if gives.send(piece).await.is_err() {
-                // The writing has failed, which it says as it ends.
+                // The writing has failed, which it says as it ends ([`Whole::written`]).
                 break Ok(());
             }
             let now = percent(partial.length, size);
@@ -288,11 +306,12 @@ impl Sender {
             }
         };
         drop(gives);
-        let written = writes.await;
-        written
-            .unwrap_or_else(|error| Err(io::Error::other(error)))
-            .map_err(unwritten)?;
-        came
+        let whole = Whole(writes);
+        let Err(broke) = came else {
+            return Ok(whole);
+        };
+        whole.written().await.map_err(Undownloaded::Unwritten)?;
+        Err(broke)
     }
 }
 

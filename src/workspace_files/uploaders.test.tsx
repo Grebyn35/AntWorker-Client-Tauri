@@ -174,7 +174,9 @@ test('workspace_files_019_a_frame_that_names_an_uploader_has_them_read_again_and
     await waitFor(() => expect(uploadersNow()).toEqual(['Olivia Owner', name]));
   };
 
-  await adamReads('member.updated', 'Ada King');
+  const inCapitals = { ...ADAM, user_id: ADAM.user_id.toUpperCase() };
+  await sends(shell, memberFrame('member.updated', inCapitals, ACME.id.toUpperCase()));
+  await waitFor(() => expect(uploadersNow()).toEqual(['Olivia Owner', 'Ada King']));
   await adamReads('member.left', 'Someone who left');
   await adamReads('member.joined', 'Adam Admin');
   await adamReads('member.removed', 'Someone who left');

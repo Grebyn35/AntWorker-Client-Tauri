@@ -11,8 +11,8 @@ use test_support::Reply;
 use crate::support::{
     BYTES, FILE_WAIT, HELD_BACK, REFRESH, Started, UPLOAD, answer, chosen_file, expired, file,
     joined, keys, lines_so_far, next_try, overloaded, percents, refusal, refused, renewed,
-    signed_in, started, started_taking, unreadable, upload, upload_aside, uploaded, wait_for,
-    write_at,
+    signed_in, started, started_taking, started_with_no_api, unreadable, upload, upload_aside,
+    uploaded, wait_for, write_at,
 };
 
 /// The body of each request that the API got, in their order.
@@ -158,19 +158,40 @@ fn shell_112_an_answer_to_the_head_of_a_try_whose_file_was_still_going_is_read()
 }
 
 #[test]
-fn shell_112_a_try_after_one_that_broke_holds_the_file_back_for_2_seconds_after_its_head() {
+fn shell_112_each_try_after_one_that_broke_holds_the_file_back_for_2_seconds_after_its_head() {
     let (started, number) = started_taking("report.pdf");
     let taken = Reply::json(201, &uploaded("report.pdf"));
-    started.api.replies(UPLOAD, vec![Reply::closed(), taken]);
+    started
+        .api
+        .replies(UPLOAD, vec![Reply::closed(), overloaded(), taken]);
     let sent = upload_aside(&started, number);
-    next_try(&started);
 
-    started.device.wait_until_shell_waits_for(HELD_BACK);
-    assert_eq!(started.api.requests().len(), 1);
-    started.device.pass_the_wait_of(HELD_BACK);
+    for came in [1, 2] {
+        next_try(&started);
+        started.device.wait_until_shell_waits_for(HELD_BACK);
+        assert_eq!(started.api.requests().len(), came);
+        started.device.pass_the_wait_of(HELD_BACK);
+    }
 
     joined("the upload ends", sent).expect("the upload succeeds");
-    assert_eq!(started.api.requests()[1].body, BYTES);
+    assert_eq!(bodies(&started), [BYTES; 3]);
+}
+
+#[test]
+fn shell_112_a_try_after_one_that_made_no_connection_holds_nothing_back() {
+    let started = started_with_no_api();
+    let number = chosen_file(&started, file(&started, "report.pdf", BYTES));
+    let sent = upload_aside(&started, number);
+
+    next_try(&started);
+    next_try(&started);
+
+    // Of the waits that the shell began, none is the one of a file that is held back.
+    assert_eq!(
+        joined("the upload ends", sent),
+        Err(json!({ "kind": "no_answer" }))
+    );
+    assert_eq!(started.device.waits_begun(HELD_BACK), 0);
 }
 
 /// Writes `bytes` into the file `name` in the directory `folder` of the test's own, as last changed

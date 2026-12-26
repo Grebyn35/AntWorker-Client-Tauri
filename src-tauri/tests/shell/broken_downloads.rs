@@ -127,13 +127,16 @@ fn shell_127_of_two_that_broke_each_goes_on_and_is_stopped_by_its_own_number() {
 
 #[test]
 fn shell_127_where_the_api_gives_the_whole_file_again_it_starts_again() {
-    let (started, number) =
-        started_with_a_place(vec![whole(FILE).closed_in_body(), whole(b"another file")]);
-    download(&started, number).expect_err("the connection breaks");
+    // The second is shorter than what came of the first.
+    for again in [&b"another file"[..], b"new"] {
+        let (started, number) =
+            started_with_a_place(vec![whole(FILE).closed_in_body(), whole(again)]);
+        download(&started, number).expect_err("the connection breaks");
 
-    download(&started, number).expect("the file is saved");
+        download(&started, number).expect("the file is saved");
 
-    assert_eq!(bytes_at(&place(&started, "report.pdf")), b"another file");
+        assert_eq!(bytes_at(&place(&started, "report.pdf")), again);
+    }
 }
 
 #[test]

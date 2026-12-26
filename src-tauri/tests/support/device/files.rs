@@ -1,6 +1,6 @@
 //! What a test says and reads of the stand-ins for the system's file picker and its save panel, for
 //! the directories of the app's own files and of the person's downloads, and for the system's program
-//! that shows a file in its folder.
+//! that shows a file in its folder, and of the save of a download at its place.
 
 use std::collections::VecDeque;
 use std::fs::File;
@@ -27,22 +27,16 @@ pub(super) struct Files {
     shown: Vec<PathBuf>,
     /// Whether the system shows no file in its folder.
     shows_fail: bool,
-    /// What each copy of a download to its place does.
-    copies: Copies,
-    /// Whether a copy is held.
-    copy_held: bool,
-}
-
-/// What a copy of a download to its place does.
-#[derive(Clone, Copy, Default, PartialEq)]
-enum Copies {
-    /// It copies the bytes.
-    #[default]
-    Whole,
-    /// It copies the first of them, and waits until the test lets it go on.
-    Held,
-    /// It copies the first of them, and fails.
-    Failing,
+    /// Whether each save of a download fails once its first byte is at the place, as on a device that is
+    /// full.
+    saves_fail: bool,
+    /// Whether each save of a download waits once its first byte is at the place, until the test lets it
+    /// go on.
+    holds_saves: bool,
+    /// How many saves have waited so.
+    held_saves: usize,
+    /// How many of them the test let go on, in the order in which they came.
+    let_go: usize,
 }
 
 /// What a save panel showed: the name that was filled in, and the folder that was open.
@@ -91,47 +85,49 @@ impl TestDevice {
         Box::pin(async move { chosen })
     }
 
-    /// Copies the bytes of `from` into `to`, as the test says of a copy ([`Self::hold_saves`],
+    /// Copies the bytes of `from` into `to`, as the test says of a save ([`Self::hold_saves`],
     /// [`Self::fail_saves`]).
     pub(super) fn bytes_copied(&self, from: &mut File, to: &mut File) -> Result<(), FailureKind> {
         let kind = |error: std::io::Error| FailureKind::of(&error.kind());
         std::io::copy(&mut from.take(1), to).map_err(kind)?;
-        let copies = self.state().files.copies;
-        if copies == Copies::Failing {
+        if self.state().files.saves_fail {
             return Err(FailureKind::of(&TestFailure));
         }
-        if copies == Copies::Held {
-            self.state().files.copy_held = true;
-            wait_for("the test lets the copy go on", || {
-                (self.state().files.copies != Copies::Held).then_some(())
+        if self.state().files.holds_saves {
+            let held = {
+                let files = &mut self.state().files;
+                files.held_saves += 1;
+                files.held_saves
+            };
+            wait_for("the test lets the save go on", || {
+                (self.state().files.let_go >= held).then_some(())
             });
-            self.state().files.copy_held = false;
         }
         std::io::copy(from, to).map(drop).map_err(kind)
     }
 
-    /// Holds each copy of a download to its place from here on, once its first byte is there, until
-    /// [`Self::let_saves_go`].
+    /// Holds each save of a download from here on, once its first byte is at the place, until
+    /// [`Self::let_a_save_go`].
     pub fn hold_saves(&self) {
-        self.state().files.copies = Copies::Held;
+        self.state().files.holds_saves = true;
     }
 
-    /// Waits until a copy is held.
-    pub fn wait_until_a_save_is_held(&self) {
-        wait_for("a copy is held", || {
-            self.state().files.copy_held.then_some(())
+    /// Waits until `count` saves in all have been held.
+    pub fn wait_until_saves_are_held(&self, count: usize) {
+        wait_for("the saves are held", || {
+            (self.state().files.held_saves >= count).then_some(())
         });
     }
 
-    /// Lets the copies that are held go on, and holds none from here on.
-    pub fn let_saves_go(&self) {
-        self.state().files.copies = Copies::Whole;
+    /// Lets the save that has been held the longest go on.
+    pub fn let_a_save_go(&self) {
+        self.state().files.let_go += 1;
     }
 
-    /// Has each copy of a download to its place fail from here on, once its first byte is there, as on a
-    /// device that is full.
+    /// Has each save of a download fail from here on, once its first byte is at the place, as on a device
+    /// that is full.
     pub fn fail_saves(&self) {
-        self.state().files.copies = Copies::Failing;
+        self.state().files.saves_fail = true;
     }
 
     /// Records `path` as a file that the system showed in its folder.

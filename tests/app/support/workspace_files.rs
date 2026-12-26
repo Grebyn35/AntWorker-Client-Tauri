@@ -171,18 +171,28 @@ pub fn four_files() -> Vec<Value> {
 }
 
 /// The file `name`, of `size` bytes and of `visibility`, which Olivia Owner uploaded, as the copy's
-/// `File` describes one, with `number` in its ID, and on the day that is `number` before the 29th.
+/// `File` describes one, by its public path or by a signed one, with `number` in its ID, and on the day that is `number` before the 29th.
 #[must_use]
 pub fn file(number: u8, name: &str, size: u32, visibility: &str) -> Value {
+    let id = format!("3f2e1d0c-9b8a-4765-8432-1f0e9d8c7b{number:02x}");
+    let of_acme = workspace("Acme")["id"].clone();
+    let (content_url, expires_at) = if visibility == "public" {
+        let path = format!("/v1/public/workspace-files/{id}");
+        (path, Value::Null)
+    } else {
+        let of_acme = of_acme.as_str().unwrap_or_default();
+        let path = format!("/v1/workspaces/{of_acme}/files/{id}/content?expires=1&signature=s");
+        (path, json!("2026-11-30T10:00:00Z"))
+    };
     json!({
-        "id": format!("3f2e1d0c-9b8a-4765-8432-1f0e9d8c7b{number:02x}"),
-        "workspace_id": workspace("Acme")["id"],
+        "id": id,
+        "workspace_id": of_acme,
         "name": name,
         "media_type": "application/pdf",
         "size_bytes": size,
         "visibility": visibility,
-        "content_url": "/v1/public/workspace-files/3f2e1d0c-9b8a-4765-8432-1f0e9d8c7b6a",
-        "content_url_expires_at": null,
+        "content_url": content_url,
+        "content_url_expires_at": expires_at,
         "created_at": format!("2026-11-{:02}T10:00:00Z", 29 - number),
         "uploader_id": USER,
     })

@@ -34,6 +34,16 @@ impl TestDevice {
         self.state().install_fails = true;
     }
 
+    /// Holds each install from here on, until [`Self::let_installs_go`].
+    pub fn hold_installs(&self) {
+        self.state().holds_installs = true;
+    }
+
+    /// Lets the installs that are held go on, and holds none from here on.
+    pub fn let_installs_go(&self) {
+        self.state().holds_installs = false;
+    }
+
     /// The version and the package of each update that the shell gave to install.
     pub fn installs(&self) -> Vec<(String, Vec<u8>)> {
         self.state().installs.clone()

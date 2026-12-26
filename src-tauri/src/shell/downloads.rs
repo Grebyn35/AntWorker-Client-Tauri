@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
@@ -15,6 +15,7 @@ use super::device::Device;
 use super::failure::FailureKind;
 use super::lock::Held;
 use super::log::Log;
+use super::saves::Saves;
 use super::sender::{Partial, SendFailure, Sender, Undownloaded};
 use super::transfers::{Latest, OwnFailure, dialog, tells, under_way};
 use crate::contract::FromObject;
@@ -23,11 +24,7 @@ use crate::contract::requests::DownloadRequest;
 /// What the shell holds of the downloads. A thread that panicked while it held the lock left each
 /// part whole, since each change of it is one step.
 #[derive(Default)]
-pub struct Downloads {
-    hand: Mutex<InHand>,
-    /// Told as each copy of a download to its place ends.
-    copy_ended: Condvar,
-}
+pub struct Downloads(Mutex<InHand>);
 
 /// What [`Downloads`] holds.
 #[derive(Default)]
@@ -38,142 +35,25 @@ struct InHand {
     folder: Option<PathBuf>,
     /// Each download that broke, its place with what came of it, by the number of its transfer.
     broken: BTreeMap<u32, (Place, Partial)>,
-    /// Where each file was saved, by the number of its transfer.
-    saved: BTreeMap<u32, PathBuf>,
-    /// How far the copy to its place is of each download, by the number of its transfer, from its start
-    /// or from the window's stop of the transfer.
-    copies: BTreeMap<u32, Copying>,
 }
 
 /// A place that the person chose, by the number by which the window names it, and its path.
 type Place = (u32, PathBuf);
 
-/// The copy of a download that came whole, to its place.
-#[derive(Default)]
-struct Copying {
-    /// Whether it has begun, which a stop may come before.
-    is_under_way: bool,
-    /// The file beside the place into which it is copied, once that is made.
-    beside: Option<PathBuf>,
-    stage: Stage,
-}
-
-/// How far a [`Copying`] is.
-#[derive(Default)]
-enum Stage {
-    /// The file beside the place is written, which a stop ends.
-    #[default]
-    Written,
-    /// The window stopped the download, so that the file beside the place goes once it is written.
-    Stopped,
-    /// The file beside the place takes the place's name, which no stop ends.
-    TakesPlace,
-}
-
 impl Downloads {
-    /// Drops what came of the transfer `transfer`, where it is a download that broke, and has the copy
-    /// of it end that is under way, or that begins before the transfer has ended. Gives whether the stop
-    /// ends the transfer: not where its file takes its place, or has.
-    pub fn stop(&self, transfer: u32) -> bool {
-        let mut hand = self.hand.lock().held();
-        hand.broken.remove(&transfer);
-        let is_saved = hand.saved.contains_key(&transfer);
-        let stage = &mut hand.copies.entry(transfer).or_default().stage;
-        if is_saved || matches!(stage, Stage::TakesPlace) {
-            return false;
-        }
-        *stage = Stage::Stopped;
-        true
-    }
-
-    /// Waits until each copy of a download to its place that is under way has ended, as where what may
-    /// end the app may also leave it running. It blocks its thread.
-    pub fn wait_for_copies(&self) {
-        let mut hand = self.hand.lock().held();
-        while hand.copies.values().any(|copy| copy.is_under_way) {
-            hand = self.copy_ended.wait(hand).held();
-        }
-    }
-
-    /// Removes each file that stands beside its place while a download is copied into it, as the app
-    /// ends, which ends the copy. Where the system doesn't, `log` gets the line `file.unremoved`, at
-    /// `error`, with the kind of the failure and nothing of the path (SEC-11).
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "each caller runs on the thread that ends the app, or where the async runtime puts blocking work (CODE-07)"
-    )]
-    pub fn clear(&self, log: &Log) {
-        for copy in self.hand.lock().held().copies.values() {
-            let removed = copy.beside.as_ref().map(std::fs::remove_file);
-            // One that took its place's name meanwhile isn't there.
-            if let Some(Err(error)) = removed
-                && error.kind() != ErrorKind::NotFound
-            {
-                let kind = FailureKind::of(&error.kind());
-                log.error("file.unremoved", &[("kind", kind.name())]);
-            }
-        }
+    /// Drops what came of the download `transfer`, where it broke.
+    pub fn forget(&self, transfer: u32) {
+        self.0.lock().held().broken.remove(&transfer);
     }
 
     /// The place numbered `place`, with what came of the download `transfer`, where that broke and was
     /// to be saved there, or alone, where the person chose the place last.
     fn begins(&self, transfer: u32, place: u32) -> Option<(Place, Option<Partial>)> {
-        let mut hand = self.hand.lock().held();
-        hand.copies.remove(&transfer);
-        hand.saved.remove(&transfer);
+        let mut hand = self.0.lock().held();
         match hand.broken.remove(&transfer) {
             Some((chosen, partial)) if chosen.0 == place => Some((chosen, Some(partial))),
             _ => hand.place.take(place).map(|path| ((place, path), None)),
         }
-    }
-
-    /// Copies `partial`, what came of the download `transfer`, which is the whole file, to its place,
-    /// `path`: into a file beside it, which then takes its name, so that what stands there is whole or
-    /// as it was. Gives whether it did, which it doesn't where the window stopped the download
-    /// meanwhile ([`Self::stop`]). It may block its thread.
-    ///
-    /// # Errors
-    ///
-    /// Fails, with the kind of the failure, where the system doesn't let the file be written there.
-    fn save(
-        &self,
-        device: &dyn Device,
-        transfer: u32,
-        partial: Partial,
-        path: PathBuf,
-    ) -> Result<bool, FailureKind> {
-        let change = |how: &dyn Fn(&mut Copying)| {
-            how(self.hand.lock().held().copies.entry(transfer).or_default());
-        };
-        change(&|copy| copy.is_under_way = true);
-        let whole = partial.copied_beside(&path, device, |beside| {
-            change(&|copy| copy.beside = Some(beside.to_owned()));
-        });
-        let is_stopped = {
-            let mut hand = self.hand.lock().held();
-            let stage = &mut hand.copies.entry(transfer).or_default().stage;
-            let is_stopped = matches!(stage, Stage::Stopped);
-            if !is_stopped {
-                *stage = Stage::TakesPlace;
-            }
-            is_stopped
-        };
-        // Dropped, the file beside the place goes.
-        let saved = whole.and_then(|whole| {
-            if !is_stopped {
-                let taken = whole.persist(&path);
-                taken.map_err(|failure| FailureKind::of(&failure.error.kind()))?;
-            }
-            Ok(!is_stopped)
-        });
-        let mut hand = self.hand.lock().held();
-        hand.copies.remove(&transfer);
-        if matches!(saved, Ok(true)) {
-            hand.saved.insert(transfer, path);
-        }
-        drop(hand);
-        self.copy_ended.notify_all();
-        saved
     }
 }
 
@@ -216,7 +96,7 @@ pub async fn choose_place<R: Runtime>(
     window: WebviewWindow<R>,
     name: String,
 ) -> Option<ChosenPlace> {
-    let last = app.state::<Downloads>().hand.lock().held().folder.clone();
+    let last = app.state::<Downloads>().0.lock().held().folder.clone();
     let of_system = {
         let app = app.clone();
         // On Linux, a file of the person's names the folder.
@@ -237,7 +117,7 @@ pub async fn choose_place<R: Runtime>(
     };
     let (name, folder_name) = (chosen(&path), chosen(&folder));
     let downloads = app.state::<Downloads>();
-    let mut hand = downloads.hand.lock().held();
+    let mut hand = downloads.0.lock().held();
     hand.folder = Some(folder);
     Some(ChosenPlace {
         place: hand.place.hold(path),
@@ -263,6 +143,7 @@ pub async fn download<R: Runtime>(
     transfer: u32,
 ) -> Result<(), DownloadFailure> {
     let own = DownloadFailure::Own;
+    app.state::<Saves>().begins(transfer);
     let begun = app.state::<Downloads>().begins(transfer, place);
     let (place, partial) = begun.ok_or(own(OwnFailure::Unwritable))?;
     let saves = {
@@ -311,29 +192,26 @@ async fn saves<R: Runtime>(
         .download(request, &mut partial, of, &device, &log)
         .await;
     let downloads = app.state::<Downloads>();
-    match ended {
-        Ok(()) => {}
+    let whole = match ended {
+        Ok(whole) => whole,
         Err(Undownloaded::Broke(broken)) => {
             log.warn("download.broke", &broken.values());
-            let mut hand = downloads.hand.lock().held();
+            let mut hand = downloads.0.lock().held();
             hand.broken.insert(transfer, (place, partial));
             return Err(DownloadFailure::Own(OwnFailure::Broke));
         }
         Err(Undownloaded::Sent(failure)) => {
             if matches!(failure, SendFailure::NoAnswer) && resumed {
-                let mut hand = downloads.hand.lock().held();
+                let mut hand = downloads.0.lock().held();
                 hand.broken.insert(transfer, (place, partial));
             }
             return Err(DownloadFailure::Sent(failure));
         }
         Err(Undownloaded::Unwritten(kind)) => return Err(unwritable(kind)),
-    }
-    let app = app.clone();
-    let saved = blocking(move || {
-        let downloads = app.state::<Downloads>();
-        downloads.save(device.as_ref(), transfer, partial, place.1)
-    });
-    let saved = saved.await;
+    };
+    let saving = app.state::<Saves>().came_whole(transfer);
+    whole.written().await.map_err(unwritable)?;
+    let saved = blocking(move || saving.save(device.as_ref(), partial, &place.1)).await;
     let is_saved = saved.map_err(unwritable)?;
     let stopped = DownloadFailure::Own(OwnFailure::Stopped);
     is_saved.then_some(()).ok_or(stopped)
@@ -350,8 +228,7 @@ pub async fn show_in_folder<R: Runtime>(
     app: AppHandle<R>,
     transfer: u32,
 ) -> Result<(), ShowFailure> {
-    let downloads = app.state::<Downloads>();
-    let saved = downloads.hand.lock().held().saved.get(&transfer).cloned();
+    let saved = app.state::<Saves>().saved(transfer);
     let path = saved.ok_or(ShowFailure::NotShown)?;
     let device = Arc::clone(app.state::<Arc<dyn Device>>().inner());
     tauri::async_runtime::spawn_blocking(move || device.show_in_folder(&path))

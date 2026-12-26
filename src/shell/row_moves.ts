@@ -9,8 +9,8 @@ type RowMove = 'in' | 'new' | 'out';
 export type Moving = ReadonlyMap<string, RowMove>;
 
 /**
- * How many milliseconds a row that goes stays, while it fades and its gap closes, before it goes,
- * and how long a row that came is drawn as one that comes, as the kit's README of the table says.
+ * How many milliseconds a row that goes stays, while it fades and its gap closes, before it goes, as the
+ * kit's README of the table says, and how long a row that came is drawn as one that comes.
  */
 const MOVING = 400;
 

@@ -377,12 +377,16 @@ impl Device for SystemDevice {
     }
 }
 
-/// Has Windows' Explorer show the folder of the file at `path`, with the file marked. The path stands in
-/// quotes, whatever it holds: the standard library puts them around an argument that holds a space or a
-/// tab alone, by its source.
+/// Has Windows' Explorer show the folder of the file at `path`, with the file marked. Explorer reads its
+/// arguments in a form of its own, in which a path that holds a `,`, a `=` or a `;` stands in quotes: the
+/// standard library writes them around an argument that holds a space or a tab alone. No path on Windows
+/// holds a quote (SEC-17), and one that does is refused.
 #[cfg(windows)]
 fn shown_in_folder(path: &Path) -> io::Result<()> {
     use std::os::windows::process::CommandExt;
+    if path.as_os_str().as_encoded_bytes().contains(&b'"') {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
     let mut marked = std::ffi::OsString::from("/select,\"");
     marked.push(path);
     marked.push("\"");

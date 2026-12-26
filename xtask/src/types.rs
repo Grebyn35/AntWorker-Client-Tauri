@@ -36,7 +36,8 @@
 //! The operations that [`paths::Operation::window`] names, those of [`paths::Operation::upload`],
 //! whose body is a file that the person chose, and those of [`paths::Operation::download`], whose
 //! answer is a file that the shell saves, are those that the window sends through the shell. Each has a
-//! request of its own type, of the parameters of its path and its query, the `etag` of `If-Match`, and,
+//! request of its own type, of the parameters of its path and its query, but those of a download that sign
+//! its address ([`paths::SIGNED`]), the `etag` of `If-Match`, and,
 //! but of an upload, its body, each where it takes it. The shell reads the body of each answer that is no
 //! problem, but a download's, into the type that the copy gives its status.
 //! The shell's types read each struct and each union of the copy, in the window's request and in

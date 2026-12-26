@@ -10,6 +10,7 @@ import {
   filesAsked,
   filesRead,
   filesShown,
+  LOGO,
   MEMBER,
   memberRead,
   OLIVIA,
@@ -28,7 +29,7 @@ import { accountControlShown, openTitle } from '../../tests/window/window_frame'
 import { workspaceRead, workspaceUpdated } from '../../tests/window/window_frame_reads';
 import { BY_ID } from '../../tests/window/workspace_again';
 import { ACME, LIST, SIDE_PROJECT, workspacesRead } from '../../tests/window/workspaces';
-import type { WorkspaceItem } from '../contract';
+import type { File, WorkspaceItem } from '../contract';
 
 /** Side Project, whose person may do there what they may in {@link ACME_WITH_FILES}. */
 const SIDE_PROJECT_WITH_FILES: WorkspaceItem = {
@@ -41,6 +42,9 @@ function entry(): HTMLElement | null {
   const section = screen.queryByRole('navigation', { name: 'This workspace' });
   return section === null ? null : within(section).queryByRole('button', { name: 'Files' });
 }
+
+/** The logo of Side Project. */
+const ITS_LOGO: File = { ...LOGO, workspace_id: SIDE_PROJECT.id };
 
 /** Opens the page Files by its entry, once that shows. */
 async function openFiles(): Promise<void> {
@@ -126,6 +130,7 @@ test('workspace_files_013_another_workspace_opens_on_its_own_files_with_no_searc
 
 test('workspace_files_021_an_upload_goes_on_while_another_workspace_is_open_whose_page_shows_none_of_it', async () => {
   const shell = shellOf(WITH_FILES, ACME_WITH_FILES, SIDE_PROJECT_WITH_FILES);
+  shell.replies(FILES, filesRead(REPORT), filesRead(ITS_LOGO), filesRead(REPORT));
   picks(shell, BUDGET);
   shell.replies(UPLOAD_FILE, { kind: 'waits' });
   await startTheWindow();
@@ -143,12 +148,13 @@ test('workspace_files_021_an_upload_goes_on_while_another_workspace_is_open_whos
   await chooseInTheSwitcher(ACME.name, SIDE_PROJECT.name);
   await openFiles();
 
-  expect(elsewhere).toEqual(['Q3 report.pdf']);
+  expect(elsewhere).toEqual(['logo.png']);
   expect(await filesShown(2)).toEqual(['budget.xlsx0%', 'Q3 report.pdf']);
 });
 
 test('workspace_files_023_the_notice_of_a_refused_file_shows_on_the_page_of_its_workspace_alone', async () => {
   const shell = shellOf(WITH_FILES, ACME_WITH_FILES, SIDE_PROJECT_WITH_FILES);
+  shell.replies(FILES, filesRead(REPORT), filesRead(ITS_LOGO), filesRead(REPORT));
   picks(shell, BUDGET);
   shell.replies(UPLOAD_FILE, { kind: 'refusal', status: 422, code: 'files.unsupported_type' });
   await startTheWindow();

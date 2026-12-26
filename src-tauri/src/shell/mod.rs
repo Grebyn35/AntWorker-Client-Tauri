@@ -27,6 +27,7 @@ mod pages;
 mod pictures;
 mod region;
 mod restart;
+mod saves;
 mod secrets;
 mod sender;
 mod system_clipboard;
@@ -63,6 +64,7 @@ pub use update::UPDATE_CHECK_EVERY;
 
 use device_store::DeviceStore;
 use log::Log;
+use saves::{Leaving, Saves};
 use sender::{Sender, Settings};
 use telemetry::{Resource, Telemetry};
 
@@ -210,15 +212,18 @@ pub fn log_error<R: Runtime>(app: &AppHandle<R>, event: &str, values: &[(&str, &
 fn leave<R: Runtime>(app: &AppHandle<R>) {
     let log = app.state::<Arc<Log>>();
     clipboard::clear(app.state::<Arc<dyn Device>>().inner().as_ref(), log.inner());
-    app.state::<downloads::Downloads>().clear(&log);
+    app.state::<Saves>().clear(&log);
     log.flush();
 }
 
 /// Clears up as [`leave`] does before what may end the process, or leave it running where it fails, once
-/// each download that is being copied to its place is there (SHELL-125). It may block its thread.
-fn leave_once_saved<R: Runtime>(app: &AppHandle<R>) {
-    app.state::<downloads::Downloads>().wait_for_copies();
+/// each download whose file came whole is saved (SHELL-125). One whose file comes whole from there on
+/// waits until what this gives is dropped, which the caller does as that has failed. It may block its
+/// thread.
+fn leave_once_saved<R: Runtime>(app: &AppHandle<R>) -> Leaving {
+    let leaving = app.state::<Saves>().wait_and_hold();
     leave(app);
+    leaving
 }
 
 /// The area's plugin, whose settings, `plugins.shell` of the build's settings, are [`Settings`].
@@ -274,6 +279,7 @@ fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R, Settings> {
             app.manage(transfers::Transfers::default());
             app.manage(uploads::Uploads::default());
             app.manage(downloads::Downloads::default());
+            app.manage(Saves::default());
             app.manage(device);
             Ok(())
         })

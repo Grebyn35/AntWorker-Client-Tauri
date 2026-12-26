@@ -1,10 +1,9 @@
 import { screen, within } from '@testing-library/dom';
-import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
 import { TOO_MANY } from '../../tests/window/answers';
 import { moveClock, personWithClock } from '../../tests/window/clock';
-import { draw } from '../../tests/window/draw';
+import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, expectToastToGoOnceClosed, toastOf } from '../../tests/window/page';
 import {
   copyingButton,
@@ -140,50 +139,48 @@ const DONE = 'A new code is on its way';
 /** The line under {@link DONE}. */
 const DONE_LINE = 'Use the newest email. Earlier codes no longer work.';
 
-/** Draws the region of the toasts, and shows the toast of {@link DONE}. */
-function shownDone(): void {
+/** Draws the region of the toasts, and shows the toast of {@link DONE}, with `line`, where one is given. */
+function shownDone(line?: string): void {
   draw(<Toasts />);
-  act(() => toastDone(DONE, DONE_LINE));
+  act(() => toastDone(DONE, line));
 }
 
 test('shell_065_an_action_that_is_done_shows_a_toast_that_leaves_by_itself_after_4_seconds', async () => {
-  personWithClock();
-  shownDone();
+  for (const line of [DONE_LINE, undefined]) {
+    personWithClock();
+    shownDone(line);
 
-  expect(within(toastOf(DONE)).getByText(DONE_LINE)).toBeDefined();
-  await expectAccessible(screen.getByRole('region'));
-  moveClock(3_999);
-  expect(screen.queryByText(DONE)).not.toBeNull();
-  // At 4 seconds it begins to leave, and HeroUI's queue keeps it in the page for the 300
-  // milliseconds after: one that began to leave sooner is gone before their end.
-  moveClock(1);
-  moveClock(299);
-  expect(screen.queryByText(DONE)).not.toBeNull();
-  moveClock(2);
-  expect(screen.queryByText(DONE)).toBeNull();
+    expect(within(toastOf(DONE)).getByRole('status').textContent).toBe(`${DONE}${line ?? ''}`);
+    await expectAccessible(screen.getByRole('region'));
+    moveClock(3_999);
+    expect(screen.queryByText(DONE)).not.toBeNull();
+    // At 4 seconds it begins to leave, and HeroUI's queue keeps it in the page for the 300
+    // milliseconds after: one that began to leave sooner is gone before their end.
+    moveClock(1);
+    moveClock(299);
+    expect(screen.queryByText(DONE)).not.toBeNull();
+    moveClock(2);
+    expect(screen.queryByText(DONE)).toBeNull();
+    undrawAndRemoveStandInShell();
+  }
 });
 
-test('shell_065_a_title_alone_is_a_toast_with_no_line', () => {
-  draw(<Toasts />);
-
-  act(() => toastDone(DONE));
-
-  expect(within(toastOf(DONE)).getByRole('status').textContent).toBe(DONE);
-});
-
-test('shell_065_a_toast_may_have_a_button_whose_press_does_what_the_area_says', async () => {
+test('shell_065_a_toast_may_have_a_button_whose_press_does_what_the_area_says_and_stays_then', async () => {
+  const person = personWithClock();
   const pressed: string[] = [];
   draw(<Toasts />);
   act(() => toastDone(DONE, DONE_LINE, { words: 'Show', onPress: () => pressed.push('Show') }));
+  moveClock(60_000);
 
-  await userEvent.click(within(toastOf(DONE)).getByRole('button', { name: 'Show' }));
+  await person.click(within(toastOf(DONE)).getByRole('button', { name: 'Show' }));
 
   expect(pressed).toEqual(['Show']);
+  await expectToastToGoOnceClosed(person, DONE);
 });
 
 test('shell_065_the_toast_of_an_action_that_is_done_goes_once_it_is_closed', async () => {
   const person = personWithClock();
-  shownDone();
+  shownDone(DONE_LINE);
 
   await expectToastToGoOnceClosed(person, DONE);
 });

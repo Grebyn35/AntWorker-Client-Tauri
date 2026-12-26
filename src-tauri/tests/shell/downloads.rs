@@ -9,10 +9,10 @@ use test_support::Reply;
 
 use crate::support::{
     DOWNLOAD, FILE, FILE_ID, FILE_WAIT, Panel, Started, WORKSPACE, authorization, bytes_at,
-    chosen_place, command_in, download, download_aside, download_of, failure, joined, lines_so_far,
-    next_message, percents, place, refusal, refused, rest, saved_names, signed_in, started,
-    started_with_a_place, started_with_an_update_ready, stop, unanswered, wait_for, whole,
-    write_at,
+    chosen_place, command_in, download, download_as_aside, download_aside, download_of, failure,
+    joined, lines_so_far, next_message, percents, place, refusal, refused, rest, saved_names,
+    signed_in, started, started_with_a_place, started_with_an_update_ready, stop, unanswered,
+    wait_for, whole, write_at,
 };
 
 /// Has the shell show the file that the transfer `transfer` saved in its folder.
@@ -113,55 +113,93 @@ fn shell_125_a_download_carries_the_sessions_access_token() {
     assert_eq!(authorization(&started), Some("Bearer A1".to_owned()));
 }
 
-/// Has the window ask for the restart `command` of `started` while a file that came whole is copied to
-/// its place, and lets the copy go on once `meanwhile` holds. Fails unless the file is at its place then,
-/// and gives how the restart ended.
-fn restarted_during_a_copy(
+/// Has the window ask for the restart `command` of `started` while two files that came whole are copied
+/// to their places, the first of which is there first, and fails unless `untouched` holds until both
+/// are. Gives how the restart ended.
+fn restarted_during_two_copies(
     started: &Started,
     command: &'static str,
-    meanwhile: impl FnOnce(),
+    untouched: impl Fn() -> bool,
 ) -> Result<Value, Value> {
     started.api.reply(DOWNLOAD, whole(FILE));
-    let path = place(started, "report.pdf");
-    let number = chosen_place(started, path.clone());
     started.device.hold_saves();
-    let sent = download_aside(started, number);
-    started.device.wait_until_a_save_is_held();
+    // The shell holds the number of a transfer that was stopped before, whose file never came.
+    stop(started, 1);
+    let paths = ["first.pdf", "second.pdf"].map(|name| place(started, name));
+    let sent = [(0, 7), (1, 8)].map(|(at, transfer)| {
+        let number = chosen_place(started, paths[at].clone());
+        let sent = download_as_aside(started, number, transfer);
+        started.device.wait_until_saves_are_held(at + 1);
+        sent
+    });
     let window = started.window();
     let restart = thread::spawn(move || command_in(&window, command, json!({})));
+    started.wait_for_line(match command {
+        "plugin:shell|restart" => "app.restarting",
+        _ => "update.installing",
+    });
 
-    meanwhile();
-    started.device.let_saves_go();
-
-    assert_eq!(joined("the download ends", sent), Ok(Value::Null));
-    assert_eq!(bytes_at(&path), FILE);
+    for (sent, path) in sent.into_iter().zip(paths) {
+        assert!(untouched());
+        started.device.let_a_save_go();
+        assert_eq!(joined("the download ends", sent), Ok(Value::Null));
+        assert_eq!(bytes_at(&path), FILE);
+    }
     joined("the restart ends", restart)
 }
 
 #[test]
-fn shell_125_a_restart_to_an_update_waits_until_a_file_that_came_whole_is_at_its_place() {
+fn shell_125_a_restart_to_an_update_waits_until_each_file_that_came_whole_is_at_its_place() {
     let started = started_with_an_update_ready();
     started.device.fail_installs();
 
-    let ended = restarted_during_a_copy(&started, "plugin:shell|restart_to_update", || {
-        started.wait_for_line("update.installing");
-        assert_eq!(started.device.installs(), vec![]);
+    let ended = restarted_during_two_copies(&started, "plugin:shell|restart_to_update", || {
+        started.device.installs().is_empty()
     });
 
     assert_eq!(ended, Err(json!("install_failed")));
 }
 
 #[test]
-fn shell_125_a_restart_of_the_app_waits_until_a_file_that_came_whole_is_at_its_place() {
+fn shell_125_a_restart_of_the_app_waits_until_each_file_that_came_whole_is_at_its_place() {
     let started = started();
 
-    let ended = restarted_during_a_copy(&started, "plugin:shell|restart", || {
-        started.wait_for_line("app.restarting");
-        assert_eq!(started.device.restarts(), 0);
+    let ended = restarted_during_two_copies(&started, "plugin:shell|restart", || {
+        started.device.restarts() == 0
     });
 
     assert_eq!(ended, Ok(Value::Null));
     assert_eq!(started.device.restarts(), 1);
+}
+
+#[test]
+fn shell_125_a_file_that_comes_whole_during_a_restart_is_saved_once_that_failed() {
+    let started = started_with_an_update_ready();
+    started.device.fail_installs();
+    started.device.hold_installs();
+    let window = started.window();
+    let restart =
+        thread::spawn(move || command_in(&window, "plugin:shell|restart_to_update", json!({})));
+    wait_for("the install is held", || {
+        (started.device.installs().len() == 1).then_some(())
+    });
+    started.api.reply(DOWNLOAD, whole(FILE));
+    let told = started.messages("transfer");
+    let path = place(&started, "report.pdf");
+    let sent = download_aside(&started, chosen_place(&started, path.clone()));
+    while next_message(&told, "transfer")["percent"] != 100 {}
+
+    // A turn of the event loop in which the file would be saved.
+    started.command("version", json!({})).expect("the version");
+    assert_eq!(saved_names(&started), Vec::<String>::new());
+    started.device.let_installs_go();
+
+    assert_eq!(
+        joined("the restart fails", restart),
+        Err(json!("install_failed"))
+    );
+    assert_eq!(joined("the download ends", sent), Ok(Value::Null));
+    assert_eq!(bytes_at(&path), FILE);
 }
 
 #[test]
@@ -361,11 +399,11 @@ fn shell_130_a_stop_while_the_file_is_copied_to_its_place_leaves_what_stands_the
     write_at(&path, b"what stood there before");
     started.device.hold_saves();
     let sent = download_aside(&started, number);
-    started.device.wait_until_a_save_is_held();
+    started.device.wait_until_saves_are_held(1);
 
     stop(&started, 7);
     assert_eq!(joined("the download ends", sent), failure("stopped"));
-    started.device.let_saves_go();
+    started.device.let_a_save_go();
 
     wait_for("the copy has gone", || {
         (saved_names(&started) == ["report.pdf"]).then_some(())

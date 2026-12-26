@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
-import { useRef } from 'react';
+import { act, useRef } from 'react';
 import { expect, test } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { type Drawn, draw, settled, undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
@@ -274,20 +274,26 @@ test('shell_123_a_file_that_the_shell_can_t_read_any_more_has_a_notice_too', asy
 });
 
 test('shell_119_a_notice_stays_while_the_person_looks_away_until_they_dismiss_it_and_focus_goes_on', async () => {
-  const { redraw } = drawnFor(
-    { kind: 'refusal', status: 400, code: 'files.empty' },
-    { kind: 'refusal', status: 422, code: 'files.unsupported_type' },
-  );
+  const { shell, redraw } = drawnFor({ kind: 'waits' });
   await uploads(BUDGET);
   await uploads(SETUP);
+  // The one that began last is refused first.
+  await act(async () =>
+    shell.answerNewestWaiting(UPLOAD, {
+      kind: 'refusal',
+      status: 422,
+      code: 'files.unsupported_type',
+    }),
+  );
+  await act(async () => shell.answerWaiting(UPLOAD, { kind: 'refusal', status: 400, code: 'files.empty' }));
   await waitFor(() => expect(notices()).toHaveLength(2));
   redraw(drawing(null));
   redraw(drawing('Acme'));
-  expect(notices().map(([title]) => title)).toEqual(['setup.exe was not added', 'budget.xlsx was not added']);
+  expect(notices().map(([title]) => title)).toEqual(['budget.xlsx was not added', 'setup.exe was not added']);
 
   await userEvent.click(screen.getAllByRole('button', { name: 'Dismiss' })[0] as HTMLElement);
 
-  expect(notices()).toEqual([['budget.xlsx was not added', 'It is empty.']]);
+  expect(notices()).toEqual([['setup.exe was not added', 'This type of file is not allowed here.']]);
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('searchbox')));
 });
 

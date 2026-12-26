@@ -42,7 +42,7 @@ const TAURI_PACKAGES: &str = "@tauri-apps/";
 ///   `<dir>` is named for no area, as `../lib/index` does from `src/members/`, but for
 ///   [`types::TYPESCRIPT_DIR`], the types that are made from the copy of the contract, which
 ///   each area may import as it imports an area that it may use;
-/// - on each `import(` of a file of [`WINDOW`] whose first argument is no string, and, in a file
+/// - on each `import(` of a file of [`WINDOW`] or of [`WINDOW_TESTS`] whose first argument is no string, and, in a file
 ///   of `src-tauri/src/<area>/` or `src-tauri/tests/<area>/`, on each path of Rust from the
 ///   crate's root whose next part is `{` or `*`, which the check can't read. In the other files
 ///   of [`SHELL`] and [`SHELL_TESTS`], such as `src-tauri/src/lib.rs` or the files of
@@ -118,9 +118,17 @@ fn imports(tokens: &[Token]) -> Vec<Result<(String, usize), usize>> {
     found
 }
 
-/// Fails on each import of a file of [`WINDOW_TESTS`] that reaches an area past its index file.
+/// Fails on each import of a file of [`WINDOW_TESTS`] that reaches an area past its index file, and on
+/// each that the check can't read.
 fn window_tests_file(path: &str, tokens: &[Token], failures: &mut Vec<Failure>) {
-    for (specifier, line) in imports(tokens).into_iter().flatten() {
+    for import in imports(tokens) {
+        let (specifier, line) = match import {
+            Ok(import) => import,
+            Err(line) => {
+                failures.push(unread(path, line));
+                continue;
+            }
+        };
         if !specifier.starts_with('.') || specifier.contains(".css") {
             continue;
         }
@@ -135,6 +143,15 @@ fn window_tests_file(path: &str, tokens: &[Token], failures: &mut Vec<Failure>) 
             failures.push(past_the_index(path, line, &specifier, &target));
         }
     }
+}
+
+/// The failure of an `import(` on the line `line`, which names no string.
+fn unread(path: &str, line: usize) -> Failure {
+    Failure::at(
+        path,
+        line,
+        "an `import(` whose first argument is no string, which the check can't read",
+    )
 }
 
 /// The failure of the import of `specifier`, which reaches `target`, a file of an area but its index.
@@ -162,11 +179,7 @@ fn window_file(
         let (specifier, line) = match import {
             Ok(import) => import,
             Err(line) => {
-                failures.push(Failure::at(
-                    path,
-                    line,
-                    "an `import(` whose first argument is no string, which the check can't read",
-                ));
+                failures.push(unread(path, line));
                 continue;
             }
         };

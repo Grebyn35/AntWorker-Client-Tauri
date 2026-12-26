@@ -141,7 +141,14 @@ test('shell_122_the_dialog_shows_the_name_and_the_size_of_the_file_that_the_pers
   expect(dialogsButton('Upload')).toHaveProperty('disabled', true);
 
   await chooses(BUDGET);
-  expect(within(uploadDialog()).getByText('640 KB')).toBeDefined();
+  // They stand where the button did, over the choice.
+  expect(within(uploadDialog()).queryByRole('button', { name: 'Choose a file' })).toBeNull();
+  expectInOrder(
+    within(uploadDialog()).getByText('budget.xlsx'),
+    within(uploadDialog()).getByText('640 KB'),
+    dialogsButton('Choose another'),
+    choice('Private'),
+  );
   expect(document.activeElement).toBe(dialogsButton('Choose another'));
   await expectAccessible(uploadDialog());
   await userEvent.click(dialogsButton('Choose another'));

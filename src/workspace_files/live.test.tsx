@@ -260,18 +260,21 @@ test('workspace_files_011_a_file_whose_read_was_under_way_as_the_replay_was_cut_
 });
 
 test('workspace_files_009_the_focus_that_a_button_of_the_row_held_goes_to_the_row_beside_it_or_to_the_search_field', async () => {
-  const shell = await filesOfTwo();
-  reduceMotion();
-  screen.getByRole('button', { name: 'Download logo.png' }).focus();
+  for (const button of ['Download', 'Actions for']) {
+    const shell = await filesOfTwo();
+    reduceMotion();
+    screen.getByRole('button', { name: `${button} logo.png` }).focus();
 
-  await sends(shell, fileFrame('file.deleted', LOGO));
+    await sends(shell, fileFrame('file.deleted', LOGO));
 
-  expect(filesNow()).toEqual(['Q3 report.pdf']);
-  expect(rowOf(REPORT)?.contains(document.activeElement)).toBe(true);
-  screen.getByRole('button', { name: 'Download Q3 report.pdf' }).focus();
-  await sends(shell, fileFrame('file.deleted', REPORT));
-  expect(screen.getByText('No files yet')).toBeDefined();
-  expect(document.activeElement).toBe(field());
+    expect(filesNow()).toEqual(['Q3 report.pdf']);
+    expect(rowOf(REPORT)?.contains(document.activeElement)).toBe(true);
+    screen.getByRole('button', { name: `${button} Q3 report.pdf` }).focus();
+    await sends(shell, fileFrame('file.deleted', REPORT));
+    expect(screen.getByText('No files yet')).toBeDefined();
+    expect(document.activeElement).toBe(field());
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('workspace_files_012_files_that_come_and_go_while_the_first_page_is_read_show_with_its_answer', async () => {

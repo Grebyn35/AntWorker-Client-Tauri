@@ -186,6 +186,17 @@ test('workspace_files_016_once_the_row_has_gone_focus_is_on_the_search_field', a
   }
 });
 
+test('workspace_files_016_where_the_api_says_that_the_file_is_gone_its_row_goes_with_no_frame_and_focus_is_on_the_search_field', async () => {
+  await deletingTheReport(NO_SUCH_FILE);
+  reduceMotion();
+
+  await confirmTheDeletion();
+
+  await waitFor(() => expect(confirmation()).toBeNull());
+  expect(filesNow()).toEqual(['logo.png']);
+  await waitFor(() => expect(document.activeElement).toBe(field()));
+});
+
 test('workspace_files_016_a_file_that_someone_else_deleted_meanwhile_goes_as_one_that_the_person_deletes', async () => {
   const shell = await deletingTheReport(NO_SUCH_FILE);
   reduceMotion();

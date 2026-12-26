@@ -143,8 +143,9 @@ interface ToastAction {
 /**
  * Shows the toast of an action that is done, of which nothing is left to do (UI-05): `title`, which
  * names what was done, with `line` under it, where one is given, and the button of `action`, where one
- * is, which leaves by itself once {@link DONE_FOR} has passed, counted as the region of the toasts
- * counts it (COMPONENTS-033), or once it is closed (SHELL-065).
+ * is. It leaves by itself once {@link DONE_FOR} has passed, counted as the region of the toasts counts it
+ * (COMPONENTS-033), or once it is closed, but one with a button stays until it is closed, since the
+ * button is nowhere else (SHELL-065).
  */
 export function toastDone(title: string, line?: string, action?: ToastAction): void {
   toast.success(title, {
@@ -159,7 +160,7 @@ export function toastDone(title: string, line?: string, action?: ToastAction): v
             size: 'sm',
           },
         }),
-    timeout: DONE_FOR,
+    timeout: action === undefined ? DONE_FOR : 0,
   });
 }
 

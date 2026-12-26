@@ -1,7 +1,8 @@
 // The `components` area: the components that the screens are built from, with the kit's tokens
 // in their stylesheet, and the functions that the components and the screens share: the one that
-// writes a date or a time, the one that writes how large a file is, the one through which code reads its area's words, and the ones that give
-// the first letter of a name and a person's initials.
+// writes a date or a time, the ones that write how large a file is and how much of it went, the one
+// through which code reads its area's words, and the ones that give the first letter of a name and a
+// person's initials.
 //
 // This is the area's index file (ARCH-10).
 

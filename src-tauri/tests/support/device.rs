@@ -9,8 +9,9 @@
 //! whose copies, mark of its changes and emptyings the test can make fail, an opener of addresses
 //! that records each address that the shell gave it, which the test can make fail, a file picker and
 //! a save panel in which the person chooses what the test says, a directory of the files that the app
-//! may lose and a folder for downloads of the test's own, and what records each file that the shell
-//! had it show in its folder, which the test can make fail.
+//! may lose and a folder for downloads of the test's own, the save of a download at its place, which
+//! the test can hold and make fail, and what records each file that the shell had it show in its
+//! folder, which the test can make fail. The test can hold an install too.
 
 mod clipboard;
 mod files;
@@ -91,8 +92,8 @@ pub const DEVICE_FILE: &str = file!();
 /// whether an installer put the app on the device, of an install, of the read of the setting of
 /// how dates and numbers are written, of a call of the store of secrets, of the read of the
 /// device's name, of a copy to the clipboard, of the read of the mark of the clipboard's changes
-/// after a copy of a secret, of an emptying of the clipboard, of the opener's taking of an address, or
-/// of the showing of a file in its folder.
+/// after a copy of a secret, of an emptying of the clipboard, of the opener's taking of an address, of
+/// the save of a download at its place, or of the showing of a file in its folder.
 #[derive(Debug)]
 struct TestFailure;
 
@@ -130,6 +131,8 @@ struct State {
     /// The version and the package of each update that the shell gave to install.
     installs: Vec<(String, Vec<u8>)>,
     install_fails: bool,
+    /// Whether each install waits until the test lets it go on.
+    holds_installs: bool,
     /// How many of the next writes to the standard output fail.
     prints_to_fail: usize,
     /// Whether the next write to the standard output panics.
@@ -359,7 +362,11 @@ impl Device for TestDevice {
         state
             .installs
             .push((update.version.clone(), package.to_vec()));
-        if state.install_fails {
+        drop(state);
+        super::wait_for("the test lets the install go on", || {
+            (!self.state().holds_installs).then_some(())
+        });
+        if self.state().install_fails {
             Err(FailureKind::of(&TestFailure))
         } else {
             Ok(())

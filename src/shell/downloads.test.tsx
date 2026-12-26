@@ -293,7 +293,8 @@ test('shell_134_where_the_system_doesn_t_show_the_folder_a_toast_says_so', async
 test('shell_134_a_download_that_is_refused_ends_with_a_toast_and_nothing_to_resume', async () => {
   const { ends } = await downloadingTheReport();
 
-  await ends.failed(0, REFUSED);
+  // A refusal of the area's own that says nothing of the file.
+  await ends.failed(0, { ...REFUSED, status: 503, code: 'files.storage_unavailable' });
 
   expect(toastOf("Couldn't download Q3 report.pdf")).toBeDefined();
   expect(button('Download Q3 report.pdf')).toBeDefined();

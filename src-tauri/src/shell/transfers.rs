@@ -16,6 +16,7 @@ use super::downloads::Downloads;
 use super::failure::FailureKind;
 use super::lock::Held;
 use super::log::Log;
+use super::saves::Saves;
 
 /// The message by which the shell tells the window how far a transfer is.
 const TRANSFER: &str = "transfer";
@@ -107,9 +108,11 @@ pub async fn dialog<R: Runtime>(
 pub fn stop_transfer(
     transfers: State<'_, Transfers>,
     downloads: State<'_, Downloads>,
+    saves: State<'_, Saves>,
     transfer: u32,
 ) {
-    if downloads.stop(transfer)
+    downloads.forget(transfer);
+    if saves.stop(transfer)
         && let Some(ends) = transfers.0.lock().held().remove(&transfer)
     {
         ends.abort();

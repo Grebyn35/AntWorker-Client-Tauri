@@ -48,6 +48,8 @@ interface Item {
   readonly joined_at?: string;
   /** When a file was uploaded. */
   readonly created_at?: string;
+  /** The workspace of a file. */
+  readonly workspace_id?: string;
 }
 
 /** The time by which the list of `item` is ordered: when it was joined, or, of a file, uploaded. */
@@ -64,7 +66,7 @@ interface Page {
 /** A request of a page, as the window sends it to the shell. */
 interface Asked {
   readonly operation: string;
-  readonly path?: unknown;
+  readonly path?: { readonly workspace_id?: string };
   readonly query?: {
     readonly limit?: number;
     readonly cursor?: string;
@@ -115,6 +117,7 @@ function isAfter(one: string, other: string): boolean {
  * - it holds more than the request's `limit`;
  * - it holds an item whose name, and whose email where it has one, doesn't contain the request's
  *   `search`, ignoring case, or whose role isn't the request's `role`;
+ * - it holds a file of another workspace than the one that the request's path names;
  * - an item joined, or was uploaded, after the one above it, or after the last of the page whose `next_cursor` the
  *   request names, as the test had given that page when the window sent the request.
  *
@@ -140,7 +143,10 @@ export function pageAsked(input: unknown): (reply: Reply) => void {
       wrong(`${items.length} items, more than ${limit}`);
     }
     items.forEach((item, index) => {
-      const { name, email = '', role: its } = item;
+      const { name, email = '', role: its, workspace_id: of } = item;
+      if (of !== undefined && of.toLowerCase() !== path?.workspace_id?.toLowerCase()) {
+        wrong(`${name} is a file of another workspace`);
+      }
       if (!name.toLowerCase().includes(words) && !email.toLowerCase().includes(words)) {
         wrong(`${name} doesn't contain the search`);
       }
