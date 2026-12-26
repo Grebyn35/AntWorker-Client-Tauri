@@ -113,30 +113,55 @@ fn shell_125_a_download_carries_the_sessions_access_token() {
     assert_eq!(authorization(&started), Some("Bearer A1".to_owned()));
 }
 
+/// Has the window ask for the restart `command` of `started` while a file that came whole is copied to
+/// its place, and lets the copy go on once `meanwhile` holds. Fails unless the file is at its place then,
+/// and gives how the restart ended.
+fn restarted_during_a_copy(
+    started: &Started,
+    command: &'static str,
+    meanwhile: impl FnOnce(),
+) -> Result<Value, Value> {
+    started.api.reply(DOWNLOAD, whole(FILE));
+    let path = place(started, "report.pdf");
+    let number = chosen_place(started, path.clone());
+    started.device.hold_saves();
+    let sent = download_aside(started, number);
+    started.device.wait_until_a_save_is_held();
+    let window = started.window();
+    let restart = thread::spawn(move || command_in(&window, command, json!({})));
+
+    meanwhile();
+    started.device.let_saves_go();
+
+    assert_eq!(joined("the download ends", sent), Ok(Value::Null));
+    assert_eq!(bytes_at(&path), FILE);
+    joined("the restart ends", restart)
+}
+
 #[test]
 fn shell_125_a_restart_to_an_update_waits_until_a_file_that_came_whole_is_at_its_place() {
     let started = started_with_an_update_ready();
     started.device.fail_installs();
-    started.api.reply(DOWNLOAD, whole(FILE));
-    let path = place(&started, "report.pdf");
-    let number = chosen_place(&started, path.clone());
-    started.device.hold_saves();
-    let sent = download_aside(&started, number);
-    started.device.wait_until_a_save_is_held();
 
-    let window = started.window();
-    let restart =
-        thread::spawn(move || command_in(&window, "plugin:shell|restart_to_update", json!({})));
-    started.wait_for_line("update.installing");
-    assert_eq!(started.device.installs(), vec![]);
-    started.device.let_saves_go();
+    let ended = restarted_during_a_copy(&started, "plugin:shell|restart_to_update", || {
+        started.wait_for_line("update.installing");
+        assert_eq!(started.device.installs(), vec![]);
+    });
 
-    assert_eq!(joined("the download ends", sent), Ok(Value::Null));
-    assert_eq!(
-        joined("the restart fails", restart),
-        Err(json!("install_failed"))
-    );
-    assert_eq!(bytes_at(&path), FILE);
+    assert_eq!(ended, Err(json!("install_failed")));
+}
+
+#[test]
+fn shell_125_a_restart_of_the_app_waits_until_a_file_that_came_whole_is_at_its_place() {
+    let started = started();
+
+    let ended = restarted_during_a_copy(&started, "plugin:shell|restart", || {
+        started.wait_for_line("app.restarting");
+        assert_eq!(started.device.restarts(), 0);
+    });
+
+    assert_eq!(ended, Ok(Value::Null));
+    assert_eq!(started.device.restarts(), 1);
 }
 
 #[test]
