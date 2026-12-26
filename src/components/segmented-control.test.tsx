@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/dom';
+import { fireEvent, screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { expect, test } from 'vitest';
@@ -46,6 +46,15 @@ test('components_021_left_on_the_first_option_moves_to_the_last_and_right_on_the
 
   await userEvent.keyboard('{ArrowRight}');
   expectOnAndChosen('Day');
+});
+
+test('components_021_right_and_left_scroll_no_page', () => {
+  draw(<Range />);
+  const option = screen.getByRole('tab', { name: 'Week' });
+
+  // Each gives whether the control let the webview scroll, as it does by itself at the key.
+  expect(fireEvent.keyDown(option, { key: 'ArrowRight' })).toBe(false);
+  expect(fireEvent.keyDown(option, { key: 'ArrowLeft' })).toBe(false);
 });
 
 test('components_021_tab_moves_focus_on_from_an_option_and_chooses_none', async () => {
