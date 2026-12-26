@@ -73,7 +73,11 @@ export function systemThemeListeners(): number {
   return listeners.size;
 }
 
-/** Turns the system's setting that reduces motion on, until {@link giveSystemTheme} gives a page its settings anew. */
+/**
+ * Turns the system's setting that reduces motion on, until {@link giveSystemTheme} gives a page its settings
+ * anew. A toast that is closed then goes from the page at once, where it otherwise stays while it leaves,
+ * hidden from a screen reader with its buttons in it, which the accessibility check of a test's end refuses.
+ */
 export function reduceMotion(): void {
   reduced = true;
 }
