@@ -7,7 +7,7 @@ use test_support::Reply;
 
 use crate::support::{
     ANSWER_WAIT, DOWNLOAD, ETAG, FILE, FILE_ID, FILE_WAIT, Panel, Started, WORKSPACE, bytes_at,
-    chosen_place, download, download_aside, download_of, file, joined, lines_so_far, next_message,
+    chosen_place, download, download_aside, download_of, joined, lines_so_far, next_message,
     overloaded, place, refusal, refused, rest, saved_names, started, started_with_a_place,
     wait_for, whole, write_at,
 };
@@ -129,7 +129,7 @@ fn shell_125_a_file_of_many_pieces_and_one_of_no_bytes_are_saved_whole() {
 #[test]
 fn shell_125_whom_the_saved_file_lets_is_what_the_persons_setting_for_a_new_file_says() {
     let (started, number) = started_with_a_place(vec![whole(FILE)]);
-    let new = file(&started, "new.txt", b"new");
+    let new = crate::support::file(&started, "new.txt", b"new");
 
     download(&started, number).expect("the file is saved");
 
