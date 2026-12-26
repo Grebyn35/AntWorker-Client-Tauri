@@ -100,7 +100,7 @@ pub enum ShowFailure {
 
 /// Opens the system's save panel over the window, with `name` filled in as [`file_name`] writes it,
 /// in the folder in which the person chose a place last, or, before they did, in the one that the
-/// system keeps for downloads, and gives the window the place that the person chose, or `null` where
+/// system keeps for downloads, or in their home folder where it keeps none, and gives the window the place that the person chose, or `null` where
 /// they chose none. It is the place of the next download, instead of the one that they chose before.
 #[tauri::command]
 pub async fn choose_place<R: Runtime>(
@@ -109,7 +109,8 @@ pub async fn choose_place<R: Runtime>(
     name: String,
 ) -> Option<ChosenPlace> {
     let last = app.state::<Downloads>().0.lock().held().folder.clone();
-    let of_system = app.path().download_dir().ok();
+    let paths = app.path();
+    let of_system = paths.download_dir().or_else(|_| paths.home_dir()).ok();
     let path = dialog(&app, move |device| {
         let folder = last.or_else(|| device.downloads_dir()).or(of_system);
         device.choose_place(&window, &file_name(&name), folder.as_deref())
