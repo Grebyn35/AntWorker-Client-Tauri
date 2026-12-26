@@ -10,7 +10,7 @@ use tauri_plugin_updater::{Update, Updater, UpdaterExt};
 
 use super::Device;
 use super::failure::FailureKind;
-use super::leave;
+use super::leave_once_saved;
 use super::lock::Held;
 use super::log::Log;
 use super::restart::{OpenFailure, open_again};
@@ -222,7 +222,7 @@ async fn install<R: Runtime>(
         let (app, log) = (app.clone(), Arc::clone(log));
         move || {
             // The installer may end this process.
-            leave(&app);
+            leave_once_saved(&app);
             device.install(&ready.update, &ready.package)?;
             log.info("update.installed", &[("version", &ready.update.version)]);
             Ok::<(), FailureKind>(())

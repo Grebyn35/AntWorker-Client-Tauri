@@ -1,13 +1,15 @@
 //! The upload of a file that the person chose (SHELL-112 to SHELL-116). What each of its tries sends is
 //! in `upload_tries.rs`.
 
-use serde_json::json;
+use serde_json::{Value, json};
 use test_support::Reply;
 
+use crate::support::telemetry::{sending, sent_after_a_read, spans};
 use crate::support::{
-    ANSWER_WAIT, BYTES, FILE_WAIT, UPLOAD, answer, chosen_file, file, joined, next_message,
-    next_try, overloaded, percents, refusal, refused, started, started_taking, started_with_a_file,
-    unreadable, upload, upload_aside, upload_request, uploaded, wait_for,
+    ANSWER_WAIT, BYTES, FILE_WAIT, UPLOAD, answer, chosen_file, file, joined, lines_so_far,
+    next_message, next_try, overloaded, percents, refusal, refused, started, started_taking,
+    started_with_a_file, stop, unreadable, upload, upload_aside, upload_request, uploaded,
+    wait_for,
 };
 
 #[test]
@@ -246,20 +248,13 @@ fn shell_114_an_upload_ends_once_60_seconds_passed_in_which_nothing_of_the_file_
 }
 
 #[test]
-fn shell_116_a_transfer_that_the_window_stops_ends_as_stopped_with_its_connection() {
+fn shell_116_a_transfer_that_the_window_stops_ends_as_stopped_with_its_connection_and_no_line() {
     let (started, number) = started_with_a_file("report.pdf", BYTES);
     started.api.reply(UPLOAD, Reply::silent());
     let sent = upload_aside(&started, number);
     assert_eq!(started.api.wait_for_requests(1).len(), 1);
 
-    // Another transfer, which isn't under way, ends nothing.
-    started
-        .command("stop_transfer", json!({ "transfer": 8 }))
-        .expect("the shell takes the stop");
-    assert!(!sent.is_finished());
-    started
-        .command("stop_transfer", json!({ "transfer": 7 }))
-        .expect("the shell takes the stop");
+    stop(&started, 7);
 
     assert_eq!(
         joined("the upload ends", sent),
@@ -268,4 +263,36 @@ fn shell_116_a_transfer_that_the_window_stops_ends_as_stopped_with_its_connectio
     wait_for("the shell waits for the file no more", || {
         (started.device.waits_of(FILE_WAIT) == 0).then_some(())
     });
+    assert!(lines_so_far(&started, "request.unanswered").is_empty());
+}
+
+#[test]
+fn shell_116_a_stop_of_a_number_that_is_not_under_way_ends_no_other_upload() {
+    let (started, number) = started_taking("report.pdf");
+    let taken = Reply::json(201, &uploaded("report.pdf"));
+    started.api.reply(UPLOAD, taken.held());
+    let sent = upload_aside(&started, number);
+    assert_eq!(started.api.wait_for_requests(1).len(), 1);
+
+    stop(&started, 8);
+    started.api.release();
+
+    joined("the upload ends", sent).expect("the upload succeeds");
+}
+
+#[test]
+fn shell_047_a_try_that_a_stop_ends_is_no_span() {
+    let started = sending();
+    let number = chosen_file(&started, file(&started, "report.pdf", BYTES));
+    started.api.reply(UPLOAD, Reply::silent());
+    let before = started.api.requests().len();
+    let sent = upload_aside(&started, number);
+    assert_eq!(started.api.wait_for_requests(before + 1).len(), before + 1);
+
+    stop(&started, 7);
+
+    joined("the upload ends", sent).expect_err("the upload is stopped");
+    let of_uploads = |span: &Value| span["name"] == UPLOAD;
+    let batch = &sent_after_a_read(&started)[0];
+    assert!(!spans(batch).iter().any(of_uploads));
 }

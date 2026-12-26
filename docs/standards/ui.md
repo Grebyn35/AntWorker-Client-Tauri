@@ -77,11 +77,11 @@ A refusal of the first table has its behaviors in the spec of the area that answ
 
 | The code ends in | What the app does |
 |---|---|
-| `not_found`, such as `workspaces.member_not_found` | The thing that the request names has gone. The area that holds it takes it from what it holds, or reads again what holds it, as it does for a frame that says so (ARCH-13). Where a control of a screen sent the request, it is a failure with nothing to fix (UI-05) |
+| `not_found`, such as `workspaces.member_not_found` | The thing that the request names has gone. The area that holds it takes it from what it holds, or reads again what holds it, as it does for a frame that says so (ARCH-13). Where a control of a screen sent the request, it is a failure with nothing to fix (UI-05), but where the request would have deleted the thing: the screen then shows what it shows of a deletion that succeeded |
 | `unavailable`, such as `files.storage_unavailable` | Nothing that the window holds changes. Where a control of a screen sent the request, it is a failure with nothing to fix (UI-05) |
 
 A behavior of the area that sent a request may say more of a refusal for one operation, or show it in another place, from a board of that area, and then says too whether the button waits.
-- Why: a refusal that many operations can give is handled in one place, and a person meets it the same way on every screen (ADR-0013, `Flow-02-Sign-in.dc.html`, `Flow-03-Workspace.dc.html`, `Flow-04-Members.dc.html`, `Dlg-02-Confirm-its-you.dc.html`, `Dlg-12-Failures-and-answers.dc.html`). No board draws a wait after `request.rate_limited` for a control that is no button, and its words are the owner's (ADR-0007).
+- Why: a refusal that many operations can give is handled in one place, and a person meets it the same way on every screen (ADR-0013, `Flow-02-Sign-in.dc.html`, `Flow-03-Workspace.dc.html`, `Flow-04-Members.dc.html`, `Dlg-02-Confirm-its-you.dc.html`, `Dlg-12-Failures-and-answers.dc.html`). No board draws a wait after `request.rate_limited` for a control that is no button, whose words are the owner's (ADR-0007), nor for a button that has no place for a line under it, which shows the same. What a person asked for by deleting a thing holds where the thing has gone already.
 - Check: `review`.
 
 ### UI-07 A confirmation is asked only where one step can't put things back

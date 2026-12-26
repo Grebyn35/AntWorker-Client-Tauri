@@ -99,7 +99,7 @@ test: bound-build
     cargo test --locked --workspace --exclude app-tests --no-fail-fast -- --test-threads=1
     npx --no vitest run
 
-# Runs the tests of what the shell keeps in this system, puts there and opens there, one at a time: its store of secrets, its clipboard, its browser and its program for files. On Linux they have a desktop session of their own. On Windows and macOS they empty the clipboard of what the person copied, and open a page in the browser and a folder.
+# Runs the tests of what the shell keeps in this system, puts there and opens there, one at a time: its store of secrets, its clipboard, its browser and its program for files. On Linux they have a desktop session of their own. On Windows and macOS they empty the clipboard of what the person copied, and open a page in the browser, and a folder for a moment.
 [group('develop')]
 device-test: bound-build
     {{ if os() == "linux" { xtask + " in-session " } else { "" } }}cargo test --locked --package client --test shell_tests -- --ignored --test-threads=1

@@ -29,6 +29,16 @@ impl TestDevice {
         }
     }
 
+    /// Makes each install from here on fail.
+    pub fn fail_installs(&self) {
+        self.state().install_fails = true;
+    }
+
+    /// The version and the package of each update that the shell gave to install.
+    pub fn installs(&self) -> Vec<(String, Vec<u8>)> {
+        self.state().installs.clone()
+    }
+
     /// What the device held as the shell began each install, in the order of the installs.
     pub fn left_at_installs(&self) -> Vec<Left> {
         self.state().left_at_installs.clone()

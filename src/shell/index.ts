@@ -27,7 +27,7 @@ import { zoomByKeys } from './zoom';
 
 export { answerWith } from './answers';
 export { BeforeTheApp, FailedPanel, Panel } from './before_the_app';
-export type { Choice, Chosen, ChosenFile, SendFailure, SessionRead, Theme } from './bridge';
+export type { Choice, Chosen, ChosenFile, DownloadFailure, SendFailure, SessionRead, Theme } from './bridge';
 export {
   choose,
   chosen,

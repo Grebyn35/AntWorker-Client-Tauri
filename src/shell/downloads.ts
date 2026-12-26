@@ -31,13 +31,13 @@ export interface DownloadableFile {
   readonly request: DownloadRequest;
   readonly name: string;
   readonly size: number;
-  /** Has the area take the file from what it holds, since the API says that it is gone (UI-06). */
-  readonly onGone: () => void;
 }
 
-/** Whether `failure` says that the file is gone: a refusal of a code of an area's that ends so. */
+/** Whether `failure` says that the file is gone: a refusal that is not general, and whose code ends so (UI-06). */
 function saysGone(failure: DownloadFailure): boolean {
-  return failure.kind === 'refusal' && failure.code.endsWith('.not_found');
+  return (
+    failure.kind === 'refusal' && !failure.code.startsWith('request.') && failure.code.endsWith('not_found')
+  );
 }
 
 /** The downloads that the window holds, by the ID that the API gave each file. */
@@ -56,6 +56,8 @@ export class HeldDownloads implements Transfers {
   private asking = false;
   /** Whether the window's frame is drawn, after which a download that ends says nothing. */
   private drawn = false;
+  /** What each page that is drawn does with the ID of a file that the API says is gone. */
+  private readonly takers = new Set<(id: string) => void>();
 
   constructor(
     private readonly draw: (downloads: Downloads) => void,
@@ -80,6 +82,14 @@ export class HeldDownloads implements Transfers {
         this.hold(id, { ...each, percent });
       }
     }
+  };
+
+  /** Has `taker` take the ID of each file that the API says is gone, until the function that this gives is called. */
+  readonly tellsGone = (taker: (id: string) => void): (() => void) => {
+    this.takers.add(taker);
+    return () => {
+      this.takers.delete(taker);
+    };
   };
 
   /**
@@ -148,7 +158,9 @@ export class HeldDownloads implements Transfers {
           this.hold(id, broke ? { ...held, broke } : null);
           saidFailed(file.name, failure);
           if (saysGone(failure)) {
-            file.onGone();
+            for (const taker of this.takers) {
+              taker(id);
+            }
           }
         }
       },

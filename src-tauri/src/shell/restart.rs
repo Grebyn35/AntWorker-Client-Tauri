@@ -8,7 +8,7 @@ use tauri::{AppHandle, Manager, Runtime};
 
 use super::Device;
 use super::failure::FailureKind;
-use super::leave;
+use super::leave_once_saved;
 use super::log::Log;
 
 /// Why the app was not opened again.
@@ -33,7 +33,7 @@ pub async fn restart<R: Runtime>(app: AppHandle<R>) -> Result<(), OpenFailure> {
 }
 
 /// Opens the app again on `device`, and ends this process, where the async runtime puts blocking
-/// work, once [`leave`] has cleared up.
+/// work, once [`leave_once_saved`] has cleared up.
 ///
 /// # Errors
 ///
@@ -45,7 +45,7 @@ pub async fn open_again<R: Runtime>(
     log: Arc<Log>,
 ) -> Result<(), OpenFailure> {
     let opening = tauri::async_runtime::spawn_blocking(move || {
-        leave(&app);
+        leave_once_saved(&app);
         device.restart(&app.env());
     });
     opening.await.map_err(|error| {

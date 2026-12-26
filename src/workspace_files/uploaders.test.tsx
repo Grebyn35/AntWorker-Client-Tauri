@@ -206,6 +206,18 @@ test('workspace_files_019_a_read_again_that_fails_leaves_the_name_and_a_frame_du
   expect(uploadersNow()).toEqual(['Olivia Owner', 'Adam Admin']);
 });
 
+test('workspace_files_019_after_a_failure_of_any_kind_of_a_read_again_the_name_stays', async () => {
+  const shell = await bothNamed();
+  for (const [index, failure] of FAILURES.entries()) {
+    shell.replies(MEMBER, failure);
+    await sends(shell, memberFrame('member.updated', ADAM));
+    await waitFor(() => expect(shell.requestsOf(MEMBER)).toHaveLength(index + 3));
+    await settled();
+
+    expect(uploadersNow()).toEqual(['Olivia Owner', 'Adam Admin']);
+  }
+});
+
 test('workspace_files_019_where_the_replay_was_cut_short_each_uploader_is_read_again', async () => {
   const shell = await filesOfTwo(filesRead(REPORT, LOGO));
   await waitFor(() => expect(shell.requestsOf(MEMBER)).toHaveLength(2));

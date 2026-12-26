@@ -11,20 +11,22 @@ const SHOWN: Duration = Duration::from_secs(60);
 
 #[test]
 #[ignore = "it opens a window of the system's program for files: `just device-test` runs it"]
-fn shell_131_the_systems_program_for_files_shows_the_folder_of_a_file_whose_name_holds_a_space_and_a_comma()
+fn shell_131_the_systems_program_for_files_shows_the_folder_of_a_file_whose_name_holds_a_comma_with_a_space_or_none()
  {
-    let folder = tempfile::tempdir().expect("the system gives a temporary directory");
-    let file = folder.path().join("Q3 report, final.pdf");
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
-    )]
-    std::fs::write(&file, b"twelve bytes").expect("the file is written");
+    for name in ["Q3 report, final.pdf", "report,final.pdf"] {
+        let folder = tempfile::tempdir().expect("the system gives a temporary directory");
+        let file = folder.path().join(name);
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
+        )]
+        std::fs::write(&file, b"twelve bytes").expect("the file is written");
 
-    let shown = SystemDevice::default().show_in_folder(&file);
+        let shown = SystemDevice::default().show_in_folder(&file);
 
-    assert_eq!(shown, Ok(()));
-    wait_for("the folder is shown", SHOWN, || shows(&file).then_some(()));
+        assert_eq!(shown, Ok(()));
+        wait_for("the folder is shown", SHOWN, || shows(&file).then_some(()));
+    }
 }
 
 /// Whether `path`, as the system's program wrote it, is `file`'s, by its name and the name of its
@@ -74,10 +76,14 @@ end tell"#;
 /// too otherwise.
 #[cfg(windows)]
 fn shows(file: &Path) -> bool {
-    let script = r"foreach ($window in @((New-Object -ComObject Shell.Application).Windows())) {
+    let name = file.file_name().and_then(std::ffi::OsStr::to_str);
+    let script = format!(
+        r"foreach ($window in @((New-Object -ComObject Shell.Application).Windows())) {{
   $item = $window.Document.FocusedItem
-  if ($item -and $item.Path.EndsWith('Q3 report, final.pdf')) { $item.Path; $window.Quit() }
-}";
-    let marked = crate::support::printed_by("powershell", &["-NoProfile", "-Command", script]);
+  if ($item -and $item.Path.EndsWith('{}')) {{ $item.Path; $window.Quit() }}
+}}",
+        name.expect("the file has a name")
+    );
+    let marked = crate::support::printed_by("powershell", &["-NoProfile", "-Command", &script]);
     marked.lines().any(|path| is_of(path, file))
 }

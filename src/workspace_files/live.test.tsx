@@ -9,6 +9,7 @@ import {
   askedOf,
   FILE,
   FILES,
+  field,
   fileFrame,
   fileRead,
   filesAsked,
@@ -197,6 +198,9 @@ test('workspace_files_010_while_the_search_field_holds_words_an_uploaded_file_ha
   await sends(shell, fileFrame('file.uploaded', PLAN));
 
   expect(await filesShown(2)).toEqual(['plan.pdf', 'Q3 report.pdf']);
+  // One of a file that a row shows has nothing read.
+  await sends(shell, fileFrame('file.uploaded', REPORT));
+  await settled();
   expect(shell.requestsOf(FILES).slice(1)).toEqual([
     filesAsked({ search: 'p' }),
     filesAsked({ search: 'p' }),
@@ -233,6 +237,41 @@ test('workspace_files_011_where_the_replay_was_cut_short_the_first_page_is_read_
 
   await waitFor(() => expect(filesNow()).toEqual(['logo.png']));
   expect(shell.requestsOf(FILES)).toEqual([filesAsked(), filesAsked()]);
+});
+
+test('workspace_files_011_a_file_whose_read_was_under_way_as_the_replay_was_cut_short_shows_where_the_page_holds_it_alone', async () => {
+  for (const readFirst of [true, false]) {
+    const shell = await filesOf([REPORT]);
+    shell.replies(FILE, { kind: 'waits' }, fileRead(NOTES));
+    shell.replies(FILES, { kind: 'waits' });
+    await sends(shell, fileFrame('file.uploaded', PLAN), opened(true));
+    const page = () => act(async () => shell.answerWaiting(FILES, filesRead(LOGO)));
+    const file = () => act(async () => shell.answerWaiting(FILE, fileRead(PLAN)));
+
+    await (readFirst ? file() : page());
+    await (readFirst ? page() : file());
+
+    expect(await filesShown(1)).toEqual(['logo.png']);
+    // A frame that comes after it brings its file, also one of the file whose read was dropped.
+    await sends(shell, fileFrame('file.uploaded', NOTES));
+    expect(await filesShown(2)).toEqual(['logo.png', 'notes.txt']);
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('workspace_files_009_the_focus_that_a_button_of_the_row_held_goes_to_the_row_beside_it_or_to_the_search_field', async () => {
+  const shell = await filesOfTwo();
+  reduceMotion();
+  screen.getByRole('button', { name: 'Download logo.png' }).focus();
+
+  await sends(shell, fileFrame('file.deleted', LOGO));
+
+  expect(filesNow()).toEqual(['Q3 report.pdf']);
+  expect(rowOf(REPORT)?.contains(document.activeElement)).toBe(true);
+  screen.getByRole('button', { name: 'Download Q3 report.pdf' }).focus();
+  await sends(shell, fileFrame('file.deleted', REPORT));
+  expect(screen.getByText('No files yet')).toBeDefined();
+  expect(document.activeElement).toBe(field());
 });
 
 test('workspace_files_012_files_that_come_and_go_while_the_first_page_is_read_show_with_its_answer', async () => {

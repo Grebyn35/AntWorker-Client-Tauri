@@ -4,7 +4,7 @@
 
 import { act } from 'react';
 import type { DownloadRequest } from '../../src/contract';
-import type { DownloadFailure } from '../../src/shell/bridge';
+import type { DownloadFailure } from '../../src/shell';
 import { deferred } from './page';
 import { checkReply } from './reply_checks';
 import type { StandInShell } from './shell';

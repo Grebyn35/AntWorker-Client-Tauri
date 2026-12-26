@@ -43,7 +43,7 @@ Async code of the shell makes no call that blocks its thread, such as reading a 
 
 - the log's writer, and a shell test or what the shell tests share, which run on a thread that no async code waits for, or, of the stand-in device, where the async runtime puts blocking work;
 - the reads and the writes of the device store, the read of the device's name on Linux, the opening of a file that the person uploads, and the making of the directory in which a download waits, which run where the async runtime puts blocking work;
-- the removal of a download's copy as the app ends, for which no async code waits by then;
+- the removal of a download's copy before what ends the app, which runs on the thread that ends it or where the async runtime puts blocking work;
 - what the build script reads and writes, such as the build's settings, since it runs no async code.
 
 The one wait that may stand in async code is the panic hook's (SHELL-008): it waits on the thread that panicked, which may be the async runtime's, until the log's writer has written the panic's line, since the handling of a panic after it may end the process, but on the writer's own thread, where it waits for nothing. Clippy reads one such file for a crate, so that file also holds each line of the workspace's `clippy.toml` that is no comment.

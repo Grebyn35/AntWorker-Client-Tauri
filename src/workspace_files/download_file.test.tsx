@@ -1,10 +1,12 @@
 import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect, test } from 'vitest';
+import { GONE } from '../../tests/window/answers';
 import { tabTo } from '../../tests/window/controls';
 import { comes, downloadsOf, type Ends, holdsDownloads, PLACE } from '../../tests/window/downloads';
 import {
   ACME_AS_A_MEMBER,
+  ACME_WITH_FILES,
   fileFrame,
   filesDrawnFor,
   filesNow,
@@ -21,6 +23,8 @@ import {
 import { toastOf } from '../../tests/window/page';
 import type { StandInShell } from '../../tests/window/shell';
 import { reduceMotion } from '../../tests/window/system';
+import { workspaceRead } from '../../tests/window/window_frame_reads';
+import { BY_ID } from '../../tests/window/workspace_again';
 import { ACME } from '../../tests/window/workspaces';
 import type { File } from '../contract';
 
@@ -109,4 +113,14 @@ test('workspace_files_025_a_file_of_which_the_api_says_that_it_is_gone_leaves_th
 
   expect(toastOf("Couldn't download Q3 report.pdf")).toBeDefined();
   expect(filesNow()).toEqual(['logo.png']);
+});
+
+test('workspace_files_025_a_refusal_that_says_nothing_of_the_file_leaves_its_row', async () => {
+  const { shell, ends } = await downloadingTheReport();
+  shell.replies(BY_ID, workspaceRead(ACME_WITH_FILES));
+
+  await ends.failed(0, { ...GONE, errors: [], trace_id: '0'.repeat(32) });
+
+  expect(await screen.findByText("Couldn't download Q3 report.pdf")).toBeDefined();
+  expect(filesNow()).toEqual(['Q3 report.pdf', 'logo.png']);
 });

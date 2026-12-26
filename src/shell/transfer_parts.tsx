@@ -133,13 +133,14 @@ export function FileName({ name, download }: { readonly name: string; readonly d
   );
 }
 
-/** What the button of a file's download takes: the file's name, its download, where it has one, and what a press does. */
+/** What the button of a file's download takes: the file's name, its download, where it has one, what a press does, and what holds the focus that the button takes with it as its row goes. */
 interface DownloadButtonProps {
   readonly name: string;
   readonly download: Download | null;
   readonly onDownload: () => void;
   readonly onStop: () => void;
   readonly onResume: () => void;
+  readonly focus: LostFocus;
 }
 
 /**
@@ -147,7 +148,9 @@ interface DownloadButtonProps {
  * that resumes one that broke: one button, whose icon and name change, so that it keeps the focus that
  * it holds.
  */
-export function DownloadButton({ name, download, onDownload, onStop, onResume }: DownloadButtonProps) {
+export function DownloadButton({ name, download, focus, ...does }: DownloadButtonProps) {
+  const { onDownload, onStop, onResume } = does;
+  const button = useLosesFocus(focus);
   const [words, label, icon, onPress] =
     download === null
       ? ([say.download, say.downloadIt(name), <Icons.Download key="download" />, onDownload] as const)
@@ -156,7 +159,7 @@ export function DownloadButton({ name, download, onDownload, onStop, onResume }:
         : ([say.stop, say.stopIt(name), <Icons.Xmark key="stop" />, onStop] as const);
   return (
     <Tooltip>
-      <Button variant="quiet" size="sm" aria-label={label} onPress={onPress}>
+      <Button ref={button} variant="quiet" size="sm" aria-label={label} onPress={onPress}>
         {icon}
       </Button>
       <Tooltip.Content>{words}</Tooltip.Content>

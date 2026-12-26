@@ -4,12 +4,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 import { focusByKeyboard } from '../../tests/window/controls';
 import { comes, downloadsOf, type Ends, holdsDownloads, PLACE } from '../../tests/window/downloads';
-import { type Drawn, draw, settled } from '../../tests/window/draw';
+import { type Drawn, draw, settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { toastOf, tooltip } from '../../tests/window/page';
 import { REFUSED, type StandInShell, shellTakingLines } from '../../tests/window/shell';
 import { Icons } from '../components';
 import type { DownloadRequest } from '../contract';
-import { DownloadButton, FileName, HeldTransfers, Toasts, useDownloads } from './index';
+import { DownloadButton, FileName, HeldTransfers, Toasts, useDownloads, useLostFocus } from './index';
 
 /** The two files that the page of a test offers, each by its ID, with its name and its size. */
 const REPORT = { id: 'a', name: 'Q3 report.pdf', size: 1_200_000 };
@@ -22,10 +22,14 @@ function requestOf(id: string): DownloadRequest {
 
 /** The ID of each file of which the API said that it is gone, in turn. */
 let gone: string[] = [];
+const takesGone = (id: string): void => {
+  gone.push(id);
+};
 
 /** A page of files, as an area draws one: each file's name with its button. */
 function Files() {
-  const { downloads, begin, resume, stop } = useDownloads();
+  const { downloads, begin, resume, stop } = useDownloads(takesGone);
+  const focus = useLostFocus();
   return (
     <main>
       <ul>
@@ -35,9 +39,8 @@ function Files() {
             <DownloadButton
               name={name}
               download={downloads.get(id) ?? null}
-              onDownload={() =>
-                begin(id, { request: requestOf(id), name, size, onGone: () => gone.push(id) })
-              }
+              focus={focus}
+              onDownload={() => begin(id, { request: requestOf(id), name, size })}
               onStop={() => stop(id)}
               onResume={() => resume(id)}
             />
@@ -304,6 +307,35 @@ test('shell_134_of_a_file_that_is_gone_the_area_hears_beside_the_toast', async (
 
   expect(toastOf("Couldn't download Q3 report.pdf")).toBeDefined();
   expect(gone).toEqual([REPORT.id]);
+});
+
+test('shell_134_of_a_file_that_is_gone_the_page_hears_that_is_drawn_then_and_none_that_has_gone', async () => {
+  for (const [back, heard] of [
+    [true, [REPORT.id]],
+    [false, []],
+  ] as const) {
+    const { ends, redraw } = await downloadingTheReport();
+    redraw(drawing('another'));
+    if (back) {
+      redraw(drawing());
+    }
+
+    await ends.failed(0, { ...REFUSED, status: 404, code: 'files.not_found' });
+
+    expect(gone).toEqual(heard);
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('shell_133_the_button_keeps_the_focus_as_the_connection_breaks_and_as_it_resumes', async () => {
+  const { ends } = await downloadingTheReport();
+  button('Stop downloading Q3 report.pdf').focus();
+
+  await ends.failed(0, { kind: 'broke' });
+  expect(document.activeElement).toBe(button('Resume downloading Q3 report.pdf'));
+  await userEvent.keyboard('{Enter}');
+
+  expect(document.activeElement).toBe(button('Stop downloading Q3 report.pdf'));
 });
 
 test('shell_134_a_download_that_is_refused_as_it_is_resumed_has_nothing_left_to_resume', async () => {

@@ -116,8 +116,13 @@ interface DownloadsHeld {
   readonly stop: (id: string) => void;
 }
 
-/** The downloads, by the ID that the API gave each file, in what `HeldTransfers` draws. */
-export function useDownloads(): DownloadsHeld {
+/**
+ * The downloads, by the ID that the API gave each file, in what `HeldTransfers` draws. While the part
+ * that calls this is drawn, `onGone` takes the ID of each file whose download is refused since the file
+ * is gone, also of one that another part began (UI-06).
+ */
+export function useDownloads(onGone: (id: string) => void): DownloadsHeld {
   const { downloads, heldDownloads: held } = useHeld();
+  useLayoutEffect(() => held.tellsGone(onGone), [held, onGone]);
   return { downloads, begin: held.begin, resume: held.resume, stop: held.stop };
 }

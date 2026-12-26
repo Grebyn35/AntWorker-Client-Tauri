@@ -4,7 +4,7 @@
 
 import type { ReactNode } from 'react';
 import type { File } from '../contract';
-import { type Download, DownloadButton, useDownloads } from '../shell';
+import { type Download, DownloadButton, type LostFocus, useDownloads } from '../shell';
 import { useMaySend } from '../workspaces';
 import { idOf } from './live';
 
@@ -19,9 +19,17 @@ export interface Downloading {
   readonly buttonOf: (file: File) => ReactNode;
 }
 
-/** The downloads of the files of the workspace whose ID is `workspace`. `onGone` takes a file of which the API says that it is gone. */
-export function useDownloading(workspace: string, onGone: (file: File) => void): Downloading {
-  const { downloads, begin, resume, stop } = useDownloads();
+/** What the page does of the downloads. */
+interface Does {
+  /** Takes the ID of a file of which the API says that it is gone. */
+  readonly onGone: (id: string) => void;
+  /** Holds the focus that the button of a row took with it as the row went. */
+  readonly focus: LostFocus;
+}
+
+/** The downloads of the files of the workspace whose ID is `workspace`, of which the page does what the second parameter says. */
+export function useDownloading(workspace: string, { onGone, focus }: Does): Downloading {
+  const { downloads, begin, resume, stop } = useDownloads(onGone);
   const mayDownload = useMaySend()(CONTENT);
   const downloadOf = ({ id }: File): Download | null => downloads.get(idOf(id)) ?? null;
   const buttonOf = (file: File): ReactNode => {
@@ -34,9 +42,8 @@ export function useDownloading(workspace: string, onGone: (file: File) => void):
       <DownloadButton
         name={file.name}
         download={downloadOf(file)}
-        onDownload={() =>
-          begin(id, { request, name: file.name, size: file.size_bytes, onGone: () => onGone(file) })
-        }
+        focus={focus}
+        onDownload={() => begin(id, { request, name: file.name, size: file.size_bytes })}
         onStop={() => stop(id)}
         onResume={() => resume(id)}
       />

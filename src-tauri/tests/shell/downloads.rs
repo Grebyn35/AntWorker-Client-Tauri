@@ -2,16 +2,23 @@
 //! is in `broken_downloads.rs`.
 
 use std::path::PathBuf;
+use std::thread;
 
 use serde_json::{Value, json};
 use test_support::Reply;
 
 use crate::support::{
-    DOWNLOAD, FILE, FILE_ID, FILE_WAIT, Panel, WORKSPACE, bytes_at, chosen_place, download,
-    download_aside, download_of, failure, joined, lines_so_far, next_message, place, refusal,
-    refused, rest, saved_names, started, started_with_a_place, unanswered, wait_for, whole,
+    DOWNLOAD, FILE, FILE_ID, FILE_WAIT, Panel, Started, WORKSPACE, authorization, bytes_at,
+    chosen_place, command_in, download, download_aside, download_of, failure, joined, lines_so_far,
+    next_message, percents, place, refusal, refused, rest, saved_names, signed_in, started,
+    started_with_a_place, started_with_an_update_ready, stop, unanswered, wait_for, whole,
     write_at,
 };
+
+/// Has the shell show the file that the transfer `transfer` saved in its folder.
+fn shown(started: &Started, transfer: u32) -> Result<Value, Value> {
+    started.command("show_in_folder", json!({ "transfer": transfer }))
+}
 
 #[test]
 fn shell_124_the_panel_opens_with_the_files_name_in_the_folder_for_downloads_and_then_in_the_one_chosen_last()
@@ -94,6 +101,42 @@ fn shell_125_the_file_is_saved_at_the_place_in_the_place_of_the_one_that_stands_
     let sent = started.api.requests().remove(0);
     let asked = format!("/v1/workspaces/{WORKSPACE}/files/{FILE_ID}/content");
     assert_eq!((sent.path, sent.query), (asked, Vec::new()));
+}
+
+#[test]
+fn shell_125_a_download_carries_the_sessions_access_token() {
+    let (started, number) = started_with_a_place(vec![whole(FILE)]);
+    signed_in(&started, "A1", "R1");
+
+    download(&started, number).expect("the file is saved");
+
+    assert_eq!(authorization(&started), Some("Bearer A1".to_owned()));
+}
+
+#[test]
+fn shell_125_a_restart_to_an_update_waits_until_a_file_that_came_whole_is_at_its_place() {
+    let started = started_with_an_update_ready();
+    started.device.fail_installs();
+    started.api.reply(DOWNLOAD, whole(FILE));
+    let path = place(&started, "report.pdf");
+    let number = chosen_place(&started, path.clone());
+    started.device.hold_saves();
+    let sent = download_aside(&started, number);
+    started.device.wait_until_a_save_is_held();
+
+    let window = started.window();
+    let restart =
+        thread::spawn(move || command_in(&window, "plugin:shell|restart_to_update", json!({})));
+    started.wait_for_line("update.installing");
+    assert_eq!(started.device.installs(), vec![]);
+    started.device.let_saves_go();
+
+    assert_eq!(joined("the download ends", sent), Ok(Value::Null));
+    assert_eq!(
+        joined("the restart fails", restart),
+        Err(json!("install_failed"))
+    );
+    assert_eq!(bytes_at(&path), FILE);
 }
 
 #[test]
@@ -214,6 +257,32 @@ fn shell_126_the_window_is_told_each_percent_that_came_from_0_to_100() {
 }
 
 #[test]
+fn shell_126_the_percent_is_of_the_size_that_the_window_gave() {
+    let (started, number) = started_with_a_place(vec![whole(FILE)]);
+    let told = started.messages("transfer");
+
+    download_of(&started, number, 2 * FILE.len()).expect("the file is saved");
+
+    assert_eq!(percents(&told, 2), [0, 50]);
+    assert!(told.try_recv().is_err());
+}
+
+#[test]
+fn shell_129_where_the_device_takes_a_part_of_the_file_alone_what_stands_at_the_place_stays() {
+    let (started, number) = started_with_a_place(vec![whole(FILE)]);
+    let path = place(&started, "report.pdf");
+    write_at(&path, b"what stood there before");
+    started.device.fail_saves();
+
+    assert_eq!(download(&started, number), failure("unwritable"));
+
+    let line = started.wait_for_line("file.unwritable");
+    assert_eq!(line["kind"], "TestFailure");
+    assert_eq!(bytes_at(&path), b"what stood there before");
+    assert_eq!(saved_names(&started), ["report.pdf"]);
+}
+
+#[test]
 fn shell_129_a_file_that_the_device_doesnt_take_ends_the_download_with_a_line_that_holds_no_path() {
     let started = started();
     started.api.reply(DOWNLOAD, whole(FILE));
@@ -248,9 +317,7 @@ fn shell_130_a_download_that_the_window_stops_ends_as_stopped_and_leaves_nothing
     let sent = download_aside(&started, number);
     while next_message(&told, "transfer")["percent"] != 50 {}
 
-    started
-        .command("stop_transfer", json!({ "transfer": 7 }))
-        .expect("the shell takes the stop");
+    stop(&started, 7);
 
     assert_eq!(joined("the download ends", sent), failure("stopped"));
     wait_for("the shell waits for the file no more", || {
@@ -258,41 +325,45 @@ fn shell_130_a_download_that_the_window_stops_ends_as_stopped_and_leaves_nothing
     });
     assert_eq!(saved_names(&started), Vec::<String>::new());
     assert_eq!(download(&started, number), failure("unwritable"));
+    // The try that the stop ended is no line, and no other line says what came of it.
+    assert!(lines_so_far(&started, "request.unanswered").is_empty());
 }
 
 #[test]
 fn shell_130_a_stop_while_the_file_is_copied_to_its_place_leaves_what_stands_there() {
-    let started = started();
-    // Of a size whose copy lasts while the test stops it.
-    let bytes = vec![b'a'; 64 * 1024 * 1024];
-    started.api.reply(DOWNLOAD, whole(&bytes));
+    let (started, number) = started_with_a_place(vec![whole(FILE)]);
     let path = place(&started, "report.pdf");
     write_at(&path, b"what stood there before");
-    let number = chosen_place(&started, path.clone());
-
+    started.device.hold_saves();
     let sent = download_aside(&started, number);
-    wait_for("the file is copied beside its place", || {
-        (saved_names(&started).len() == 2).then_some(())
-    });
-    started
-        .command("stop_transfer", json!({ "transfer": 7 }))
-        .expect("the shell takes the stop");
+    started.device.wait_until_a_save_is_held();
 
+    stop(&started, 7);
     assert_eq!(joined("the download ends", sent), failure("stopped"));
+    started.device.let_saves_go();
+
     wait_for("the copy has gone", || {
         (saved_names(&started) == ["report.pdf"]).then_some(())
     });
     assert_eq!(bytes_at(&path), b"what stood there before");
-    assert_eq!(
-        started.command("show_in_folder", json!({ "transfer": 7 })),
-        Err(json!("not_shown"))
-    );
+    assert_eq!(shown(&started, 7), Err(json!("not_shown")));
+}
+
+#[test]
+fn shell_130_a_stop_of_a_download_whose_file_took_its_place_changes_nothing() {
+    let (started, number) = started_with_a_place(vec![whole(FILE)]);
+    download(&started, number).expect("the file is saved");
+
+    stop(&started, 7);
+
+    assert_eq!(bytes_at(&place(&started, "report.pdf")), FILE);
+    assert_eq!(shown(&started, 7), Ok(Value::Null));
 }
 
 #[test]
 fn shell_131_the_system_shows_a_saved_file_in_its_folder() {
     let (started, number) = started_with_a_place(vec![whole(FILE)]);
-    let show = || started.command("show_in_folder", json!({ "transfer": 7 }));
+    let show = || shown(&started, 7);
     assert_eq!(show(), Err(json!("not_shown")));
     download(&started, number).expect("the file is saved");
 

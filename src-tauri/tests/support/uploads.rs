@@ -119,6 +119,13 @@ pub fn upload_aside(started: &Started, file: u64) -> JoinHandle<Result<Value, Va
     thread::spawn(move || command_in(&window, "plugin:shell|upload", input(file)))
 }
 
+/// Has the shell stop the transfer `transfer`, an upload or a download, as the window asks it.
+pub fn stop(started: &Started, transfer: u32) {
+    started
+        .command("stop_transfer", json!({ "transfer": transfer }))
+        .expect("the shell takes the stop");
+}
+
 /// The file that the API answers an upload with, as the copy describes one.
 pub fn uploaded(name: &str) -> Value {
     json!({

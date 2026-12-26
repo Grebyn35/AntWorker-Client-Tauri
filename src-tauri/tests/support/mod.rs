@@ -40,8 +40,8 @@ pub use device_store::{
     started_with_no_readable_store, store_failures, store_write_failures,
 };
 pub use downloads::{
-    DOWNLOAD, ETAG, FILE, FILE_ID, bytes_at, chosen_place, download, download_aside, download_of,
-    failure, place, rest, saved_names, started_with_a_place, unanswered, whole,
+    DOWNLOAD, ETAG, FILE, FILE_ID, bytes_at, chosen_place, download, download_as, download_aside,
+    download_of, failure, place, rest, saved_names, started_with_a_place, unanswered, whole,
 };
 pub use lines::{
     DIRECTORY_NOT_READ, DIRECTORY_NOT_REMOVED, events_printed, lines_so_far, log_so_far,
@@ -87,5 +87,6 @@ pub use system::mode;
 pub use system::printed_by;
 pub use uploads::{
     BYTES, FILE_WAIT, HELD_BACK, UPLOAD, chosen_file, file, next_try, percents, started_taking,
-    started_with_a_file, unreadable, upload, upload_aside, upload_request, uploaded, write_at,
+    started_with_a_file, stop, unreadable, upload, upload_aside, upload_request, uploaded,
+    write_at,
 };

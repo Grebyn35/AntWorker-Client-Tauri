@@ -38,7 +38,7 @@ import {
   rowOf,
   sends,
 } from '../../tests/window/files';
-import { expectAccessible, toastOf, tooltip } from '../../tests/window/page';
+import { expectAccessible, expectInOrder, toastOf, tooltip } from '../../tests/window/page';
 import type { Reply, StandInShell } from '../../tests/window/shell';
 import { reduceMotion } from '../../tests/window/system';
 import { workspaceRead, workspaceUpdated } from '../../tests/window/window_frame_reads';
@@ -210,6 +210,7 @@ test('workspace_files_017_a_refusal_is_said_above_the_buttons_and_the_file_stays
 
     const said = await within(confirmation() as HTMLElement).findByRole('alert');
     expect(said.textContent).toBe(line);
+    expectInOrder(said, confirmationsButton('Cancel'), confirmationsButton('Delete file'));
     expectWorking(confirmationsButton('Delete file'), false);
     await userEvent.click(confirmationsButton('Cancel'));
     await waitFor(() => expect(confirmation()).toBeNull());
@@ -241,6 +242,7 @@ test('workspace_files_017_too_many_requests_have_the_button_wait_with_a_line_tha
 
   await waitFor(() => expectWaiting(confirmationsButton('Delete file'), true));
   expect(waitLine().textContent).toMatch(/^Too many tries\. You can try again in \d+ minutes?\.$/);
+  expectInOrder(waitLine(), confirmationsButton('Cancel'), confirmationsButton('Delete file'));
   expect(within(confirmation() as HTMLElement).queryByRole('alert')).toBeNull();
 });
 

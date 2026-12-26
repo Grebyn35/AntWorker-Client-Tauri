@@ -45,7 +45,8 @@ const NONE: readonly File[] = [];
 interface Files {
   readonly list: List<File, Asks>;
   readonly moving: Moving;
-  readonly deleted: (file: File) => void;
+  /** What takes the ID of a file that is gone, in small letters. */
+  readonly deleted: (id: string) => void;
   /** What takes the number of an upload of the person's that began. */
   readonly uploading: (transfer: number) => void;
   /** What takes the file that an upload of the person's ended with. */
@@ -66,8 +67,8 @@ function useFiles(workspace: string): Files {
   useFrames('file.uploaded', live.frame);
   useFrames('file.deleted', live.frame);
   useFrames('stream.opened', live.frame);
-  const { uploading, uploadedHere: uploaded } = live;
-  return { list, moving, deleted: ({ id }) => live.deleted(idOf(id)), uploading, uploaded };
+  const { deleted, uploading, uploadedHere: uploaded } = live;
+  return { list, moving, deleted, uploading, uploaded };
 }
 
 /** The bars of the search field and of the table, while the list's place shows bars (SHELL-092, WORKSPACE_FILES-004). */
@@ -232,14 +233,14 @@ function WorkspaceFiles(workspace: { readonly id: string; readonly name: string 
     onUploaded: files.uploaded,
     giveFocus,
   });
-  const downloading = useDownloading(workspace.id, files.deleted);
+  const downloading = useDownloading(workspace.id, { onGone: files.deleted, focus: rowFocus });
   const deletion = useDeletion(workspace, {
     onDeleted: (file) => {
       if (field.current !== null) {
         // The row whose menu opened the confirmation goes, so its button may not take focus back.
         rowFocus.lose(field.current);
       }
-      files.deleted(file);
+      files.deleted(idOf(file.id));
       toastDone(say.fileDeleted);
     },
     giveFocus,

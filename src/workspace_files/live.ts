@@ -48,8 +48,8 @@ export class Live {
   private readonly gone = new Set<string>();
   /** The files that a read of one answered, by their ID, which a page that was asked for before may lack. */
   private readonly read = new Map<string, File>();
-  /** The files whose read is under way, by their ID. */
-  private readonly reading = new Set<string>();
+  /** The files whose read is under way, by their ID, of the reads sent since the stream last lost frames. */
+  private reading = new Set<string>();
   /** How many reads of the list's pages are under way. */
   private underWay = 0;
   /**
@@ -113,8 +113,9 @@ export class Live {
     switch (frame.event) {
       case 'stream.opened':
         if (frame.data.truncated) {
-          // A file that was read may have been deleted by a frame that the replay lost.
+          // A file that was read, or is being read, may have been deleted by a frame that the replay lost.
           this.read.clear();
+          this.reading = new Set();
           this.list?.follow();
         }
         break;
@@ -178,13 +179,19 @@ export class Live {
 
   /** Reads the file `id`, whose row comes once its answer does, where the file isn't gone since, or goes where a page brought it meanwhile and the API says that it is gone. */
   private readFile(id: string): void {
-    this.reading.add(id);
+    const { reading } = this;
+    reading.add(id);
     send({
       operation: 'GET /v1/workspaces/{workspace_id}/files/{file_id}',
       path: { workspace_id: this.workspace, file_id: id },
     })
       .then(
-        ({ body }) => this.comes(id, body, false),
+        ({ body }) => {
+          // The page that was asked for since the stream lost frames holds the file, where it is there.
+          if (reading === this.reading) {
+            this.comes(id, body, false);
+          }
+        },
         (failure: SendFailure) => {
           // After any other failure, the rows stay as they were.
           if (failure.kind === 'refusal' && failure.code === 'files.not_found') {
@@ -192,7 +199,7 @@ export class Live {
           }
         },
       )
-      .finally(() => this.reading.delete(id));
+      .finally(() => reading.delete(id));
   }
 
   /**

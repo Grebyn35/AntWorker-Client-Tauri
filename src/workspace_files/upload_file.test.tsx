@@ -30,6 +30,7 @@ import {
   sends,
   UPLOAD_FILE,
 } from '../../tests/window/files';
+import { expectRightBeside } from '../../tests/window/page';
 import type { Reply, StandInShell } from '../../tests/window/shell';
 import { chooses, dialogsButton, goes, picks, SETUP, uploadsOf } from '../../tests/window/uploads';
 import { workspaceRead, workspaceUpdated } from '../../tests/window/window_frame_reads';
@@ -117,6 +118,8 @@ test('workspace_files_020_the_button_shows_once_the_list_was_read_and_only_where
   await filesShown(1);
 
   expect(uploadButtons()).toHaveLength(1);
+  const [button] = uploadButtons();
+  expectRightBeside(screen.getByRole('heading', { level: 1 }), button?.parentElement as Element);
   const fades = document.querySelectorAll('.motion-fade-in');
   await sends(shell, workspaceUpdated(ACME.id));
   await waitFor(() => expect(uploadButtons()).toEqual([]));

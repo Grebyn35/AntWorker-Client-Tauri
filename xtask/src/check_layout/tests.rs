@@ -1,3 +1,5 @@
+mod window_tests;
+
 use super::check;
 use crate::fixture::{Tree, assert_failures};
 
@@ -262,7 +264,7 @@ fn arch_11_a_use_in_a_comment_a_string_or_outside_the_areas_is_not_read() {
     )
     .write(
         "tests/window/a.ts",
-        "import { m } from '../../src/members/list';\n",
+        "import { m } from '../../src/members';\n",
     )
     .write(
         "src-tauri/tests/support/a.rs",

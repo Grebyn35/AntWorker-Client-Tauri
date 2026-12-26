@@ -468,7 +468,7 @@ pub async fn send_of<R: Runtime>(
     app.state::<Sender>().send(request, &device, &log).await
 }
 
-/// The operation that `request` names, a request or an upload of the window's, and its parts as JSON:
+/// The operation that `request` names, a request, an upload or a download of the window's, and its parts as JSON:
 /// its `path`, `query`, `body` and `if_match`, where it has them. `None` where the request can't be
 /// written as JSON, or names no operation of the copy, which no request that the window's command
 /// parsed does.

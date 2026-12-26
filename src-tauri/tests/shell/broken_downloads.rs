@@ -4,9 +4,9 @@ use serde_json::{Value, json};
 use test_support::{Reply, TRACE_ID};
 
 use crate::support::{
-    DOWNLOAD, ETAG, FILE, FILE_WAIT, Started, bytes_at, chosen_place, download, download_aside,
-    failure, joined, next_message, overloaded, place, refused, rest, saved_names,
-    started_with_a_place, unanswered, whole,
+    ANSWER_WAIT, DOWNLOAD, ETAG, FILE, FILE_WAIT, Started, bytes_at, chosen_place, download,
+    download_as, download_aside, failure, joined, next_message, overloaded, place, refused, rest,
+    saved_names, started, started_with_a_place, stop, unanswered, whole,
 };
 
 /// The value of the header `name` of each request that the API got, in their order.
@@ -59,6 +59,70 @@ fn shell_127_a_download_whose_connection_broke_goes_on_where_it_stopped() {
         .map(|_| next_message(&told, "transfer")["percent"].clone())
         .collect();
     assert_eq!(percents, [0, 50, 50, 100]);
+}
+
+#[test]
+fn shell_127_the_line_of_one_whose_answer_gave_no_trace_id_holds_none() {
+    let answer = whole(FILE).closed_in_body().untraced();
+    let (started, number) = started_with_a_place(vec![answer]);
+
+    download(&started, number).expect_err("the connection breaks");
+
+    let line = started.wait_for_line("download.broke");
+    assert_eq!(line.get("trace_id"), None, "{line}");
+}
+
+#[test]
+fn shell_127_one_that_breaks_again_goes_on_from_there() {
+    let (started, number) = started_with_a_place(vec![
+        whole(FILE).closed_in_body(),
+        rest(6).closed_in_body(),
+        rest(9),
+    ]);
+    download(&started, number).expect_err("the connection breaks");
+    assert_eq!(download(&started, number), failure("broke"));
+
+    download(&started, number).expect("the file is saved");
+
+    let asked = headers(&started, "range");
+    assert_eq!(
+        asked,
+        [
+            None,
+            Some("bytes=6-".to_owned()),
+            Some("bytes=9-".to_owned())
+        ]
+    );
+    assert_eq!(bytes_at(&place(&started, "report.pdf")), FILE);
+}
+
+#[test]
+fn shell_127_of_two_that_broke_each_goes_on_and_is_stopped_by_its_own_number() {
+    let started = started();
+    let broken = || whole(FILE).closed_in_body();
+    started
+        .api
+        .replies(DOWNLOAD, vec![broken(), broken(), broken(), rest(6)]);
+    let places: Vec<u64> = [(6, "first.pdf"), (7, "second.pdf"), (8, "third.pdf")]
+        .into_iter()
+        .map(|(transfer, name)| {
+            let number = chosen_place(&started, place(&started, name));
+            assert_eq!(download_as(&started, number, transfer), failure("broke"));
+            number
+        })
+        .collect();
+
+    stop(&started, 8);
+    download_as(&started, places[1], 7).expect("the file is saved");
+    download_as(&started, places[0], 6).expect("the file is saved");
+
+    assert_eq!(saved_names(&started), ["first.pdf", "second.pdf"]);
+    assert_eq!(download_as(&started, places[2], 8), failure("unwritable"));
+    started
+        .command("show_in_folder", json!({ "transfer": 7 }))
+        .expect("the folder is shown");
+    let shown = started.device.shown_in_folders();
+    assert_eq!(shown, [place(&started, "second.pdf")]);
 }
 
 #[test]
@@ -186,6 +250,8 @@ fn shell_128_a_download_breaks_once_60_seconds_passed_in_which_nothing_of_the_fi
 
     started.device.wait_until_shell_waits_for(FILE_WAIT);
     assert!(!broken.is_finished());
+    // The 30 seconds of a request's answer bound the head alone (SHELL-024).
+    assert_eq!(started.device.waits_of(ANSWER_WAIT), 0);
     started.device.pass_the_wait_of(FILE_WAIT);
 
     assert_eq!(joined("the download ends", broken), failure("broke"));
@@ -199,9 +265,7 @@ fn shell_130_a_stop_drops_what_came_of_a_download_that_broke() {
     let (started, number) = started_with_a_place(vec![whole(FILE).closed_in_body(), rest(6)]);
     download(&started, number).expect_err("the connection breaks");
 
-    started
-        .command("stop_transfer", json!({ "transfer": 7 }))
-        .expect("the shell takes the stop");
+    stop(&started, 7);
 
     assert_eq!(download(&started, number), failure("unwritable"));
     assert_eq!(started.api.requests().len(), 1);

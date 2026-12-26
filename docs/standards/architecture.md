@@ -25,7 +25,7 @@ The window asks for a request by naming an operation of the copy of the contract
 - Check: `ci: check-repository`, for the directories of the types, as far as `xtask/src/types.rs` says what it reads, and `review`.
 
 ### ARCH-05 A request ends for the window as an answer or as one failure value
-The command by which the window sends an operation that it names, `plugin:shell|send`, gives the window the answer of a success, or a failure value of one type, which has four kinds, and so does the command by which it asks for a picture by its path, `plugin:shell|picture`, whose success is the picture's bytes (SHELL-087), and the commands by which it uploads a file and downloads one, `plugin:shell|upload` and `plugin:shell|download`, but for the failures of the shell's own that ARCH-15 names:
+The command by which the window sends an operation that it names, `plugin:shell|send`, gives the window the answer of a success, or a failure value of one type, which has four kinds, and so does the command by which it asks for a picture by its path, `plugin:shell|picture`, whose success is the picture's bytes (SHELL-087), and the commands by which it uploads a file and downloads one, `plugin:shell|upload` and `plugin:shell|download`, the second of which gives nothing of a success, whose file is at its place (SHELL-125), but for the failures of the shell's own that ARCH-15 names:
 
 - a refusal, which is an answer of 400 or more whose body is a problem, whatever its code, and whose `Retry-After`, where it has one, is a number of seconds, in the forms that SHELL-022 states: with the answer's status, the problem's code, its trace ID, its field errors where it has them, and those seconds;
 - no answer, where the request reached no API, or its answer never came;

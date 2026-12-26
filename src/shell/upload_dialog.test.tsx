@@ -4,7 +4,7 @@ import { act, useState } from 'react';
 import { expect, test } from 'vitest';
 import { closedFading, expectWorking, focusComesBackTo } from '../../tests/window/controls';
 import { draw, settled } from '../../tests/window/draw';
-import { deferred, expectAccessible } from '../../tests/window/page';
+import { deferred, expectAccessible, expectInOrder } from '../../tests/window/page';
 import { type StandInShell, shellTakingLines } from '../../tests/window/shell';
 import { BUDGET, chooses, dialogsButton, picks, SETUP, uploadDialog } from '../../tests/window/uploads';
 import type { Visibility } from '../contract';
@@ -57,13 +57,16 @@ test('shell_121_the_dialog_asks_for_a_file_and_for_who_can_download_it_private_u
   const dialog = uploadDialog();
   expect(within(dialog).getByRole('radiogroup', { name: 'Who can download it' })).toBeDefined();
   expect([choice('Private').checked, choice('Public').checked]).toEqual([true, false]);
-  for (const line of [
-    'Only members of Acme can download it.',
-    'Anyone with the link can download it, without signing in.',
-    "This can't be changed after the upload.",
-  ]) {
-    expect(within(dialog).getByText(line)).toBeDefined();
-  }
+  // Each choice stands over its own line, and the file over them both.
+  expectInOrder(
+    dialogsButton('Choose a file'),
+    choice('Private'),
+    within(dialog).getByText('Only members of Acme can download it.'),
+    choice('Public'),
+    within(dialog).getByText('Anyone with the link can download it, without signing in.'),
+    within(dialog).getByText("This can't be changed after the upload."),
+    dialogsButton('Upload'),
+  );
   expect(document.activeElement).toBe(dialogsButton('Choose a file'));
   await expectAccessible(dialog);
 });

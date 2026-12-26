@@ -12,11 +12,14 @@ use crate::walk;
 /// The one file of the window that may import a package of Tauri's (ARCH-01).
 const BRIDGE: &str = "src/shell/bridge.ts";
 
+/// The directory of what the window tests share.
+const WINDOW_TESTS: &str = "tests/window/";
+
 /// What the names of Tauri's packages for the window start with.
 const TAURI_PACKAGES: &str = "@tauri-apps/";
 
-/// Reads each file of `files` whose name ends with `.ts` or `.tsx` under [`WINDOW`], as its kind
-/// of [`Lang`] reads it ([`Lang::of`]), and each whose name ends with `.rs` under [`SHELL`] or
+/// Reads each file of `files` whose name ends with `.ts` or `.tsx` under [`WINDOW`] or directly in or
+/// under [`WINDOW_TESTS`], as its kind of [`Lang`] reads it ([`Lang::of`]), and each whose name ends with `.rs` under [`SHELL`] or
 /// [`SHELL_TESTS`], and fails:
 /// - on each of them that can't be read as text ([`walk::read`]);
 /// - (ARCH-01) on each import of a file of [`WINDOW`] but [`BRIDGE`] whose specifier starts with
@@ -25,8 +28,10 @@ const TAURI_PACKAGES: &str = "@tauri-apps/";
 ///   [`WINDOW_FILE`], that is not `./<area>` or `./<area>/index`, nor `./contract` or
 ///   `./contract/index`, which reach the directory of [`types::TYPESCRIPT_DIR`], the types that
 ///   are made from the copy of the contract; on each relative import of a
-///   file of `src/<area>/` that leads into the directory `src/<other>/` of another, other than to
-///   `src/<other>` or `src/<other>/index`; and on each `pub mod`, or `pub(...) mod`, in an area's
+///   file of `src/<area>/` that leads into the directory `src/<other>/` of another, and of a file of
+///   [`WINDOW_TESTS`] that leads into the directory `src/<other>/` of any, other than to
+///   `src/<other>` or `src/<other>/index`, but on none of a file of [`WINDOW_TESTS`] to a name with
+///   `.css` in it, a stylesheet; and on each `pub mod`, or `pub(...) mod`, in an area's
 ///   index file of the shell, `src-tauri/src/<area>/mod.rs`, so that the compiler refuses code
 ///   outside the area that names a module of it;
 /// - (ARCH-11) on each use, by a file of `src/<area>/`, `src-tauri/src/<area>/` or
@@ -53,7 +58,9 @@ const TAURI_PACKAGES: &str = "@tauri-apps/";
 pub fn check(root: &Path, files: &[String], areas: &[String], may_use: &MayUse) -> Vec<Failure> {
     let mut failures = Vec::new();
     for path in files {
-        let window = Lang::of(path).filter(|lang| path.starts_with(WINDOW) && lang.is_typescript());
+        let tests = path.starts_with(WINDOW_TESTS);
+        let window = Lang::of(path)
+            .filter(|lang| (path.starts_with(WINDOW) || tests) && lang.is_typescript());
         let shell =
             (path.starts_with(SHELL) || path.starts_with(SHELL_TESTS)) && path.ends_with(".rs");
         if window.is_none() && !shell {
@@ -68,7 +75,11 @@ pub fn check(root: &Path, files: &[String], areas: &[String], may_use: &MayUse) 
         };
         if let Some(lang) = window {
             let tokens = source::lex(lang, &text).tokens;
-            window_file(root, path, &tokens, areas, may_use, &mut failures);
+            if tests {
+                window_tests_file(path, &tokens, &mut failures);
+            } else {
+                window_file(root, path, &tokens, areas, may_use, &mut failures);
+            }
         } else {
             let tokens = source::lex(Lang::Rust, &text).tokens;
             shell_file(path, &tokens, areas, may_use, &mut failures);
@@ -105,6 +116,36 @@ fn imports(tokens: &[Token]) -> Vec<Result<(String, usize), usize>> {
         }
     }
     found
+}
+
+/// Fails on each import of a file of [`WINDOW_TESTS`] that reaches an area past its index file.
+fn window_tests_file(path: &str, tokens: &[Token], failures: &mut Vec<Failure>) {
+    for (specifier, line) in imports(tokens).into_iter().flatten() {
+        if !specifier.starts_with('.') || specifier.contains(".css") {
+            continue;
+        }
+        let Some(target) = walk::resolve(walk::parent(path), &specifier) else {
+            continue;
+        };
+        let parts: Vec<&str> = target.split('/').collect();
+        if let [first, _, file, rest @ ..] = parts.as_slice()
+            && format!("{first}/") == WINDOW
+            && (*file != "index" || !rest.is_empty())
+        {
+            failures.push(past_the_index(path, line, &specifier, &target));
+        }
+    }
+}
+
+/// The failure of the import of `specifier`, which reaches `target`, a file of an area but its index.
+fn past_the_index(path: &str, line: usize, specifier: &str, target: &str) -> Failure {
+    Failure::at(
+        path,
+        line,
+        format!(
+            "imports `{specifier}`, which reaches {target} past the area's index file (ARCH-10)"
+        ),
+    )
 }
 
 fn window_file(
@@ -169,11 +210,7 @@ fn window_file(
             continue;
         }
         if !(parts.len() == 2 || (parts.len() == 3 && parts[2] == "index")) {
-            failures.push(Failure::at(
-                path,
-                line,
-                format!("imports `{specifier}`, which reaches {target} past the area's index file (ARCH-10)"),
-            ));
+            failures.push(past_the_index(path, line, &specifier, &target));
         }
         if format!("{WINDOW}{other}/") == types::TYPESCRIPT_DIR {
             continue;

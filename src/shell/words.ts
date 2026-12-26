@@ -3,8 +3,8 @@
 // `Dlg-12-Failures-and-answers.dc.html` and UI-05's, of the note of what a screen couldn't read,
 // which are those of `Dlg-11-Pages-that-load.dc.html`, `App-02-Members-states.dc.html` and
 // `Screen-02-Start-up.dc.html`, of the parts that every list draws alike, which are those of
-// `App-02-Members-states.dc.html`, the owner's line of a control that is no button and that has to
-// wait (UI-06), which a button of a list that waits says too, of the line before the app that says an
+// `App-02-Members-states.dc.html`, the owner's line of a control under which no line can stand and that
+// has to wait (UI-06), which a button of a list that waits says too, of the line before the app that says an
 // update is ready and of the toast of an update that couldn't be installed, which are those of
 // `Desk-04-Update.dc.html`, of the dialog that uploads a file, of the uploads and of the downloads, which are those of
 // `Dlg-08-Upload.dc.html`, `App-06-Files-states.dc.html` and `Acct-08-Your-files-states.dc.html`,

@@ -128,6 +128,35 @@ test('components_047_from_a_row_under_the_first_shift_tab_goes_to_the_control_of
   expect(await walked(2, true)).toEqual(['Actions for report', expect.stringMatching(/^row report/)]);
 });
 
+test('components_047_tab_stops_at_a_link_a_field_and_what_has_the_role_of_a_button_in_a_row_too', async () => {
+  draw(
+    <Table>
+      <Table.Content aria-label="Files">
+        <Table.Header>
+          <Table.Column isRowHeader={true}>Name</Table.Column>
+        </Table.Header>
+        <Table.Body>
+          <Table.Row id="report" textValue="report">
+            <Table.Cell>
+              {/* biome-ignore lint/a11y/useSemanticElements: what the table finds by its role */}
+              <span role="button" tabIndex={0}>
+                Share
+              </span>
+              <a href="https://example.com/">Open</a>
+              <input aria-label="Rename" />
+              <button type="button">Delete</button>
+            </Table.Cell>
+          </Table.Row>
+        </Table.Body>
+      </Table.Content>
+    </Table>,
+  );
+  await userEvent.tab();
+  expect(focused()).toMatch(/^row/);
+
+  expect(await walked(4)).toEqual(['Share', 'Open', 'Rename', 'Delete']);
+});
+
 test('components_047_a_table_whose_rows_hold_no_control_is_one_stop', async () => {
   draw(filesTable(['report', 'logo'], false));
   act(() => screen.getByRole('button', { name: 'Before' }).focus());

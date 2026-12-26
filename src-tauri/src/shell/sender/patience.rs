@@ -11,7 +11,8 @@ use crate::shell::device::Device;
 
 /// How long nothing of a file may go in a try of an upload, and no answer come, before the request
 /// ends with no answer, and with no further try: the sender looks each time that it has passed
-/// whether any of the file went since (SHELL-114).
+/// whether any of the file went since (SHELL-114). Of a download, how long nothing of its file may come
+/// before its connection is one that broke (SHELL-128).
 pub(super) const FILE_WAIT: Duration = Duration::from_secs(60);
 
 /// How long the sender waits for a request.

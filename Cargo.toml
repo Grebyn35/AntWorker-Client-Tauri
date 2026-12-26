@@ -60,7 +60,7 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std"
 # computer's name, for the device's name (SHELL-034).
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSHost", "NSLocale", "NSString"] }
 # Gives the system's opener the address of a page that opens in the system's browser, such as the
-# terms of service (SHELL-072): with `shellexecute-on-windows`, through `ShellExecuteExW` on Windows,
+# terms of service (SHELL-072), and on Linux the folder of a saved file (SHELL-131): with `shellexecute-on-windows`, through `ShellExecuteExW` on Windows,
 # which starts no PowerShell.
 open = { version = "5.4.5", default-features = false, features = ["shellexecute-on-windows"] }
 # Writes the name of an uploaded file into `Content-Disposition`, in the characters of RFC 8187
@@ -80,8 +80,8 @@ reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no
 # SHA-256, which hashes an email address beside its device token (SHELL-040). rustls already takes
 # it for TLS (SEC-13).
 ring = { version = "0.17.14", default-features = false }
-# The system's file picker, over the app's window (SHELL-111). On Linux it is GTK's, through the
-# feature `gtk3`, which the window's webview already draws with.
+# The system's file picker and its save panel, over the app's window (SHELL-111, SHELL-124). On Linux
+# they are GTK's, through the feature `gtk3`, which the window's webview already draws with.
 rfd = { version = "0.18.0", default-features = false }
 # Reads the key's password, and its pasted private half, without showing them, for the check of
 # the key's secrets (OPS-05).

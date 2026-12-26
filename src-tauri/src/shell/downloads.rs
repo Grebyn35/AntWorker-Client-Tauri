@@ -4,9 +4,9 @@
 //! window names the place and the file by numbers, and never by a path.
 
 use std::collections::BTreeMap;
-use std::io::{self, ErrorKind};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
@@ -23,7 +23,11 @@ use crate::contract::requests::DownloadRequest;
 /// What the shell holds of the downloads. A thread that panicked while it held the lock left each
 /// part whole, since each change of it is one step.
 #[derive(Default)]
-pub struct Downloads(Mutex<InHand>);
+pub struct Downloads {
+    hand: Mutex<InHand>,
+    /// Told as each copy of a download to its place ends.
+    copy_ended: Condvar,
+}
 
 /// What [`Downloads`] holds.
 #[derive(Default)]
@@ -47,6 +51,8 @@ type Place = (u32, PathBuf);
 /// The copy of a download that came whole, to its place.
 #[derive(Default)]
 struct Copying {
+    /// Whether it has begun, which a stop may come before.
+    is_under_way: bool,
     /// The file beside the place into which it is copied, once that is made.
     beside: Option<PathBuf>,
     stage: Stage,
@@ -69,7 +75,7 @@ impl Downloads {
     /// of it end that is under way, or that begins before the transfer has ended. Gives whether the stop
     /// ends the transfer: not where its file takes its place, or has.
     pub fn stop(&self, transfer: u32) -> bool {
-        let mut hand = self.0.lock().held();
+        let mut hand = self.hand.lock().held();
         hand.broken.remove(&transfer);
         let is_saved = hand.saved.contains_key(&transfer);
         let stage = &mut hand.copies.entry(transfer).or_default().stage;
@@ -80,15 +86,24 @@ impl Downloads {
         true
     }
 
+    /// Waits until each copy of a download to its place that is under way has ended, as where what may
+    /// end the app may also leave it running. It blocks its thread.
+    pub fn wait_for_copies(&self) {
+        let mut hand = self.hand.lock().held();
+        while hand.copies.values().any(|copy| copy.is_under_way) {
+            hand = self.copy_ended.wait(hand).held();
+        }
+    }
+
     /// Removes each file that stands beside its place while a download is copied into it, as the app
     /// ends, which ends the copy. Where the system doesn't, `log` gets the line `file.unremoved`, at
     /// `error`, with the kind of the failure and nothing of the path (SEC-11).
     #[expect(
         clippy::disallowed_methods,
-        reason = "the app ends, so that no async code waits for the thread (CODE-07)"
+        reason = "each caller runs on the thread that ends the app, or where the async runtime puts blocking work (CODE-07)"
     )]
     pub fn clear(&self, log: &Log) {
-        for copy in self.0.lock().held().copies.values() {
+        for copy in self.hand.lock().held().copies.values() {
             let removed = copy.beside.as_ref().map(std::fs::remove_file);
             // One that took its place's name meanwhile isn't there.
             if let Some(Err(error)) = removed
@@ -103,7 +118,7 @@ impl Downloads {
     /// The place numbered `place`, with what came of the download `transfer`, where that broke and was
     /// to be saved there, or alone, where the person chose the place last.
     fn begins(&self, transfer: u32, place: u32) -> Option<(Place, Option<Partial>)> {
-        let mut hand = self.0.lock().held();
+        let mut hand = self.hand.lock().held();
         hand.copies.remove(&transfer);
         hand.saved.remove(&transfer);
         match hand.broken.remove(&transfer) {
@@ -119,14 +134,23 @@ impl Downloads {
     ///
     /// # Errors
     ///
-    /// Fails where the system doesn't let the file be written there.
-    fn save(&self, transfer: u32, partial: Partial, path: PathBuf) -> io::Result<bool> {
-        let whole = partial.copied_beside(&path, |beside| {
-            let mut hand = self.0.lock().held();
-            hand.copies.entry(transfer).or_default().beside = Some(beside.to_owned());
+    /// Fails, with the kind of the failure, where the system doesn't let the file be written there.
+    fn save(
+        &self,
+        device: &dyn Device,
+        transfer: u32,
+        partial: Partial,
+        path: PathBuf,
+    ) -> Result<bool, FailureKind> {
+        let change = |how: &dyn Fn(&mut Copying)| {
+            how(self.hand.lock().held().copies.entry(transfer).or_default());
+        };
+        change(&|copy| copy.is_under_way = true);
+        let whole = partial.copied_beside(&path, device, |beside| {
+            change(&|copy| copy.beside = Some(beside.to_owned()));
         });
         let is_stopped = {
-            let mut hand = self.0.lock().held();
+            let mut hand = self.hand.lock().held();
             let stage = &mut hand.copies.entry(transfer).or_default().stage;
             let is_stopped = matches!(stage, Stage::Stopped);
             if !is_stopped {
@@ -134,17 +158,21 @@ impl Downloads {
             }
             is_stopped
         };
+        // Dropped, the file beside the place goes.
         let saved = whole.and_then(|whole| {
             if !is_stopped {
-                whole.persist(&path).map_err(|failure| failure.error)?;
+                let taken = whole.persist(&path);
+                taken.map_err(|failure| FailureKind::of(&failure.error.kind()))?;
             }
             Ok(!is_stopped)
         });
-        let mut hand = self.0.lock().held();
+        let mut hand = self.hand.lock().held();
         hand.copies.remove(&transfer);
         if matches!(saved, Ok(true)) {
             hand.saved.insert(transfer, path);
         }
+        drop(hand);
+        self.copy_ended.notify_all();
         saved
     }
 }
@@ -188,12 +216,14 @@ pub async fn choose_place<R: Runtime>(
     window: WebviewWindow<R>,
     name: String,
 ) -> Option<ChosenPlace> {
-    let last = app.state::<Downloads>().0.lock().held().folder.clone();
+    let last = app.state::<Downloads>().hand.lock().held().folder.clone();
     let of_system = {
         let app = app.clone();
         // On Linux, a file of the person's names the folder.
         let read = move || app.path().download_dir().or_else(|_| app.path().home_dir());
-        tauri::async_runtime::spawn_blocking(read).await.ok()?.ok()
+        let read = tauri::async_runtime::spawn_blocking(read).await;
+        // Where the read gives neither, the panel opens in the folder that the system picks.
+        read.ok().and_then(Result::ok)
     };
     let path = dialog(&app, move |device| {
         let folder = last.or_else(|| device.downloads_dir()).or(of_system);
@@ -207,7 +237,7 @@ pub async fn choose_place<R: Runtime>(
     };
     let (name, folder_name) = (chosen(&path), chosen(&folder));
     let downloads = app.state::<Downloads>();
-    let mut hand = downloads.0.lock().held();
+    let mut hand = downloads.hand.lock().held();
     hand.folder = Some(folder);
     Some(ChosenPlace {
         place: hand.place.hold(path),
@@ -268,7 +298,10 @@ async fn saves<R: Runtime>(
     let resumed = partial.is_some();
     let partial = match (partial, directory) {
         (Some(partial), _) => Ok(partial),
-        (None, Some(directory)) => blocking(move || Partial::new(&directory)).await,
+        (None, Some(directory)) => {
+            let new = move || Partial::new(&directory);
+            blocking(move || new().map_err(|error| FailureKind::of(&error.kind()))).await
+        }
         (None, None) => Err(FailureKind::of(&ErrorKind::NotFound)),
     };
     let mut partial = partial.map_err(unwritable)?;
@@ -282,13 +315,13 @@ async fn saves<R: Runtime>(
         Ok(()) => {}
         Err(Undownloaded::Broke(broken)) => {
             log.warn("download.broke", &broken.values());
-            let mut hand = downloads.0.lock().held();
+            let mut hand = downloads.hand.lock().held();
             hand.broken.insert(transfer, (place, partial));
             return Err(DownloadFailure::Own(OwnFailure::Broke));
         }
         Err(Undownloaded::Sent(failure)) => {
             if matches!(failure, SendFailure::NoAnswer) && resumed {
-                let mut hand = downloads.0.lock().held();
+                let mut hand = downloads.hand.lock().held();
                 hand.broken.insert(transfer, (place, partial));
             }
             return Err(DownloadFailure::Sent(failure));
@@ -296,7 +329,11 @@ async fn saves<R: Runtime>(
         Err(Undownloaded::Unwritten(kind)) => return Err(unwritable(kind)),
     }
     let app = app.clone();
-    let saved = blocking(move || app.state::<Downloads>().save(transfer, partial, place.1)).await;
+    let saved = blocking(move || {
+        let downloads = app.state::<Downloads>();
+        downloads.save(device.as_ref(), transfer, partial, place.1)
+    });
+    let saved = saved.await;
     let is_saved = saved.map_err(unwritable)?;
     let stopped = DownloadFailure::Own(OwnFailure::Stopped);
     is_saved.then_some(()).ok_or(stopped)
@@ -314,7 +351,7 @@ pub async fn show_in_folder<R: Runtime>(
     transfer: u32,
 ) -> Result<(), ShowFailure> {
     let downloads = app.state::<Downloads>();
-    let saved = downloads.0.lock().held().saved.get(&transfer).cloned();
+    let saved = downloads.hand.lock().held().saved.get(&transfer).cloned();
     let path = saved.ok_or(ShowFailure::NotShown)?;
     let device = Arc::clone(app.state::<Arc<dyn Device>>().inner());
     tauri::async_runtime::spawn_blocking(move || device.show_in_folder(&path))
@@ -331,14 +368,12 @@ pub async fn show_in_folder<R: Runtime>(
 ///
 /// # Errors
 ///
-/// Fails, with the kind of the failure, as `work` does.
+/// Fails, with the kind of the failure, as `work` does, and where it panics.
 async fn blocking<T: Send + 'static>(
-    work: impl FnOnce() -> io::Result<T> + Send + 'static,
+    work: impl FnOnce() -> Result<T, FailureKind> + Send + 'static,
 ) -> Result<T, FailureKind> {
-    match tauri::async_runtime::spawn_blocking(work).await {
-        Ok(ended) => ended.map_err(|error| FailureKind::of(&error.kind())),
-        Err(error) => Err(FailureKind::of(&error)),
-    }
+    let ended = tauri::async_runtime::spawn_blocking(work).await;
+    ended.unwrap_or_else(|error| Err(FailureKind::of(&error)))
 }
 
 /// The name of a file that the API gave as `name`, as the save panel takes one, in which it names no

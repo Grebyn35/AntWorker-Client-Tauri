@@ -214,6 +214,13 @@ fn leave<R: Runtime>(app: &AppHandle<R>) {
     log.flush();
 }
 
+/// Clears up as [`leave`] does before what may end the process, or leave it running where it fails, once
+/// each download that is being copied to its place is there (SHELL-125). It may block its thread.
+fn leave_once_saved<R: Runtime>(app: &AppHandle<R>) {
+    app.state::<downloads::Downloads>().wait_for_copies();
+    leave(app);
+}
+
 /// The area's plugin, whose settings, `plugins.shell` of the build's settings, are [`Settings`].
 fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R, Settings> {
     tauri::plugin::Builder::<R, Settings>::new("shell")

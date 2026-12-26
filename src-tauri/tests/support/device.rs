@@ -22,6 +22,7 @@ mod waits;
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
+use std::fs::File;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -276,16 +277,6 @@ impl TestDevice {
         self.state().random_bytes_fail = fails;
     }
 
-    /// Makes each install from here on fail.
-    pub fn fail_installs(&self) {
-        self.state().install_fails = true;
-    }
-
-    /// The version and the package of each update that the shell gave to install.
-    pub fn installs(&self) -> Vec<(String, Vec<u8>)> {
-        self.state().installs.clone()
-    }
-
     /// Makes the setting of how dates and numbers are written `setting`, or none, which it is
     /// until a test sets it.
     pub fn set_region_setting(&self, setting: Option<&str>) {
@@ -489,6 +480,10 @@ impl Device for TestDevice {
 
     fn choose_place(&self, _over: &dyn Over, name: &str, folder: Option<&Path>) -> Choice {
         self.panel_shown(name, folder)
+    }
+
+    fn copy_bytes(&self, from: &mut File, to: &mut File) -> Result<(), FailureKind> {
+        self.bytes_copied(from, to)
     }
 
     fn show_in_folder(&self, path: &Path) -> Result<(), FailureKind> {

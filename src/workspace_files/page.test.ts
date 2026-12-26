@@ -147,6 +147,28 @@ test('workspace_files_021_an_upload_goes_on_while_another_workspace_is_open_whos
   expect(await filesShown(2)).toEqual(['budget.xlsx0%', 'Q3 report.pdf']);
 });
 
+test('workspace_files_023_the_notice_of_a_refused_file_shows_on_the_page_of_its_workspace_alone', async () => {
+  const shell = shellOf(WITH_FILES, ACME_WITH_FILES, SIDE_PROJECT_WITH_FILES);
+  picks(shell, BUDGET);
+  shell.replies(UPLOAD_FILE, { kind: 'refusal', status: 422, code: 'files.unsupported_type' });
+  await startTheWindow();
+  await openFiles();
+  await userEvent.click(await screen.findByRole('button', { name: 'Upload file' }));
+  await screen.findByRole('dialog', { name: 'Upload a file to Acme' });
+  await chooses(BUDGET);
+  await userEvent.click(dialogsButton('Upload'));
+  await screen.findByText('budget.xlsx was not added');
+
+  await chooseInTheSwitcher(SIDE_PROJECT.name);
+  await openFiles();
+  await filesShown(1);
+  expect(screen.queryByText('budget.xlsx was not added')).toBeNull();
+  await chooseInTheSwitcher(ACME.name, SIDE_PROJECT.name);
+  await openFiles();
+
+  expect(await screen.findByText('budget.xlsx was not added')).toBeDefined();
+});
+
 test('workspace_files_013_the_pictures_that_the_rows_of_the_workspace_before_showed_go_as_another_opens', async () => {
   const shell = shellOf(WITH_FILES, ACME_WITH_FILES, SIDE_PROJECT_WITH_FILES);
   shell.replies(FILES, filesRead(REPORT), filesRead(), filesRead(REPORT));

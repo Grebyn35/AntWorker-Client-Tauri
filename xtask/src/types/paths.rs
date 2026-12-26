@@ -355,7 +355,9 @@ fn without(schema: &Value, key: &str) -> Value {
 /// `x-access`, its `x-permission` where it has one, its parameters ([`request::parameters`]),
 /// the body of its request ([`request::body`]), and its answers ([`answers::read`]), and with no
 /// key but those of [`OPERATION`]. An operation that the window sends ([`Operation::window`])
-/// holds no header parameter but [`IF_MATCH`] and [`SENDERS_HEADERS`].
+/// holds no header parameter but [`IF_MATCH`] and [`SENDERS_HEADERS`], an upload
+/// ([`Operation::upload`]) but those and [`CONTENT_DISPOSITION`], and a download
+/// ([`Operation::download`]) but those and [`RANGES`].
 ///
 /// # Errors
 ///
@@ -363,8 +365,7 @@ fn without(schema: &Value, key: &str) -> Value {
 /// method; on an operation that is no object, holds a key that is none of [`OPERATION`], has an
 /// `x-access` of none of [`ACCESS`], or an `x-permission` that is no text; where
 /// [`request::parameters`], [`request::body`] or [`answers::read`] fails on it; and on an
-/// operation that the window sends that takes another header than [`IF_MATCH`] and
-/// [`SENDERS_HEADERS`].
+/// operation that the window sends, an upload or a download that takes another header than those.
 pub fn operations(contract: &Value) -> Result<Vec<Operation>, Unread> {
     let paths = model::object(contract.get("paths"), "/paths")?;
     let mut operations = Vec::new();

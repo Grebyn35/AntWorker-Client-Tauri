@@ -1,5 +1,6 @@
 //! What a shell test stands in for of the system, behind one trait (TEST-03).
 
+use std::fs::File;
 use std::future::Future;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -24,7 +25,7 @@ use super::system_clipboard::{Cleared, SystemClipboard};
 /// setting of how dates and numbers are written, the system's store of secrets, the directory of
 /// the device store, the device's name, the system's clipboard, the system's opener of addresses, the
 /// system's file picker and save panel, the directory of what the app may lose, the person's folder
-/// for downloads, and the showing of a file in its folder.
+/// for downloads, the copy of a download to its place, and the showing of a file in its folder.
 pub trait Device: Send + Sync + 'static {
     /// The directory that holds the app's log file. `None` leaves it to the system's own place
     /// for an app's logs.
@@ -181,6 +182,15 @@ pub trait Device: Send + Sync + 'static {
     /// chose, once they said that a file which stands there may go, or with `None` where they chose
     /// none. It is called on the thread that runs the window, from which the system opens it.
     fn choose_place(&self, over: &dyn Over, name: &str, folder: Option<&Path>) -> Choice;
+
+    /// Copies the bytes of `from`, a file that came whole, from where it stands, into `to`, a new file
+    /// beside the place that the person chose, and gives them to the device to keep. It may block its
+    /// thread.
+    ///
+    /// # Errors
+    ///
+    /// Fails, with the kind of the failure, where the system doesn't take them.
+    fn copy_bytes(&self, from: &mut File, to: &mut File) -> Result<(), FailureKind>;
 
     /// Shows the file at `path` in its folder, in the system's own program for files: with the file
     /// marked on Windows and on macOS, and the folder alone on Linux, where no one way marks it on every
@@ -356,17 +366,28 @@ impl Device for SystemDevice {
         Box::pin(async move { chosen.await.map(|file| file.path().to_owned()) })
     }
 
+    fn copy_bytes(&self, from: &mut File, to: &mut File) -> Result<(), FailureKind> {
+        io::copy(from, to)
+            .and_then(|_| to.sync_all())
+            .map_err(|error| FailureKind::of(&error.kind()))
+    }
+
     fn show_in_folder(&self, path: &Path) -> Result<(), FailureKind> {
         shown_in_folder(path).map_err(|error| FailureKind::of(&error.kind()))
     }
 }
 
-/// Has Windows' Explorer show the folder of the file at `path`, with the file marked. Explorer says
-/// nothing of whether it did: its exit code is 1 where it does too.
+/// Has Windows' Explorer show the folder of the file at `path`, with the file marked. The path stands in
+/// quotes, whatever it holds: the standard library puts them around an argument that holds a space or a
+/// tab alone, by its source.
 #[cfg(windows)]
 fn shown_in_folder(path: &Path) -> io::Result<()> {
-    let explorer = Command::new("explorer").arg("/select,").arg(path).spawn();
-    explorer.map(drop)
+    use std::os::windows::process::CommandExt;
+    let mut marked = std::ffi::OsString::from("/select,\"");
+    marked.push(path);
+    marked.push("\"");
+    // Whether it showed the folder isn't waited for.
+    Command::new("explorer").raw_arg(marked).spawn().map(drop)
 }
 
 /// Has macOS' Finder show the folder of the file at `path`, with the file marked.

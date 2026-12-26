@@ -96,8 +96,8 @@ pub fn started_with_a_place(replies: Vec<Reply>) -> (Started, u64) {
 }
 
 /// The input of the command `download` of the file into the place numbered `place`, as the transfer
-/// 7, which is of `size` bytes.
-fn input(place: u64, size: usize) -> Value {
+/// `transfer`, which is of `size` bytes.
+fn input(place: u64, size: usize, transfer: u32) -> Value {
     json!({
         "request": {
             "operation": DOWNLOAD,
@@ -105,7 +105,7 @@ fn input(place: u64, size: usize) -> Value {
         },
         "place": place,
         "size": size,
-        "transfer": 7,
+        "transfer": transfer,
     })
 }
 
@@ -117,14 +117,25 @@ pub fn download(started: &Started, place: u64) -> Result<Value, Value> {
 
 /// Sends the shell the download of a file of `size` bytes, as [`download`] does.
 pub fn download_of(started: &Started, place: u64, size: usize) -> Result<Value, Value> {
-    started.command("download", input(place, size))
+    started.command("download", input(place, size, 7))
+}
+
+/// Sends the shell the download of [`FILE`], as [`download`] does, as the transfer `transfer`.
+pub fn download_as(started: &Started, place: u64, transfer: u32) -> Result<Value, Value> {
+    started.command("download", input(place, FILE.len(), transfer))
 }
 
 /// Sends the shell the download as [`download`] does, on a thread of its own, which ends with the
 /// answer, or the failure.
 pub fn download_aside(started: &Started, place: u64) -> JoinHandle<Result<Value, Value>> {
     let window = started.window();
-    thread::spawn(move || command_in(&window, "plugin:shell|download", input(place, FILE.len())))
+    thread::spawn(move || {
+        command_in(
+            &window,
+            "plugin:shell|download",
+            input(place, FILE.len(), 7),
+        )
+    })
 }
 
 /// The failure of a download of the kind `kind`.

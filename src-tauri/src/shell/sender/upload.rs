@@ -50,8 +50,8 @@ const AS_THEY_ARE: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'|')
     .remove(b'~');
 
-/// What an upload tells of how far it is: the percent of the file's bytes that went, whole and
-/// rounded down.
+/// What an upload, or a download, tells of how far it is: the percent of the file's bytes that went, or
+/// came, whole and rounded down.
 pub type Tells = Box<dyn Fn(u8) + Send + Sync>;
 
 /// A file that an upload sends.

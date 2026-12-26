@@ -27,14 +27,17 @@ pub fn at(operation: &Operation) -> String {
     )
 }
 
-/// The parameters of `operation` that stand in `place`, as the fields of an object, but those of a
-/// download that sign its address ([`SIGNED`]).
+/// The parameters of `operation` that stand in `place`, as the fields of an object, but those of the
+/// query of a download that sign its address ([`SIGNED`]).
 pub fn fields(operation: &Operation, place: Place) -> Vec<Field> {
     operation
         .parameters
         .iter()
         .filter(|parameter| parameter.place == place)
-        .filter(|parameter| !(operation.download() && SIGNED.contains(&parameter.name.as_str())))
+        .filter(|parameter| {
+            let signs = place == Place::Query && SIGNED.contains(&parameter.name.as_str());
+            !(operation.download() && signs)
+        })
         .map(|parameter| Field {
             name: parameter.name.clone(),
             shape: parameter.shape.clone(),
@@ -114,7 +117,8 @@ pub fn file(operations: &[Operation], sides: &Sides) -> Result<String, Unread> {
 /// it so too.
 const OBJECT: &str = "#[serde(deserialize_with = \"super::object\")]";
 
-/// The variant of `OperationRequest` of `operation`, which writes into `types` the types of its
+/// The variant of `operation` in the type of its kind, `OperationRequest`, `UploadRequest` or
+/// `DownloadRequest`, which writes into `types` the types of its
 /// path's and its query's parameters.
 fn request(operation: &Operation, sides: &Sides, types: &mut String) -> Result<String, Unread> {
     let name = variant(operation);
