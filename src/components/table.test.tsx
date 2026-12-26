@@ -2,7 +2,8 @@ import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
-import { draw, settled } from '../../tests/window/draw';
+import { focusComesBackTo } from '../../tests/window/controls';
+import { draw } from '../../tests/window/draw';
 import { buttonVariants, Dropdown, Label, Table } from './index';
 
 /** A menu of the actions `Rename` and `Delete`, which the button `Actions for <name>` opens. */
@@ -131,9 +132,8 @@ test('components_048_focus_comes_back_to_the_control_of_a_row_whose_menu_closes'
   await screen.findByRole('menu');
 
   await userEvent.keyboard('{Escape}');
-  await settled();
 
-  expect(document.activeElement).toBe(menuOf('logo'));
+  await focusComesBackTo(() => menuOf('logo'));
 });
 
 test('components_049_a_menu_opens_with_focus_on_its_first_row_by_a_pointer_as_by_a_key', async () => {
@@ -142,7 +142,7 @@ test('components_049_a_menu_opens_with_focus_on_its_first_row_by_a_pointer_as_by
   await userEvent.click(menuOf('report'));
   expect(document.activeElement).toBe(await first());
   await userEvent.keyboard('{Escape}');
-  await settled();
+  await focusComesBackTo(() => menuOf('report'));
 
   await userEvent.keyboard('{Enter}');
 

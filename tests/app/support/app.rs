@@ -166,11 +166,14 @@ impl App {
         if cfg!(target_os = "linux") {
             let own = tempfile::tempdir().expect("the system gives a temporary directory");
             let home = own.path().to_owned();
-            let env = vec![
+            // Empty, each has its directory in the home folder, whatever the machine sets.
+            let own_directories = ["XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME"]
+                .map(|name| (name.to_owned(), String::new()));
+            let mut env = vec![
                 ("HOME".to_owned(), home.display().to_string()),
-                ("XDG_DATA_HOME".to_owned(), String::new()),
                 no_session_bus(&home),
             ];
+            env.extend(own_directories);
             return Self {
                 program,
                 identifier,

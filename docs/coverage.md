@@ -63,7 +63,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | A read sent with `If-None-Match`, and an answer of `304` | [The API, through the shell](architecture.md#the-api-through-the-shell): no request carries the header. ARCH-13, SEC-19 |
 | A list, with `cursor`, `limit`, `search` and the filters | UI-08: how a list takes its next page. Each area's spec for its lists (DOC-14) |
 | A part of a file's bytes, with `Range`, `If-Range` and `206` | SHELL-127 of [the `shell` spec](spec/shell.md#the-files-that-come-from-the-api) |
-| An upload, and a body that is too large | SHELL-111 to SHELL-116 and SHELL-123 of [the `shell` spec](spec/shell.md#the-files-that-go-to-the-api). [On the device](plan.md#on-the-device): Files, for a picture |
+| An upload, and a body that is too large | SHELL-111 to SHELL-116, SHELL-123 and SHELL-137 of [the `shell` spec](spec/shell.md#the-files-that-go-to-the-api). [On the device](plan.md#on-the-device): Files, for a picture |
 | A signed URL | UI-06 for `request.signed_url_expired` |
 | The stream, its frames and `Last-Event-ID` | STARTUP-013 to STARTUP-019 of [the `startup` spec](spec/startup.md#the-stream). ARCH-07, ARCH-13 |
 | Telemetry, and the person's consent to it | SHELL-046 to SHELL-052, SHELL-054 and SHELL-056 of [the `shell` spec](spec/shell.md#telemetry), STARTUP-010 of [the `startup` spec](spec/startup.md#the-session-in-the-shell), and STARTUP-017 of [its stream](spec/startup.md#the-stream). CODE-22, SEC-11, and [The foundation](architecture.md#the-foundation) |

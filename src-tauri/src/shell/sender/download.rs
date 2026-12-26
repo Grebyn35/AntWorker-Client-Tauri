@@ -31,9 +31,9 @@ pub fn is_open(operation: &Operation, status: u16) -> bool {
     operation.download && matches!(status, 200 | 206)
 }
 
-/// What the shell has of a file that it downloads: the bytes that came, in a file that has no name,
-/// which the system removes with the last who holds it open, so with the app, and the entity tag of
-/// the file that they are of, where the API gave one.
+/// What the shell has of a file that it downloads: the bytes that came, in a file that the system
+/// removes with the last who holds it open, so with the app, and the entity tag of the file that they
+/// are of, where the API gave one.
 pub struct Partial {
     bytes: File,
     length: u64,

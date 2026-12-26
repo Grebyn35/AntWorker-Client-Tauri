@@ -2,6 +2,8 @@
 //! into the place that they choose in its save panel, on Linux, whose display is the tests' own to type
 //! on.
 
+use std::path::Path;
+
 use app_support::{App, downloading, file, files_shown, four_files, identifier, uploading};
 use test_support::Reply;
 
@@ -63,6 +65,22 @@ fn shell_124_the_first_save_panel_shows_the_folder_for_downloads_with_the_files_
         "XDG_DOWNLOAD_DIR=\"$HOME/Fetched\"\n",
     )
     .expect("the folder for downloads is named");
+
+    saved_as_the_panel_opens(app, &downloads);
+}
+
+#[test]
+fn shell_124_the_first_save_panel_shows_the_home_folder_where_the_system_names_none_for_downloads()
+{
+    let app = App::built();
+    let home = app.home().to_owned();
+
+    saved_as_the_panel_opens(app, &home);
+}
+
+/// Fails unless a file that a person downloads in `app`, and saves with one press of Enter in the
+/// save panel, is in `folder`, by its own name.
+fn saved_as_the_panel_opens(app: App, folder: &Path) {
     let window = files_shown(app, four_files);
     window.api.reply(
         "GET /v1/workspaces/{workspace_id}/files/{file_id}/content",
@@ -72,10 +90,12 @@ fn shell_124_the_first_save_panel_shows_the_folder_for_downloads_with_the_files_
     window.driver.click("[aria-label='Download Q3 report.pdf']");
     window.driver.display().saves();
 
+    let name = folder.file_name().and_then(std::ffi::OsStr::to_str);
+    let said = format!("In {}.", name.expect("the folder has a name"));
     window
         .driver
-        .wait_until("document.body.textContent.includes('In Fetched.')");
-    let saved = std::fs::read(downloads.join("Q3 report.pdf")).expect("the file is saved");
+        .wait_until(&format!("document.body.textContent.includes('{said}')"));
+    let saved = std::fs::read(folder.join("Q3 report.pdf")).expect("the file is saved");
     assert_eq!(saved, b"twelve bytes");
 }
 

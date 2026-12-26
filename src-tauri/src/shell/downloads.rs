@@ -100,8 +100,9 @@ pub enum ShowFailure {
 
 /// Opens the system's save panel over the window, with `name` filled in as [`file_name`] writes it,
 /// in the folder in which the person chose a place last, or, before they did, in the one that the
-/// system keeps for downloads, or in their home folder where it keeps none, and gives the window the place that the person chose, or `null` where
-/// they chose none. It is the place of the next download, instead of the one that they chose before.
+/// system keeps for downloads, or in their home folder where it keeps none, and gives the window the
+/// place that the person chose, or `null` where they chose none. It is the place of the next
+/// download, instead of the one that they chose before.
 #[tauri::command]
 pub async fn choose_place<R: Runtime>(
     app: AppHandle<R>,
