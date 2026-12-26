@@ -212,6 +212,22 @@ fn shell_130_a_stop_while_the_file_takes_its_place_changes_nothing() {
 }
 
 #[test]
+fn shell_130_a_stop_ends_a_download_of_the_number_that_a_saved_one_had() {
+    let (started, number) = started_with_a_place(vec![whole(FILE)]);
+    download(&started, number).expect("the file is saved");
+    started.api.reply(DOWNLOAD, whole(FILE).stalled_in_body());
+    let told = started.messages("transfer");
+    let again = chosen_place(&started, place(&started, "again.pdf"));
+    let sent = download_aside(&started, again);
+    while next_message(&told, "transfer")["percent"] != 50 {}
+
+    stop(&started, 7);
+
+    assert_eq!(joined("the download ends", sent), failure("stopped"));
+    assert_eq!(saved_names(&started), ["report.pdf"]);
+}
+
+#[test]
 fn shell_130_a_stop_of_a_download_whose_file_took_its_place_changes_nothing() {
     let (started, number) = started_with_a_place(vec![whole(FILE)]);
     download(&started, number).expect("the file is saved");

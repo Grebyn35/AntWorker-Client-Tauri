@@ -4,7 +4,7 @@ import { act } from 'react';
 import { expect, test, vi } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { moveClock } from '../../tests/window/clock';
-import { focusComesBackTo } from '../../tests/window/controls';
+import { aFrameDrawn, closedFading, focusComesBackTo } from '../../tests/window/controls';
 import { settled } from '../../tests/window/draw';
 import {
   ACME_WITH_FILES,
@@ -323,14 +323,41 @@ test('workspace_files_024_as_the_dialog_closes_focus_goes_back_to_the_button_or_
 });
 
 test('workspace_files_024_where_the_button_goes_while_its_dialog_is_open_cancel_gives_focus_to_the_search_field', async () => {
+  await dialogWhoseButtonWent();
+
+  await userEvent.click(dialogsButton('Cancel'));
+
+  await focusComesBackTo(field);
+});
+
+/** The dialog that the button of the place with no file opened, which has gone since the logo's row took its place. */
+async function dialogWhoseButtonWent(): Promise<void> {
   const shell = await filesDrawn(filesRead());
   await screen.findByText('No files yet');
-  shell.replies(FILE, { kind: 'success', status: 200, body: LOGO });
+  shell.replies(FILE, fileRead(LOGO));
   await userEvent.click(uploadButtons()[1] as HTMLElement);
   await screen.findByRole('dialog');
   await sends(shell, fileFrame('file.uploaded', LOGO));
+}
 
-  await userEvent.click(dialogsButton('Cancel'));
+test('workspace_files_024_the_search_field_takes_the_focus_once_the_dialog_has_faded_out_and_not_before', async () => {
+  await dialogWhoseButtonWent();
+
+  const endTheFade = await closedFading(() => userEvent.click(dialogsButton('Cancel')));
+  await aFrameDrawn();
+  await aFrameDrawn();
+  expect(document.activeElement).not.toBe(field());
+  await endTheFade();
+
+  await focusComesBackTo(field);
+});
+
+test('workspace_files_024_the_search_field_takes_the_focus_also_where_nothing_held_it_as_the_dialog_closed', async () => {
+  await dialogWhoseButtonWent();
+  const cancel = dialogsButton('Cancel');
+  act(() => (document.activeElement as HTMLElement).blur());
+
+  await act(async () => cancel.click());
 
   await focusComesBackTo(field);
 });

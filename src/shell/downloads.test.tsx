@@ -4,107 +4,26 @@ import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 import { focusByKeyboard } from '../../tests/window/controls';
-import { comes, downloadsOf, type Ends, holdsDownloads, PLACE } from '../../tests/window/downloads';
-import { type Drawn, draw, settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { comes, downloadsOf, PLACE } from '../../tests/window/downloads';
+import {
+  begunAgainOnceStopped,
+  button,
+  downloadingTheReport,
+  drawing,
+  drawnFor,
+  heardGone,
+  NOTES,
+  REPORT,
+  requestOf,
+  theNotes,
+  theReport,
+} from '../../tests/window/downloads_page';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { deferred, toastOf, tooltip } from '../../tests/window/page';
-import { REFUSED, type StandInShell, shellTakingLines } from '../../tests/window/shell';
+import { REFUSED } from '../../tests/window/shell';
 import { giveSystemTheme, reduceMotion } from '../../tests/window/system';
 import { Icons } from '../components';
-import type { DownloadRequest } from '../contract';
-import {
-  DownloadButton,
-  FileName,
-  HeldTransfers,
-  Toasts,
-  useDownloads,
-  useFileGone,
-  useLostFocus,
-} from './index';
-
-/** The two files that the page of a test offers, each by its ID, with its name and its size. */
-const REPORT = { id: 'a', name: 'Q3 report.pdf', size: 1_200_000 };
-const NOTES = { id: 'b', name: 'notes.txt', size: 2_000 };
-
-/** The request of the bytes of the file whose ID is `id`. */
-function requestOf(id: string): DownloadRequest {
-  return { operation: 'GET /v1/users/me/files/{file_id}/content', path: { file_id: id } };
-}
-
-/** The ID of each file of which the API said that it is gone, in turn. */
-let gone: string[] = [];
-const takesGone = (id: string): void => {
-  gone.push(id);
-};
-
-/** What a test calls as the area does with the ID of a file that a frame says is gone. */
-let fileGone: (id: string) => void = () => undefined;
-
-/** A page of files, as an area draws one: each file's name with its button. */
-function Files() {
-  const { downloads, begin, resume, stop } = useDownloads(takesGone);
-  const focus = useLostFocus();
-  fileGone = useFileGone();
-  return (
-    <main>
-      <ul>
-        {[REPORT, NOTES].map(({ id, name, size }) => (
-          <li key={id}>
-            <FileName name={name} download={downloads.get(id) ?? null} />
-            <DownloadButton
-              name={name}
-              download={downloads.get(id) ?? null}
-              focus={focus}
-              onDownload={() => begin(id, { request: requestOf(id), name, size })}
-              onStop={() => stop(id)}
-              onResume={() => resume(id)}
-            />
-          </li>
-        ))}
-      </ul>
-    </main>
-  );
-}
-
-/** What the window draws while the page of the files shows, or `another` page. */
-function drawing(another?: 'another') {
-  return (
-    <>
-      <HeldTransfers>{another ? <main>Another page</main> : <Files />}</HeldTransfers>
-      <Toasts />
-    </>
-  );
-}
-
-/** The page of the files, drawn on a stand-in for the shell. */
-interface Page {
-  readonly shell: StandInShell;
-  readonly ends: Ends;
-  readonly redraw: Drawn['redraw'];
-}
-
-/** Draws the page of the files, whose person chooses `places` in the save panels, in turn. */
-function drawnFor(...places: (typeof PLACE | null)[]): Page {
-  gone = [];
-  const shell = shellTakingLines();
-  const ends = holdsDownloads(shell, ...places);
-  return { shell, ends, redraw: draw(drawing()).redraw };
-}
-
-/** The button named `name`, whichever file it is of. */
-const button = (name: string): HTMLElement => screen.getByRole('button', { name });
-
-/** Draws the page, whose person downloads the report to {@link PLACE}, of which 58% came. */
-async function downloadingTheReport(): Promise<Page> {
-  const page = drawnFor(PLACE);
-  await userEvent.click(button('Download Q3 report.pdf'));
-  await comes(page.shell, 0, 58);
-  return page;
-}
-
-/** The words that the page shows of the report, without its button's. */
-function theReport(): string | null | undefined {
-  return screen.getAllByRole('listitem')[0]?.textContent;
-}
+import { Toasts } from './index';
 
 /** What stands before the report's name: the path that its icon draws, or `spinner`. */
 function beforeTheReport(): string | null | undefined {
@@ -118,11 +37,6 @@ function beforeTheReport(): string | null | undefined {
 function drawingOf(name: 'Page' | 'WarningCircle'): string | undefined {
   const Icon = Icons[name];
   return / d="([^"]+)"/.exec(renderToStaticMarkup(<Icon />))?.[1];
-}
-
-/** The words that the page shows of the notes, without their button's. */
-function theNotes(): string | null | undefined {
-  return screen.getAllByRole('listitem')[1]?.textContent;
 }
 
 test('shell_132_a_download_asks_for_its_place_first_and_sends_nothing_where_none_is_chosen', async () => {
@@ -277,16 +191,22 @@ test('shell_133_of_two_downloads_each_shows_how_far_it_is', async () => {
 });
 
 test('shell_133_a_download_that_was_stopped_ends_nothing_of_the_files_next_one', async () => {
-  const { shell, ends } = await downloadingTheReport();
-  await userEvent.click(button('Stop downloading Q3 report.pdf'));
-  await userEvent.click(button('Download Q3 report.pdf'));
-  await comes(shell, 1, 3);
+  const { ends } = await begunAgainOnceStopped();
 
   await ends.failed(0, REFUSED);
   await settled();
 
   expect(theReport()).toBe('Q3 report.pdf3%');
   expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+test('shell_133_a_download_that_was_stopped_too_late_leaves_the_files_next_one_as_it_was', async () => {
+  const { ends } = await begunAgainOnceStopped();
+
+  await ends.saved(0);
+
+  expect(toastOf('Q3.pdf saved')).toBeDefined();
+  expect(theReport()).toBe('Q3 report.pdf3%');
 });
 
 test('shell_133_a_download_that_broke_says_where_and_its_button_resumes_it', async () => {
@@ -350,7 +270,7 @@ test('shell_134_a_download_that_is_refused_ends_with_a_toast_and_nothing_to_resu
 
   expect(toastOf("Couldn't download Q3 report.pdf")).toBeDefined();
   expect(button('Download Q3 report.pdf')).toBeDefined();
-  expect(gone).toEqual([]);
+  expect(heardGone()).toEqual([]);
 });
 
 test('shell_134_of_a_file_that_is_gone_the_area_hears_beside_the_toast', async () => {
@@ -359,7 +279,7 @@ test('shell_134_of_a_file_that_is_gone_the_area_hears_beside_the_toast', async (
   await ends.failed(0, { ...REFUSED, status: 404, code: 'files.not_found' });
 
   expect(toastOf("Couldn't download Q3 report.pdf")).toBeDefined();
-  expect(gone).toEqual([REPORT.id]);
+  expect(heardGone()).toEqual([REPORT.id]);
 });
 
 test('shell_134_of_a_refusal_that_the_copy_documents_for_no_download_the_area_hears_nothing', async () => {
@@ -371,7 +291,7 @@ test('shell_134_of_a_refusal_that_the_copy_documents_for_no_download_the_area_he
   await userEvent.click(button('Download Q3 report.pdf'));
 
   await waitFor(() => expect(toastOf("Couldn't download Q3 report.pdf")).toBeDefined());
-  expect(gone).toEqual([]);
+  expect(heardGone()).toEqual([]);
 });
 
 test('shell_134_of_a_file_that_is_gone_the_page_hears_that_is_drawn_then_and_none_that_has_gone', async () => {
@@ -387,7 +307,7 @@ test('shell_134_of_a_file_that_is_gone_the_page_hears_that_is_drawn_then_and_non
 
     await ends.failed(0, { ...REFUSED, status: 404, code: 'files.not_found' });
 
-    expect(gone).toEqual(heard);
+    expect(heardGone()).toEqual(heard);
     undrawAndRemoveStandInShell();
   }
 });
@@ -437,56 +357,4 @@ test('shell_134_with_no_connection_the_toast_says_so_and_a_download_that_broke_b
   await userEvent.click(button('Download notes.txt'));
   await ends.failed(2, { kind: 'no_answer' });
   expect(button('Download notes.txt')).toBeDefined();
-});
-
-/** The words of the toast of a download that can't be resumed, since its file is gone. */
-const CANT_GO_ON = 'Nothing was changed. This is no longer available.';
-
-test('shell_138_a_download_whose_file_is_gone_goes_on_and_ends_with_a_toast_once_its_connection_breaks', async () => {
-  const { shell, ends } = await downloadingTheReport();
-
-  act(() => fileGone(REPORT.id));
-  await comes(shell, 0, 70);
-  expect(theReport()).toBe('Q3 report.pdf70%');
-  expect(shell.inputsOf('stop_transfer')).toEqual([]);
-  await ends.failed(0, { kind: 'broke' });
-
-  expect(within(toastOf("Couldn't download Q3 report.pdf")).getByText(CANT_GO_ON)).toBeDefined();
-  expect(theReport()).toBe('Q3 report.pdf');
-  expect(shell.inputsOf('stop_transfer')).toEqual([{ transfer: downloadsOf(shell)[0]?.transfer }]);
-});
-
-test('shell_138_a_download_that_broke_ends_with_the_toast_as_its_file_goes', async () => {
-  const { shell, ends } = await downloadingTheReport();
-  await ends.failed(0, { kind: 'broke' });
-
-  act(() => fileGone(REPORT.id));
-
-  expect(within(toastOf("Couldn't download Q3 report.pdf")).getByText(CANT_GO_ON)).toBeDefined();
-  expect(theReport()).toBe('Q3 report.pdf');
-  expect(shell.inputsOf('stop_transfer')).toEqual([{ transfer: downloadsOf(shell)[0]?.transfer }]);
-});
-
-test('shell_138_one_that_got_no_answer_as_it_was_resumed_ends_so_too', async () => {
-  const { shell, ends } = await downloadingTheReport();
-  await ends.failed(0, { kind: 'broke' });
-  await userEvent.click(button('Resume downloading Q3 report.pdf'));
-
-  act(() => fileGone(REPORT.id));
-  await ends.failed(1, { kind: 'no_answer' });
-
-  expect(within(toastOf("Couldn't download Q3 report.pdf")).getByText(CANT_GO_ON)).toBeDefined();
-  expect(shell.inputsOf('stop_transfer')).toHaveLength(1);
-});
-
-test('shell_138_the_file_is_saved_where_the_api_gives_it_whole_and_a_file_with_no_download_changes_nothing', async () => {
-  const { shell, ends } = await downloadingTheReport();
-
-  act(() => fileGone(NOTES.id));
-  act(() => fileGone(REPORT.id));
-  await ends.saved(0);
-
-  expect(toastOf('Q3.pdf saved')).toBeDefined();
-  expect(theNotes()).toBe('notes.txt');
-  expect(shell.inputsOf('stop_transfer')).toEqual([]);
 });
