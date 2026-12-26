@@ -2,8 +2,10 @@
 
 use std::future::Future;
 use std::io::{self, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::pin::Pin;
+#[cfg(not(target_os = "linux"))]
+use std::process::Command;
 use std::time::{Duration, SystemTime};
 
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
@@ -20,8 +22,8 @@ use super::system_clipboard::{Cleared, SystemClipboard};
 /// output, the clock, the passing of time, the generator of random numbers, whether an installer
 /// put the app on the device, the install of an update with the opening of the app again, the
 /// setting of how dates and numbers are written, the system's store of secrets, the directory of
-/// the device store, the device's name, the system's clipboard, the system's opener of addresses,
-/// and the system's file picker.
+/// the device store, the device's name, the system's clipboard, the system's opener of addresses
+/// and of folders, and the system's file picker and save panel.
 pub trait Device: Send + Sync + 'static {
     /// The directory that holds the app's log file. `None` leaves it to the system's own place
     /// for an app's logs.
@@ -165,6 +167,28 @@ pub trait Device: Send + Sync + 'static {
     /// completes with the path of the file that the person chose, or with `None` where they chose
     /// none. It is called on the thread that runs the window, from which the system opens it.
     fn choose_file(&self, over: &dyn Over, kinds: Kinds) -> Choice;
+
+    /// The directory of the files that the app may lose at any time. `None` leaves it to the system's
+    /// own place for an app's.
+    fn cache_dir(&self) -> Option<PathBuf>;
+
+    /// The person's folder for downloads. `None` leaves it to the system's own.
+    fn downloads_dir(&self) -> Option<PathBuf>;
+
+    /// Opens the system's save panel over the window `over`, with the file's name `name` filled in and
+    /// the folder `folder` open, where one is given, and completes with the path that the person
+    /// chose, once they said that a file which stands there may go, or with `None` where they chose
+    /// none. It is called on the thread that runs the window, from which the system opens it.
+    fn choose_place(&self, over: &dyn Over, name: &str, folder: Option<&Path>) -> Choice;
+
+    /// Shows the file at `path` in its folder, in the system's own program for files: with the file
+    /// marked on Windows and on macOS, and the folder alone on Linux, where no one way marks it on every
+    /// desktop. It may block its thread.
+    ///
+    /// # Errors
+    ///
+    /// Fails, with the kind of the failure, where the system doesn't take it.
+    fn show_in_folder(&self, path: &Path) -> Result<(), FailureKind>;
 }
 
 /// What a dialog of the system's completes with: a path that the person chose, or `None` where they
@@ -311,6 +335,51 @@ impl Device for SystemDevice {
             .pick_file();
         Box::pin(async move { chosen.await.map(|file| file.path().to_owned()) })
     }
+
+    fn cache_dir(&self) -> Option<PathBuf> {
+        None
+    }
+
+    fn downloads_dir(&self) -> Option<PathBuf> {
+        None
+    }
+
+    fn choose_place(&self, over: &dyn Over, name: &str, folder: Option<&Path>) -> Choice {
+        let mut panel = rfd::AsyncFileDialog::new()
+            .set_parent(over)
+            .set_file_name(name);
+        if let Some(folder) = folder {
+            panel = panel.set_directory(folder);
+        }
+        let chosen = panel.save_file();
+        Box::pin(async move { chosen.await.map(|file| file.path().to_owned()) })
+    }
+
+    fn show_in_folder(&self, path: &Path) -> Result<(), FailureKind> {
+        shown_in_folder(path).map_err(|error| FailureKind::of(&error.kind()))
+    }
+}
+
+/// Has Windows' Explorer show the folder of the file at `path`, with the file marked. Explorer says
+/// nothing of whether it did: its exit code is 1 where it does too.
+#[cfg(windows)]
+fn shown_in_folder(path: &Path) -> io::Result<()> {
+    let explorer = Command::new("explorer").arg("/select,").arg(path).spawn();
+    explorer.map(drop)
+}
+
+/// Has macOS' Finder show the folder of the file at `path`, with the file marked.
+#[cfg(target_os = "macos")]
+fn shown_in_folder(path: &Path) -> io::Result<()> {
+    let ended = Command::new("open").arg("-R").arg(path).status()?;
+    let failed = || io::Error::from(io::ErrorKind::Other);
+    ended.success().then_some(()).ok_or_else(failed)
+}
+
+/// Gives the desktop's opener the folder of the file at `path`.
+#[cfg(target_os = "linux")]
+fn shown_in_folder(path: &Path) -> io::Result<()> {
+    open::that_detached(path.parent().unwrap_or(path))
 }
 
 /// Whether the running program is the one that an `.AppImage` started: the build marks the

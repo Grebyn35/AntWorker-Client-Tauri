@@ -6,9 +6,10 @@ use crate::types::Unread;
 use crate::types::paths::{IF_MATCH, Operation, Place};
 use crate::types::rust::requests::{at, fields, variant};
 
-/// The text of `requests.ts`: each operation that the window sends ([`Operation::window`]), and each
-/// that it sends as an upload ([`Operation::upload`]), with the types of its path's and its query's
-/// parameters, and each of its answers that is no problem.
+/// The text of `requests.ts`: each operation that the window sends ([`Operation::window`]), each that
+/// it sends as an upload ([`Operation::upload`]), and each that it sends as a download
+/// ([`Operation::download`]), with the types of its path's and its query's parameters, and each answer
+/// that is no problem of the first two.
 ///
 /// # Errors
 ///
@@ -18,8 +19,13 @@ pub fn file(operations: &[Operation]) -> Result<String, Unread> {
     let mut text = String::from(HEAD);
     let mut requests = Vec::new();
     let mut uploads = Vec::new();
+    let mut downloads = Vec::new();
     let mut answers = Vec::new();
     for operation in operations {
+        if operation.download() {
+            downloads.push(request(&mut text, operation)?);
+            continue;
+        }
         let into = match (operation.window(), operation.upload()) {
             (true, _) => &mut requests,
             (_, true) => &mut uploads,
@@ -35,16 +41,24 @@ pub fn file(operations: &[Operation]) -> Result<String, Unread> {
         "A request that the window sends through the shell.",
         &requests,
     );
-    text.push('\n');
-    if uploads.is_empty() {
-        uploads.push("never".to_owned());
+    for (name, doc, mut transfers) in [
+        (
+            "UploadRequest",
+            "An upload that the window asks the shell for, whose body is a file that the person chose.",
+            uploads,
+        ),
+        (
+            "DownloadRequest",
+            "A download that the window asks the shell for, whose answer is a file, which the shell saves.",
+            downloads,
+        ),
+    ] {
+        text.push('\n');
+        if transfers.is_empty() {
+            transfers.push("never".to_owned());
+        }
+        alias(&mut text, name, doc, &transfers);
     }
-    alias(
-        &mut text,
-        "UploadRequest",
-        "An upload that the window asks the shell for, whose body is a file that the person chose.",
-        &uploads,
-    );
     text.push('\n');
     alias(
         &mut text,
@@ -145,9 +159,10 @@ fn answers_of(text: &mut String, operation: &Operation) -> Result<Vec<String>, U
 const HEAD: &str = "// The requests that the window sends through the shell, and the answers to them that are no problem,
 // as `just contract` makes them (ARCH-04): each operation of the copy whose request's body, where it
 // takes one, is JSON or the bytes of a file, and whose answers that are no problem have no body or one
-// of JSON. An answer is what the shell gives the window: the operation, the status, the body, which is `null` where the
-// answer has none, and the `etag` of its header `ETag`, where the copy documents that header for the
-// answer and the answer carries one.
+// of JSON, and each that gives a signed-in person the bytes of a file, whose request alone is here. An
+// answer is what the shell gives the window: the operation, the status, the body, which is `null`
+// where the answer has none, and the `etag` of its header `ETag`, where the copy documents that header
+// for the answer and the answer carries one.
 
 import type * as schemas from './schemas.ts';
 ";

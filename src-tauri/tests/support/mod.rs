@@ -1,8 +1,9 @@
 //! What the shell tests share (TEST-07): the app as a test starts it and ends it, its quiet starts,
 //! what keeps a test's app apart from the others', the commands that a test sends as the window's
 //! code would, the stand-in for the device, which holds the device store's file, more of the device
-//! store for its tests, the files that the person chooses and their uploads, the lines that the shell gave its log by a point of a test, what the
-//! system's own programs print and whom the system lets at a file, and what the tests of the
+//! store for its tests, the files that the person chooses and their uploads, the places that they
+//! choose and the downloads into them, the lines that the shell gave its log by a point of a test,
+//! what the system's own programs print and whom the system lets at a file, and what the tests of the
 //! requests to the API, of the pictures, of the session's tokens and the device tokens, of the
 //! stream and of the telemetry share.
 
@@ -11,8 +12,8 @@ mod app;
 mod command;
 mod device;
 mod device_store;
+mod downloads;
 mod ended;
-mod files;
 mod lines;
 mod pictures;
 mod quiet;
@@ -21,6 +22,7 @@ mod session;
 mod stream;
 mod system;
 pub mod telemetry;
+mod uploads;
 
 pub use app::{
     NEWER_VERSION, PACKAGE, Start, Started, build_with_updater, joined, joined_panicked,
@@ -29,17 +31,17 @@ pub use app::{
 };
 pub use command::command_in;
 pub use device::{
-    DEVICE_FILE, DEVICE_NAME, PRINT_PANIC, SECRET, SecretCall, TestDevice, assert_cleared_line,
-    assert_uncleared_line, command_while_the_log_waits, copy_a_secret, nanos_at, seconds,
-    with_a_secret,
+    DEVICE_FILE, DEVICE_NAME, PRINT_PANIC, Panel, SECRET, SecretCall, TestDevice,
+    assert_cleared_line, assert_uncleared_line, command_while_the_log_waits, copy_a_secret,
+    nanos_at, seconds, with_a_secret,
 };
 pub use device_store::{
     assert_unreadable_store_line, chosen, started_keeping, started_with_its_store_made_a_directory,
     started_with_no_readable_store, store_failures, store_write_failures,
 };
-pub use files::{
-    FILE_WAIT, HELD_BACK, UPLOAD, chosen_file, file, started_with_a_file, upload, upload_aside,
-    upload_request, uploaded,
+pub use downloads::{
+    DOWNLOAD, ETAG, FILE, FILE_ID, bytes_at, chosen_place, download, download_aside, download_of,
+    place, rest, saved_names, started_with_a_place, whole,
 };
 pub use lines::{
     DIRECTORY_NOT_READ, DIRECTORY_NOT_REMOVED, events_printed, lines_so_far, log_so_far,
@@ -83,3 +85,7 @@ pub use stream::{
 #[cfg(unix)]
 pub use system::mode;
 pub use system::printed_by;
+pub use uploads::{
+    FILE_WAIT, HELD_BACK, UPLOAD, chosen_file, file, started_with_a_file, upload, upload_aside,
+    upload_request, uploaded, write_at,
+};

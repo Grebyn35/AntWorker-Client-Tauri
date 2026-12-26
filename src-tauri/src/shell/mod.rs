@@ -1,7 +1,7 @@
 //! The `shell` area's part of the shell: the window with its limits, its theme and its zoom, the
 //! log, the updates, the device's region and name, the system's clipboard, the pages elsewhere,
 //! which are the deployment's terms of service that the system's opener opens, the files that go
-//! between the device and the API, which the person chooses in the system's picker, the pictures that
+//! between the device and the API, which the person chooses in the system's picker or saves where they choose in its panel, the pictures that
 //! the screens show, which the window asks for by their paths, the opening of the app again, the
 //! system's store of secrets, the device store, which keeps the installation's ID, what the person
 //! chose on this device and the zoom of the window, the sender of the requests to the API, with
@@ -17,8 +17,8 @@ mod clipboard;
 mod computer;
 mod device;
 mod device_store;
+mod downloads;
 mod failure;
-mod files;
 mod lock;
 mod log;
 #[cfg(target_os = "linux")]
@@ -32,7 +32,9 @@ mod sender;
 mod system_clipboard;
 mod telemetry;
 mod theme;
+mod transfers;
 mod update;
+mod uploads;
 mod window;
 mod window_line;
 mod zoom;
@@ -52,13 +54,13 @@ pub use answers::{Answer, Answers, Asked, Stamp, Told};
 pub use computer::Computer;
 pub use device::{Choice, Device, Kinds, Over, SystemDevice};
 pub use failure::FailureKind;
-pub use files::EXTENSIONS;
 pub use log::LOG_FILE;
 pub use pages::openable;
 pub use sender::{ANSWER_BOUND, Ending, Next, OperationAnswer, SendFailure, Stream, TimeLeft};
 pub use system_clipboard::Cleared;
 pub use telemetry::{Consent, Consents};
 pub use update::UPDATE_CHECK_EVERY;
+pub use uploads::EXTENSIONS;
 
 use device_store::DeviceStore;
 use log::Log;
@@ -203,17 +205,31 @@ pub fn log_error<R: Runtime>(app: &AppHandle<R>, event: &str, values: &[(&str, &
     app.state::<Arc<Log>>().error(event, values);
 }
 
+/// Clears up before the process ends: empties the clipboard of a secret that the app copied
+/// (SHELL-071), removes the file into which a download is copied beside its place, and has each line
+/// of the log in its file. It may block its thread.
+fn leave<R: Runtime>(app: &AppHandle<R>) {
+    let log = app.state::<Arc<Log>>();
+    clipboard::clear(app.state::<Arc<dyn Device>>().inner().as_ref(), log.inner());
+    app.state::<downloads::Downloads>().clear();
+    log.flush();
+}
+
 /// The area's plugin, whose settings, `plugins.shell` of the build's settings, are [`Settings`].
 fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R, Settings> {
     tauri::plugin::Builder::<R, Settings>::new("shell")
         .invoke_handler(tauri::generate_handler![
             clipboard::copy,
+            clipboard::copy_public_link,
             clipboard::copy_secret,
             device_store::choose,
             device_store::chosen,
-            files::choose_file,
-            files::stop_transfer,
-            files::upload,
+            downloads::choose_place,
+            downloads::download,
+            downloads::show_in_folder,
+            transfers::stop_transfer,
+            uploads::choose_file,
+            uploads::upload,
             window_line::log,
             pages::open_terms,
             pictures::picture,
@@ -249,19 +265,17 @@ fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R, Settings> {
             app.manage(telemetry);
             app.manage(update::Updates::default());
             app.manage(clipboard::Secrets::default());
-            app.manage(files::Files::default());
+            app.manage(transfers::Transfers::default());
+            app.manage(uploads::Uploads::default());
+            app.manage(downloads::Downloads::default());
             app.manage(device);
             Ok(())
         })
         .on_event(|app, event| {
-            // A secret that the app copied leaves the clipboard with the app (SHELL-071).
+            // tao 0.38.0's loop, which Tauri runs on, ends the process by `process::exit` once this
+            // event is handled, by its source.
             if matches!(event, RunEvent::Exit) {
-                let log = app.state::<Arc<Log>>();
-                clipboard::clear(app.state::<Arc<dyn Device>>().inner().as_ref(), log.inner());
-                // tao 0.38.0's loop, which Tauri runs on, ends the process by `process::exit` once
-                // this event is handled, by its source, so the line of the clearing is in the file
-                // before then.
-                log.flush();
+                leave(app);
             }
             if let RunEvent::WindowEvent {
                 event: WindowEvent::ThemeChanged(theme),

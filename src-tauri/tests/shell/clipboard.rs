@@ -53,6 +53,55 @@ fn shell_058_a_copy_whose_text_is_no_text_copies_nothing() {
     assert!(started.device.copied().is_empty());
 }
 
+/// The path of a public file of a workspace, as an answer gives it in `content_url`.
+const PUBLIC_FILE: &str = "/v1/public/workspace-files/3f2e1d0c-9b8a-4765-8432-1f0e9d8c7b6a";
+
+#[test]
+fn shell_135_the_public_link_of_a_file_is_the_apis_address_with_the_path_of_the_file() {
+    let started = started();
+    let persons = PUBLIC_FILE.replace("workspace-files", "user-files");
+
+    for path in [PUBLIC_FILE, &persons] {
+        let answer = started.command("copy_public_link", json!({ "file": path }));
+
+        assert_eq!(answer, Ok(json!(null)));
+    }
+
+    let links = [PUBLIC_FILE, &persons].map(|path| started.api.address() + path);
+    assert_eq!(started.device.copied(), links);
+}
+
+#[test]
+fn shell_135_the_shell_copies_nothing_of_what_is_no_path_of_a_public_file() {
+    let started = started();
+    let signed = "/v1/workspaces/w/files/f/content?expires=1&signature=s";
+
+    let answers = [
+        signed.to_owned(),
+        format!("{PUBLIC_FILE}?a=1"),
+        format!("{PUBLIC_FILE}/.."),
+        format!("https://example.com{PUBLIC_FILE}"),
+        PUBLIC_FILE.replace("3f2e1d0c", "3f2e1d0"),
+        PUBLIC_FILE.replace("workspace-files", "avatars"),
+    ]
+    .map(|path| started.command("copy_public_link", json!({ "file": path })));
+
+    assert!(answers.iter().all(Result::is_err), "{answers:?}");
+    assert!(started.device.copied().is_empty());
+}
+
+#[test]
+fn shell_135_a_link_that_the_clipboard_doesnt_take_is_a_line_of_the_log() {
+    let started = started();
+    started.device.fail_copies();
+
+    let answer = started.command("copy_public_link", json!({ "file": PUBLIC_FILE }));
+
+    assert_eq!(answer, Err(json!("not_copied")));
+    let line = started.wait_for_line("clipboard.failed");
+    assert!(!line.to_string().contains("workspace-files"), "{line}");
+}
+
 /// How long the clipboard keeps a secret that the app copied, where nothing else is copied since
 /// (SHELL-071).
 const SECRET_KEPT: Duration = Duration::from_secs(60);

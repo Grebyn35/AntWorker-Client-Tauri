@@ -28,6 +28,7 @@ export const say = words({
     showUpHere: 'Files that members upload show up here.',
     noneMatch: (words: string) => `No files match “${words}”`,
     actionsFor: (name: string) => `Actions for ${name}`,
+    copyPublicLink: 'Copy public link',
     delete: 'Delete',
     deleteIt: (name: string) => `Delete ${name}?`,
     deletedForEveryone: (workspace: string) =>

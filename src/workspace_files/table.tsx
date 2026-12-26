@@ -18,6 +18,8 @@ import {
 import type { File } from '../contract';
 import {
   CellBar,
+  copyLink,
+  FileName,
   type LostFocus,
   type Moving,
   PersonPicture,
@@ -26,6 +28,7 @@ import {
   UploadName,
   useLosesFocus,
 } from '../shell';
+import type { Downloading } from './download_file';
 import { idOf, uploadRowOf } from './live';
 import type { Uploader } from './uploaders';
 import { say } from './words';
@@ -99,16 +102,20 @@ function AddedBy({ uploader }: { readonly uploader: Uploader }) {
   }
 }
 
-/** What the menu of a file takes: the file's name, what `Delete` does, and what holds the focus that its button takes with it as its row goes. */
+/** What the menu of a file takes: the file, what `Delete` does, or `null` where the person may not, and what holds the focus that its button takes with it as its row goes. */
 interface ActionsProps {
-  readonly name: string;
-  readonly onDelete: () => void;
+  readonly file: File;
+  readonly onDelete: (() => void) | null;
   readonly focus: LostFocus;
 }
 
-/** The menu of what the person may do with the file named `name`, which its button opens (WORKSPACE_FILES-014). */
-function Actions({ name, onDelete, focus }: ActionsProps) {
+/**
+ * The menu of what the person may do with `file` beside its download, which its button opens: a public
+ * file gives its link (WORKSPACE_FILES-014, WORKSPACE_FILES-026).
+ */
+function Actions({ file: { name, visibility, content_url }, onDelete, focus }: ActionsProps) {
   const button = useLosesFocus(focus);
+  const isPublic = visibility === 'public';
   return (
     <Dropdown>
       <Tooltip>
@@ -123,14 +130,28 @@ function Actions({ name, onDelete, focus }: ActionsProps) {
       </Tooltip>
       <Dropdown.Popover placement="bottom end">
         <Dropdown.Menu aria-label={say.actionsFor(name)}>
-          <Dropdown.Item id="delete" textValue={say.delete} variant="danger" onAction={onDelete}>
-            <Icons.Trash />
-            <Label>{say.delete}</Label>
-          </Dropdown.Item>
+          {isPublic ? (
+            <Dropdown.Item id="copy" textValue={say.copyPublicLink} onAction={() => copyLink(content_url)}>
+              <Icons.Link />
+              <Label>{say.copyPublicLink}</Label>
+            </Dropdown.Item>
+          ) : null}
+          {isPublic && onDelete !== null ? <Dropdown.Separator /> : null}
+          {onDelete === null ? null : (
+            <Dropdown.Item id="delete" textValue={say.delete} variant="danger" onAction={onDelete}>
+              <Icons.Trash />
+              <Label>{say.delete}</Label>
+            </Dropdown.Item>
+          )}
         </Dropdown.Menu>
       </Dropdown.Popover>
     </Dropdown>
   );
+}
+
+/** The place of a button of a row, which the row keeps where it has no such button, as the board draws it. */
+function ButtonPlace({ children }: { readonly children: ReactNode }) {
+  return <span className="flex w-[34px] justify-center">{children}</span>;
 }
 
 /** The row of `upload`, which is under way: its file's name with how far it is, and its size (WORKSPACE_FILES-021). It moves as `moving` says. */
@@ -159,6 +180,7 @@ interface RowsProps {
   /** The uploads that are under way, whose rows stand over the files'. */
   readonly uploads: readonly Upload[];
   readonly files: readonly File[];
+  readonly downloading: Downloading;
   /** Who added a file. */
   readonly uploaderOf: (file: File) => Uploader;
   /** How each row that moves does, by the file's ID in small letters. */
@@ -174,12 +196,13 @@ interface RowsProps {
 }
 
 /**
- * The table of `files`, in their order, under the rows of `uploads`: each one's name, size, who added
- * it, the day it was uploaded, whether anyone may download it, and the menu of what the person may do
- * with it (WORKSPACE_FILES-002, WORKSPACE_FILES-003, WORKSPACE_FILES-014).
+ * The table of `files`, in their order, under the rows of `uploads`: each one's name, with how far its
+ * download is, its size, who added it, the day it was uploaded, whether anyone may download it, the
+ * button of its download, and the menu of what else the person may do with it (WORKSPACE_FILES-002,
+ * WORKSPACE_FILES-003, WORKSPACE_FILES-014, WORKSPACE_FILES-025).
  */
 export function Rows({ uploads, files, ...props }: RowsProps) {
-  const { uploaderOf, moving, added, addedRow, onDelete, focus, foot } = props;
+  const { downloading, uploaderOf, moving, added, addedRow, onDelete, focus, foot } = props;
   const fileRows = files.map((file) => (
     <Table.Row
       key={file.id}
@@ -189,12 +212,7 @@ export function Rows({ uploads, files, ...props }: RowsProps) {
       className={`${ROW} ${rowMotion(moving.get(idOf(file.id)))}`}
     >
       <Table.Cell className={CELL}>
-        <span className="flex min-w-0 items-center gap-2.5">
-          <span aria-hidden={true} className="flex shrink-0 text-ink-2">
-            <Icons.Page />
-          </span>
-          <span className="min-w-0 text-ink">{file.name}</span>
-        </span>
+        <FileName name={file.name} download={downloading.downloadOf(file)} />
       </Table.Cell>
       <Table.Cell className={CELL}>
         <span className="text-ink-2">{formatSize(file.size_bytes)}</span>
@@ -217,9 +235,12 @@ export function Rows({ uploads, files, ...props }: RowsProps) {
       </Table.Cell>
       <Table.Cell className={CELL}>
         <span className="ml-auto flex gap-0.5">
-          {onDelete === null ? null : (
-            <Actions name={file.name} onDelete={() => onDelete(file)} focus={focus} />
-          )}
+          <ButtonPlace>{downloading.buttonOf(file)}</ButtonPlace>
+          <ButtonPlace>
+            {onDelete === null && file.visibility !== 'public' ? null : (
+              <Actions file={file} onDelete={onDelete && (() => onDelete(file))} focus={focus} />
+            )}
+          </ButtonPlace>
         </span>
       </Table.Cell>
     </Table.Row>

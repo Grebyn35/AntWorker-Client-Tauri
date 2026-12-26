@@ -12,7 +12,7 @@ mod restart;
 #[cfg(any(target_os = "linux", windows))]
 mod theme;
 #[cfg(target_os = "linux")]
-mod uploads;
+mod transfers;
 #[cfg(target_os = "linux")]
 mod window;
 #[cfg(target_os = "linux")]

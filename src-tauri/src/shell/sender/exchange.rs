@@ -2,7 +2,8 @@
 //! it (SHELL-020, SHELL-024, SHELL-025).
 
 use reqwest::header::{
-    AUTHORIZATION, CONTENT_DISPOSITION, CONTENT_TYPE, HeaderName, HeaderValue, IF_MATCH,
+    AUTHORIZATION, CONTENT_DISPOSITION, CONTENT_TYPE, HeaderName, HeaderValue, IF_MATCH, IF_RANGE,
+    RANGE,
 };
 use serde_json::Value;
 use zeroize::Zeroizing;
@@ -10,7 +11,7 @@ use zeroize::Zeroizing;
 use super::address::{method, url};
 use super::cleared::ClearedBuffer;
 use super::unanswered::{NoAnswer, unanswered};
-use super::{ANSWER_BOUND, Body, Sender, Sent, answer, stream};
+use super::{ANSWER_BOUND, Body, Sender, Sent, answer, download, stream};
 use crate::contract::Secret;
 use crate::shell::device::Device;
 use crate::shell::failure::FailureKind;
@@ -30,8 +31,9 @@ impl Sender {
     /// with `token` as its access token where it has one, with `traceparent` as its `traceparent`
     /// where it has one (SHELL-056), and with the file of an upload as its body, which `device`'s
     /// time may hold back ([`super::UploadFile::broke`]), and reads its answer's status, its
-    /// headers and at most [`ANSWER_BOUND`] bytes of its body, but for the stream's open, whose
-    /// connection it gives where the answer's status opens the stream ([`stream::is_open`]). The
+    /// headers and at most [`ANSWER_BOUND`] bytes of its body, but for the stream's open and a
+    /// download, whose connection it gives where the answer's status opens the stream
+    /// ([`stream::is_open`]) or is a file's ([`download::is_open`]). The
     /// try is [`NoAnswer::Unsent`] where it can't be made: where the address can hold no path, the
     /// body can't be written as JSON, or a header can't hold its value, as the access token, the
     /// window's `if_match`, the key or the last frame's ID, and where the file of an upload can't be
@@ -62,13 +64,18 @@ impl Sender {
         if let Some(token) = token {
             request = request.header(AUTHORIZATION, bearer(token)?);
         }
-        if let Some(etag) = parts.get("if_match").and_then(Value::as_str) {
-            let etag = HeaderValue::from_str(etag).map_err(|error| FailureKind::of(&error))?;
-            request = request.header(IF_MATCH, etag);
-        }
-        if let Some(name) = parts.get("content_disposition").and_then(Value::as_str) {
-            let name = HeaderValue::from_str(name).map_err(|error| FailureKind::of(&error))?;
-            request = request.header(CONTENT_DISPOSITION, name);
+        for (part, header) in [
+            ("if_match", IF_MATCH),
+            ("content_disposition", CONTENT_DISPOSITION),
+            ("range", RANGE),
+            ("if_range", IF_RANGE),
+            ("last_event_id", LAST_EVENT_ID),
+        ] {
+            if let Some(value) = parts.get(part).and_then(Value::as_str) {
+                let value =
+                    HeaderValue::from_str(value).map_err(|error| FailureKind::of(&error))?;
+                request = request.header(header, value);
+            }
         }
         if let Some(key) = key {
             let key = HeaderValue::from_str(key).map_err(|error| FailureKind::of(&error))?;
@@ -79,13 +86,9 @@ impl Sender {
                 HeaderValue::from_str(traceparent).map_err(|error| FailureKind::of(&error))?;
             request = request.header(TRACEPARENT, traceparent);
         }
-        if let Some(id) = parts.get("last_event_id").and_then(Value::as_str) {
-            let id = HeaderValue::from_str(id).map_err(|error| FailureKind::of(&error))?;
-            request = request.header(LAST_EVENT_ID, id);
-        }
         let mut response = request.send().await.map_err(|error| unanswered(&error))?;
         let (status, headers) = (response.status().as_u16(), response.headers().clone());
-        if stream::is_open(operation, status) {
+        if stream::is_open(operation, status) || download::is_open(operation, status) {
             return Ok(answer::Answered {
                 status,
                 headers,

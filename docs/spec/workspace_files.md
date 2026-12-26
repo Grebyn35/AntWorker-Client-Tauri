@@ -2,15 +2,17 @@
 
 ## Purpose
 
-Workspace files ([the plan](../plan.md#the-areas)): the files that a workspace's members share. This spec covers what is built of the area: the page Files of the open workspace, with the list of its files, a page at a time, with a search, which changes as the stream's frames arrive, the upload of a file, and the deletion of one. The download and the public link of a file are not built yet.
+Workspace files ([the plan](../plan.md#the-areas)): the files that a workspace's members share. This spec covers what is built of the area: the page Files of the open workspace, with the list of its files, a page at a time, with a search, which changes as the stream's frames arrive, the upload and the download of a file, the public link of one, and the deletion of one.
 
 ## Contract
 
 | Operation | Behaviors |
 |---|---|
+| `GET /v1/public/workspace-files/{file_id}` | WORKSPACE_FILES-026 |
 | `GET /v1/workspaces/{workspace_id}/files` | WORKSPACE_FILES-001, WORKSPACE_FILES-002 |
 | `POST /v1/workspaces/{workspace_id}/files` | WORKSPACE_FILES-020, WORKSPACE_FILES-021 |
 | `GET /v1/workspaces/{workspace_id}/files/{file_id}` | WORKSPACE_FILES-008 |
+| `GET /v1/workspaces/{workspace_id}/files/{file_id}/content` | WORKSPACE_FILES-025 |
 | `DELETE /v1/workspaces/{workspace_id}/files/{file_id}` | WORKSPACE_FILES-014, WORKSPACE_FILES-016 |
 
 | Frame | Behaviors |
@@ -22,8 +24,8 @@ Workspace files ([the plan](../plan.md#the-areas)): the files that a workspace's
 
 | Board | Behaviors |
 |---|---|
-| `App-05-Files.dc.html` | WORKSPACE_FILES-002: the title, the table `Files` with its columns `Name`, `Size`, `Added by`, `Added` and `Visibility`, and a row of each file, `Private` or `Public`. WORKSPACE_FILES-003: who added a file, with their picture, and `Someone who left`. WORKSPACE_FILES-005: `Load more`. WORKSPACE_FILES-006: the search field `Search files`. WORKSPACE_FILES-014: the menu of a row. WORKSPACE_FILES-020: `Upload file`. Each row's download is not built yet |
-| `App-06-Files-states.dc.html` | WORKSPACE_FILES-007: "No files yet", whose button is WORKSPACE_FILES-020's, and "Nothing matches the search". WORKSPACE_FILES-014: "As a member", who may not delete, and "Row menu, open", whose `Delete` is in red. WORKSPACE_FILES-021: "Uploading", whose "row waits at the top". WORKSPACE_FILES-023: "Upload refused". The states of a download, and `Copy public link`, are not built yet |
+| `App-05-Files.dc.html` | WORKSPACE_FILES-002: the title, the table `Files` with its columns `Name`, `Size`, `Added by`, `Added` and `Visibility`, and a row of each file, `Private` or `Public`. WORKSPACE_FILES-003: who added a file, with their picture, and `Someone who left`. WORKSPACE_FILES-005: `Load more`. WORKSPACE_FILES-006: the search field `Search files`. WORKSPACE_FILES-014: the menu of a row. WORKSPACE_FILES-020: `Upload file`. WORKSPACE_FILES-025: each row's download |
+| `App-06-Files-states.dc.html` | WORKSPACE_FILES-007: "No files yet", whose button is WORKSPACE_FILES-020's, and "Nothing matches the search". WORKSPACE_FILES-014: "As a member", who may not delete, and "Row menu, open", whose `Delete` is in red. WORKSPACE_FILES-021: "Uploading", whose "row waits at the top". WORKSPACE_FILES-023: "Upload refused". WORKSPACE_FILES-025: "Downloading", "Download stopped", and "As a member", who may download. WORKSPACE_FILES-026: `Copy public link`, and "Only a public file keeps its menu, for its link" |
 | `Dlg-08-Upload.dc.html` | WORKSPACE_FILES-020: "From Upload file", with the title and the words of who can download a private file. The rest of the board is `shell`'s |
 | `Dlg-06-Confirmations.dc.html` | WORKSPACE_FILES-015: "Delete a file", "From a file's menu, in a workspace's Files", and "Delete a public file", where "The one extra consequence is named". WORKSPACE_FILES-016: "Afterwards", with the toast `File deleted` |
 | `Inv-10-Workspace-files.dc.html` | WORKSPACE_FILES-001: "This page exists only in a fork that keeps the files part", with the permission `files.read`. WORKSPACE_FILES-002 and WORKSPACE_FILES-006: "File list, with search by name". WORKSPACE_FILES-008: `file.uploaded`, after which "The file appears in the list". WORKSPACE_FILES-009: `file.deleted`, after which "The file leaves the list". WORKSPACE_FILES-016: "Delete, in the row's menu" |
@@ -77,11 +79,23 @@ Workspace files ([the plan](../plan.md#the-areas)): the files that a workspace's
 | WORKSPACE_FILES-023 | The notices of the uploads to the open workspace whose files were at fault (SHELL-119) stand between the search field and the list's place. The focus that `Dismiss` held goes to the search field | UI-05, UI-10 | `workspace_files_023_` |
 | WORKSPACE_FILES-024 | As the dialog closes, focus goes back to the button that opened it, or, where that is the one of the place with no file and has gone meanwhile, as where the upload's row took the place, to the search field. That button gives the search field its focus, too, where it goes while it holds it | UI-10 | `workspace_files_024_` |
 
+### The download of a file
+
+| ID | Behavior | Rules | Test prefix |
+|---|---|---|---|
+| WORKSPACE_FILES-025 | While the person may send `GET /v1/workspaces/{workspace_id}/files/{file_id}/content` in the open workspace (WORKSPACES-024), each row has the button of its file's download before the menu of its actions, at which Tab stops (COMPONENTS-047). The row's name and that button show the download as SHELL-133 says, and it goes, ends and is held as SHELL-132 and SHELL-134 say, with the file's name and its size. A file whose row goes while it is downloaded, since someone deleted it, is saved all the same where the API gives it whole | UI-04, UI-10, ADR-0070 | `workspace_files_025_` |
+
+### The public link of a file
+
+| ID | Behavior | Rules | Test prefix |
+|---|---|---|---|
+| WORKSPACE_FILES-026 | The menu of a public file (WORKSPACE_FILES-014) has the row `Copy public link` first, for whoever may read the files, over a line and `Delete`, where the person may delete it. A press copies the file's public link, as SHELL-136 says, by the `content_url` that the API gave the file, whose address answers whoever opens it with the file, `GET /v1/public/workspace-files/{file_id}`, which the app itself never sends, and closes the menu, with focus back on its button. The menu of a private file has no such row | UI-04, UI-05, UI-10 | `workspace_files_026_` |
+
 ### The deletion of a file
 
 | ID | Behavior | Rules | Test prefix |
 |---|---|---|---|
-| WORKSPACE_FILES-014 | While the person may send `DELETE /v1/workspaces/{workspace_id}/files/{file_id}` in the open workspace (WORKSPACES-024), each row has a button named `Actions for Q3 report.pdf`, after the file's name, with the tooltip `Actions`, at which Tab stops (COMPONENTS-047), and which opens a menu with the row `Delete`. Where they may not, no row has one, and where the permission goes while the confirmation of WORKSPACE_FILES-015 is open, the confirmation goes with the buttons, and doesn't come back with the permission | UI-04, UI-10 | `workspace_files_014_` |
+| WORKSPACE_FILES-014 | While the person may send `DELETE /v1/workspaces/{workspace_id}/files/{file_id}` in the open workspace (WORKSPACES-024), each row has a button named `Actions for Q3 report.pdf`, after the file's name, with the tooltip `Actions`, at which Tab stops (COMPONENTS-047), and which opens a menu with the row `Delete`. Where they may not, no menu has that row, and a private file's row has no such button (WORKSPACE_FILES-026), and where the permission goes while the confirmation of WORKSPACE_FILES-015 is open, the confirmation goes too, and doesn't come back with the permission | UI-04, UI-10 | `workspace_files_014_` |
 | WORKSPACE_FILES-015 | A press of `Delete` asks first, in a confirmation with the title `Delete Q3 report.pdf?` and the line `It is deleted for everyone in Acme. This can't be undone.`, of a private file, where `Acme` stands for the workspace's name, or `Its public link stops working. This can't be undone.`, of a public one. Focus starts on its `Cancel`, whose press closes it, as Esc does, with nothing sent, and with focus back on the button of the row's menu | UI-07, UI-10 | `workspace_files_015_` |
 | WORKSPACE_FILES-016 | A press of the confirmation's `Delete file` sends `DELETE /v1/workspaces/{workspace_id}/files/{file_id}`. While that is under way, the button works, `Cancel` is disabled, and Esc closes nothing. Once it is answered with 204, or refused with `files.not_found`, since someone else deleted the file meanwhile, the confirmation closes, the toast `File deleted` shows (SHELL-065), the file's row goes, as WORKSPACE_FILES-009 has a row go, and focus is on the search field once it has | UI-05, UI-07, UI-10 | `workspace_files_016_` |
 | WORKSPACE_FILES-017 | Where the deletion ends with another refusal, or with an answer that the copy of the contract doesn't document, the confirmation stays open, with the line of SHELL-066 above its buttons, which starts `Couldn't delete Q3 report.pdf`, until the next press of `Delete file` or the confirmation's end, and the row stays. Where it ends with a refusal of `request.rate_limited` that holds a `Retry-After`, a line there says when the person can try again, in the words `Too many tries. You can try again in 12 minutes.`, and `Delete file` waits until then (COMPONENTS-040). Where it ends with no answer, SHELL-060's toast shows | UI-05, UI-06, ARCH-05 | `workspace_files_017_` |
@@ -101,6 +115,8 @@ Workspace files ([the plan](../plan.md#the-areas)): the files that a workspace's
 **What has no words on the boards** takes them from the general ones: the table's name while it loads, and the note's title, are `App-02-Members-states.dc.html`'s with the files in the members' place. The tooltip of the button of a row's menu, which `Desk-02-Keyboard.dc.html` asks for as "a word or two", and the name of the column of these buttons, which a screen reader hears, are the first word of the name that `App-05-Files.dc.html` gives the button.
 
 **The upload** is `src/workspace_files/upload_file.tsx`'s, over `shell`'s uploads and dialog (the `shell` spec's Design, The uploads that the window holds). `Live` takes the answer of an upload as it takes the read of a file that a frame names. Where the page was left and opened again while the file went, the answer finds the list that began the upload gone, and the frame `file.uploaded` brings the file's row, or the page's first read does.
+
+**The download** is `src/workspace_files/download_file.tsx`'s, over `shell`'s downloads. The area asks for the file's bytes by its ID, and not by the `content_url` that the API gave it, since the sender carries the session's access token (ADR-0070).
 
 **The confirmation** is in `src/workspace_files/delete_file.tsx`, the components' `AlertDialog`, and is the page's own, not the row's: it stays open where the row goes meanwhile, since someone else deleted the file. The button that acts is red (UI-07).
 

@@ -7,8 +7,8 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager, Runtime};
 
 use super::Device;
-use super::clipboard;
 use super::failure::FailureKind;
+use super::leave;
 use super::log::Log;
 
 /// Why the app was not opened again.
@@ -33,8 +33,7 @@ pub async fn restart<R: Runtime>(app: AppHandle<R>) -> Result<(), OpenFailure> {
 }
 
 /// Opens the app again on `device`, and ends this process, where the async runtime puts blocking
-/// work. Before that, it empties the clipboard of a secret that the app copied, as
-/// [`clipboard::clear`] does, and has the lines of `log` in the file.
+/// work, once [`leave`] has cleared up.
 ///
 /// # Errors
 ///
@@ -45,13 +44,9 @@ pub async fn open_again<R: Runtime>(
     device: Arc<dyn Device>,
     log: Arc<Log>,
 ) -> Result<(), OpenFailure> {
-    let opening = tauri::async_runtime::spawn_blocking({
-        let log = Arc::clone(&log);
-        move || {
-            clipboard::clear(device.as_ref(), &log);
-            log.flush();
-            device.restart(&app.env());
-        }
+    let opening = tauri::async_runtime::spawn_blocking(move || {
+        leave(&app);
+        device.restart(&app.env());
     });
     opening.await.map_err(|error| {
         let kind = FailureKind::of(&error);

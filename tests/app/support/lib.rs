@@ -36,6 +36,6 @@ pub use sign_in::{PASSWORD, SignIn, challenge, held_failure, signed_in, too_many
 #[cfg(any(target_os = "linux", windows))]
 pub use theme::in_each_theme;
 pub use window_frame::{framed, members_shown, page, three_members, workspace};
-pub use workspace_files::{file, files_shown, four_files, upload_dialog_shown};
 #[cfg(target_os = "linux")]
-pub use workspace_files::{file_chosen, uploading};
+pub use workspace_files::{downloading, file_chosen, uploading};
+pub use workspace_files::{file, files_shown, four_files, upload_dialog_shown};

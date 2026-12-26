@@ -28,6 +28,7 @@ import {
 import { useCapabilities, useFrames } from '../startup';
 import { useMaySend, useOpenWorkspace } from '../workspaces';
 import { useDeletion } from './delete_file';
+import { type Downloading, useDownloading } from './download_file';
 import { type Asks, FILES, idOf, Live } from './live';
 import { Bars, Rows } from './table';
 import { UploadFirst, useUploading } from './upload_file';
@@ -108,6 +109,7 @@ interface PlaceProps {
   readonly shown: ShownOnceRead;
   readonly moving: Moving;
   readonly uploads: readonly Upload[];
+  readonly downloading: Downloading;
   readonly clearSearch: () => void;
   readonly onUpload: (() => void) | null;
   readonly onDelete: ((file: File) => void) | null;
@@ -160,7 +162,7 @@ function noteOf({ list, shown, uploads, clearSearch, onUpload, focus, rowFocus }
  * files, over its foot (WORKSPACE_FILES-002, WORKSPACE_FILES-005, WORKSPACE_FILES-021), but where a
  * note ({@link noteOf}) has nothing to stand under, the note alone.
  */
-function Place({ workspace, moving, onDelete, ...of }: PlaceProps) {
+function Place({ workspace, moving, downloading, onDelete, ...of }: PlaceProps) {
   const { list, shown, uploads, focus, rowFocus } = of;
   const read = shown.kind === 'rows' ? shown : null;
   const files = read?.rows ?? NONE;
@@ -177,6 +179,7 @@ function Place({ workspace, moving, onDelete, ...of }: PlaceProps) {
         <Rows
           uploads={uploads}
           files={files}
+          downloading={downloading}
           uploaderOf={uploaderOf}
           moving={moving}
           added={read?.added ?? null}
@@ -223,6 +226,7 @@ function WorkspaceFiles(workspace: { readonly id: string; readonly name: string 
     onBegun: files.uploading,
     onUploaded: files.uploaded,
   });
+  const downloading = useDownloading(workspace.id);
   const deletion = useDeletion(workspace, (file) => {
     if (field.current !== null) {
       // The row whose menu opened the confirmation goes, so its button may not take focus back.
@@ -270,6 +274,7 @@ function WorkspaceFiles(workspace: { readonly id: string; readonly name: string 
           shown={shown}
           moving={moving}
           uploads={uploading.underWay}
+          downloading={downloading}
           clearSearch={clearSearch}
           onUpload={uploading.ask}
           onDelete={deletion.ask}

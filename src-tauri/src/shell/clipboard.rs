@@ -1,5 +1,6 @@
 //! The system's clipboard, which the `copy` command puts a text that the window gives on
-//! (SHELL-058), and the `copy_secret` command a secret, which the shell empties 60 seconds later,
+//! (SHELL-058), the `copy_public_link` command the public link of a file (SHELL-135), and the
+//! `copy_secret` command a secret, which the shell empties 60 seconds later,
 //! at the app's end, before an update's install, or before the app is opened again, where nothing
 //! else was copied since (SHELL-071, ADR-0043).
 
@@ -15,6 +16,7 @@ use super::device::Device;
 use super::failure::FailureKind;
 use super::lock::Held;
 use super::log::Log;
+use super::sender::{PublicFile, Sender};
 use super::system_clipboard::Cleared;
 
 /// How long the clipboard keeps a secret that the app copied, where nothing else is copied since
@@ -59,14 +61,43 @@ pub async fn copy(
     device: State<'_, Arc<dyn Device>>,
     log: State<'_, Arc<Log>>,
 ) -> Result<(), CopyFailure> {
-    let device = Arc::clone(device.inner());
-    tauri::async_runtime::spawn_blocking(move || device.copy(&text))
-        .await
-        .unwrap_or_else(|error| Err(FailureKind::of(&error)))
-        .map_err(|kind| {
-            log.error("clipboard.failed", &[("kind", kind.name())]);
-            CopyFailure::NotCopied
-        })
+    copied(Ok(text), Arc::clone(device.inner()), log.inner()).await
+}
+
+/// Puts the public link of `file` on the system's clipboard, as [`copy`] puts a text there: the API's
+/// address with the path that an answer gave as the file's `content_url` (SHELL-135).
+///
+/// # Errors
+///
+/// Fails, as [`CopyFailure::NotCopied`], where the clipboard doesn't take the link, and where the API's
+/// address can hold no path, with the same line of the log.
+#[tauri::command]
+pub async fn copy_public_link(
+    file: PublicFile,
+    sender: State<'_, Sender>,
+    device: State<'_, Arc<dyn Device>>,
+    log: State<'_, Arc<Log>>,
+) -> Result<(), CopyFailure> {
+    let link = sender.link_of(&file).map(String::from);
+    copied(link, Arc::clone(device.inner()), log.inner()).await
+}
+
+/// Puts `text`, where there is one, on the clipboard of `device`, as [`copy`] says.
+async fn copied(
+    text: Result<String, FailureKind>,
+    device: Arc<dyn Device>,
+    log: &Arc<Log>,
+) -> Result<(), CopyFailure> {
+    let copied = match text {
+        Ok(text) => tauri::async_runtime::spawn_blocking(move || device.copy(&text))
+            .await
+            .unwrap_or_else(|error| Err(FailureKind::of(&error))),
+        Err(kind) => Err(kind),
+    };
+    copied.map_err(|kind| {
+        log.error("clipboard.failed", &[("kind", kind.name())]);
+        CopyFailure::NotCopied
+    })
 }
 
 /// Puts the secret `text` on the system's clipboard, with the system's mark for a history of the

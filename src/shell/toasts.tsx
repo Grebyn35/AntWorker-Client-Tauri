@@ -2,12 +2,13 @@
 // an action that failed, of which the person can fix nothing, with the trace reference and the
 // button that copies the whole trace ID, the one toast that says there is no connection, the toast
 // of an action that is done, which leaves by itself, and the toast of something that happened to the
-// person. With them, what every button that
-// copies a value does, which says so in place for a while, and shows a toast where the copy fails.
+// person. With them, what every button that copies a value does, which says so in place for a while,
+// and shows a toast where the copy fails, and what the item of a menu that copies a file's public link
+// does, which goes as it is pressed and says so in a toast.
 
 import { useSyncExternalStore } from 'react';
 import { formatDate, Icons, Toast, toast } from '../components';
-import { copy, copySecret, type SendFailure } from './bridge';
+import { copy, copyPublicLink, copySecret, type SendFailure } from './bridge';
 import { waitAfter } from './wait';
 import { say } from './words';
 
@@ -123,13 +124,43 @@ export function toastNews(title: string, line: string): () => void {
 }
 
 /**
- * Shows the toast of an action that is done, of which nothing is left to do (UI-05): `title`, which
- * names what was done, with `line` under it, where one is given, which leaves by itself once
- * {@link DONE_FOR} has passed, counted as the region of the toasts counts it (COMPONENTS-033), or
- * once it is closed (SHELL-065).
+ * Has the shell copy the public link of the file whose `content_url` is `content_url`, and says so with
+ * a toast, as of any action of a menu that is done, or that it failed (SHELL-136).
  */
-export function toastDone(title: string, line?: string): void {
-  toast.success(title, { ...(line === undefined ? {} : { description: line }), timeout: DONE_FOR });
+export function copyLink(contentUrl: string): void {
+  copyPublicLink(contentUrl).then(
+    () => toastDone(say.linkCopied),
+    () => toastFailed(say.couldntCopyLink, say.tryAgain),
+  );
+}
+
+/** A button of a toast: its words, and what its press does. */
+interface ToastAction {
+  readonly words: string;
+  readonly onPress: () => void;
+}
+
+/**
+ * Shows the toast of an action that is done, of which nothing is left to do (UI-05): `title`, which
+ * names what was done, with `line` under it, where one is given, and the button of `action`, where one
+ * is, which leaves by itself once {@link DONE_FOR} has passed, counted as the region of the toasts
+ * counts it (COMPONENTS-033), or once it is closed (SHELL-065).
+ */
+export function toastDone(title: string, line?: string, action?: ToastAction): void {
+  toast.success(title, {
+    ...(line === undefined ? {} : { description: line }),
+    ...(action === undefined
+      ? {}
+      : {
+          actionProps: {
+            children: action.words,
+            onPress: action.onPress,
+            variant: 'secondary',
+            size: 'sm',
+          },
+        }),
+    timeout: DONE_FOR,
+  });
 }
 
 /**

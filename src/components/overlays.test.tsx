@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/dom';
+import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act, type ReactNode } from 'react';
 import { expect, test, vi } from 'vitest';
@@ -201,6 +201,31 @@ async function openMenuByKey(): Promise<void> {
   draw(memberMenu());
   await pressByKey(memberActions());
 }
+
+test('components_051_the_line_between_two_rows_of_a_menu_is_a_separator_that_the_arrow_keys_pass_over', async () => {
+  draw(
+    <Dropdown>
+      <Dropdown.Trigger>Actions</Dropdown.Trigger>
+      <Dropdown.Popover>
+        <Dropdown.Menu aria-label="Actions">
+          <Dropdown.Item textValue="Copy">Copy</Dropdown.Item>
+          <Dropdown.Separator />
+          <Dropdown.Item textValue="Delete">Delete</Dropdown.Item>
+        </Dropdown.Menu>
+      </Dropdown.Popover>
+    </Dropdown>,
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Actions' }));
+  const menu = await screen.findByRole('menu');
+
+  await userEvent.keyboard('{ArrowDown}');
+
+  expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Delete' }));
+  const [copy, line, remove] = [...menu.children];
+  expect(line).toBe(within(menu).getByRole('separator'));
+  expect([copy, remove].map((row) => row?.textContent)).toEqual(['Copy', 'Delete']);
+  await expectAccessible(menu);
+});
 
 test('components_015_down_and_up_move_through_a_menus_rows', async () => {
   await openMenuByKey();

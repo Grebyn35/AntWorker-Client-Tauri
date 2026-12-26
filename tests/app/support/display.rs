@@ -153,8 +153,8 @@ impl Display {
             .collect()
     }
 
-    /// Types `path`, and then Enter, into the system's file picker, which opens over the app's window
-    /// on this display, once it has the keyboard, and waits until it has closed. GTK's opens a field
+    /// Types `path`, and then Enter, into the system's file picker or its save panel, which opens over
+    /// the app's window on this display, once it has the keyboard, and waits until it has closed. GTK's opens a field
     /// for the path of a file at a `/`, and takes no key while it does, so the whole path is typed
     /// once the `/` was. Where the picker says that there is no such file, or doesn't close within
     /// 10 seconds, the path is typed again, [`TYPED`] times at most.

@@ -1,7 +1,8 @@
 //! The requests that the window sends through the shell, and the bodies of their answers that
 //! are no problem, as `just contract` makes them (ARCH-04): each operation of the copy whose
 //! request's body, where it takes one, is JSON or the bytes of a file, and whose answers that are no
-//! problem have no body or one of JSON.
+//! problem have no body or one of JSON, and each that gives a signed-in person the bytes of a file,
+//! whose request alone is here.
 
 use serde::de::Error as _;
 use serde::{Deserialize, Serialize};
@@ -583,6 +584,34 @@ pub enum UploadRequest {
         #[serde(default, deserialize_with = "super::some")]
         #[serde(skip_serializing_if = "Option::is_none")]
         if_match: Option<String>,
+    },
+}
+
+/// A download that the window asks the shell for: the operation that it names, as
+/// [`OperationRequest`] holds one, whose answer is the bytes of a file, which the shell saves.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "operation", deny_unknown_fields)]
+pub enum DownloadRequest {
+    /// `GET /v1/users/me/exports/{export_id}/content`.
+    #[serde(rename = "GET /v1/users/me/exports/{export_id}/content")]
+    GetV1UsersMeExportsExportIdContent {
+        /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
+        path: GetV1UsersMeExportsExportIdContentPath,
+    },
+    /// `GET /v1/users/me/files/{file_id}/content`.
+    #[serde(rename = "GET /v1/users/me/files/{file_id}/content")]
+    GetV1UsersMeFilesFileIdContent {
+        /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
+        path: GetV1UsersMeFilesFileIdContentPath,
+    },
+    /// `GET /v1/workspaces/{workspace_id}/files/{file_id}/content`.
+    #[serde(rename = "GET /v1/workspaces/{workspace_id}/files/{file_id}/content")]
+    GetV1WorkspacesWorkspaceIdFilesFileIdContent {
+        /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
+        path: GetV1WorkspacesWorkspaceIdFilesFileIdContentPath,
     },
 }
 
@@ -1187,6 +1216,14 @@ pub struct GetV1UsersMeExportsExportIdPath {
     pub export_id: Uuid,
 }
 
+/// The parameters of the path of `GET /v1/users/me/exports/{export_id}/content`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GetV1UsersMeExportsExportIdContentPath {
+    /// `export_id`.
+    pub export_id: Uuid,
+}
+
 /// The parameters of the query of `GET /v1/users/me/files`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1209,6 +1246,14 @@ pub struct GetV1UsersMeFilesQuery {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GetV1UsersMeFilesFileIdPath {
+    /// `file_id`.
+    pub file_id: Uuid,
+}
+
+/// The parameters of the path of `GET /v1/users/me/files/{file_id}/content`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GetV1UsersMeFilesFileIdContentPath {
     /// `file_id`.
     pub file_id: Uuid,
 }
@@ -1355,6 +1400,16 @@ pub struct GetV1WorkspacesWorkspaceIdFilesQuery {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GetV1WorkspacesWorkspaceIdFilesFileIdPath {
+    /// `workspace_id`.
+    pub workspace_id: schemas::WorkspaceId,
+    /// `file_id`.
+    pub file_id: Uuid,
+}
+
+/// The parameters of the path of `GET /v1/workspaces/{workspace_id}/files/{file_id}/content`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GetV1WorkspacesWorkspaceIdFilesFileIdContentPath {
     /// `workspace_id`.
     pub workspace_id: schemas::WorkspaceId,
     /// `file_id`.

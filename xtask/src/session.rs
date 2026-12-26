@@ -1,6 +1,6 @@
 //! A desktop session of its own for a command, on Linux: a session bus, a store of secrets that is
-//! unlocked, an X display that draws to memory, and a browser that asks for the page that it is
-//! given and shows nothing. The command changes nothing of the session that the person at the
+//! unlocked, an X display that draws to memory, a browser that asks for the page that it is given and
+//! shows nothing, and a program for folders that leaves a file in the folder that it is given. The command changes nothing of the session that the person at the
 //! machine has. `just device-test` runs the tests of the system's services in one (ADR-0059), and
 //! needs none on Windows and macOS, whose services belong to the account.
 
@@ -16,16 +16,26 @@ const DISPLAY: &str = "--server-args=-screen 0 1280x800x24 -nolisten tcp -norese
 /// runs the command that follows it.
 const UNLOCKED: &str = r#"printf session | gnome-keyring-daemon --unlock --components=secrets > /dev/null && exec "$@""#;
 
-/// The browser's entry, and the list that makes it the session's.
+/// The browser's entry, and the list that makes it, and [`FOLDERS`]' program, the session's.
 const BROWSER: &str = "[Desktop Entry]
 Type=Application
 Name=Browser
 Exec=curl --silent --output /dev/null %u
 MimeType=x-scheme-handler/http;x-scheme-handler/https;
 ";
-const BROWSER_LIST: &str = "[Default Applications]
+const LIST: &str = "[Default Applications]
 x-scheme-handler/http=browser.desktop
 x-scheme-handler/https=browser.desktop
+inode/directory=folders.desktop
+";
+
+/// The entry of the program for folders, which leaves a file named `shown` in the folder that it is
+/// given, where one shows the folder.
+const FOLDERS: &str = "[Desktop Entry]
+Type=Application
+Name=Files
+Exec=touch %f/shown
+MimeType=inode/directory;
 ";
 
 /// The name of the desktop by which `xdg-open` opens a page with the entry of the session's list,
@@ -61,7 +71,8 @@ fn in_session(root: &Path, own: &Path, command: &[String]) -> Result<(), String>
     }
     for (path, text) in [
         (applications.join("browser.desktop"), BROWSER),
-        (config.join("mimeapps.list"), BROWSER_LIST),
+        (applications.join("folders.desktop"), FOLDERS),
+        (config.join("mimeapps.list"), LIST),
     ] {
         fs::write(&path, text).map_err(|error| format!("{}: {error}", path.display()))?;
     }

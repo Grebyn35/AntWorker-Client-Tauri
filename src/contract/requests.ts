@@ -1,9 +1,10 @@
 // The requests that the window sends through the shell, and the answers to them that are no problem,
 // as `just contract` makes them (ARCH-04): each operation of the copy whose request's body, where it
 // takes one, is JSON or the bytes of a file, and whose answers that are no problem have no body or one
-// of JSON. An answer is what the shell gives the window: the operation, the status, the body, which is `null` where the
-// answer has none, and the `etag` of its header `ETag`, where the copy documents that header for the
-// answer and the answer carries one.
+// of JSON, and each that gives a signed-in person the bytes of a file, whose request alone is here. An
+// answer is what the shell gives the window: the operation, the status, the body, which is `null`
+// where the answer has none, and the `etag` of its header `ETag`, where the copy documents that header
+// for the answer and the answer carries one.
 
 import type * as schemas from './schemas.ts';
 
@@ -342,6 +343,17 @@ export interface GetV1UsersMeExportsExportId200 {
   body: schemas.Export;
 }
 
+/** The parameters of the path of `GET /v1/users/me/exports/{export_id}/content`. */
+export interface GetV1UsersMeExportsExportIdContentPath {
+  export_id: string;
+}
+
+/** A request of `GET /v1/users/me/exports/{export_id}/content`. */
+export interface GetV1UsersMeExportsExportIdContent {
+  operation: 'GET /v1/users/me/exports/{export_id}/content';
+  path: GetV1UsersMeExportsExportIdContentPath;
+}
+
 /** The parameters of the query of `GET /v1/users/me/files`. */
 export interface GetV1UsersMeFilesQuery {
   limit?: number;
@@ -378,6 +390,17 @@ export interface GetV1UsersMeFilesFileId200 {
   operation: 'GET /v1/users/me/files/{file_id}';
   status: 200;
   body: schemas.UserFile;
+}
+
+/** The parameters of the path of `GET /v1/users/me/files/{file_id}/content`. */
+export interface GetV1UsersMeFilesFileIdContentPath {
+  file_id: string;
+}
+
+/** A request of `GET /v1/users/me/files/{file_id}/content`. */
+export interface GetV1UsersMeFilesFileIdContent {
+  operation: 'GET /v1/users/me/files/{file_id}/content';
+  path: GetV1UsersMeFilesFileIdContentPath;
 }
 
 /** A request of `GET /v1/users/me/identities`. */
@@ -607,6 +630,18 @@ export interface GetV1WorkspacesWorkspaceIdFilesFileId200 {
   operation: 'GET /v1/workspaces/{workspace_id}/files/{file_id}';
   status: 200;
   body: schemas.File;
+}
+
+/** The parameters of the path of `GET /v1/workspaces/{workspace_id}/files/{file_id}/content`. */
+export interface GetV1WorkspacesWorkspaceIdFilesFileIdContentPath {
+  workspace_id: schemas.WorkspaceId;
+  file_id: string;
+}
+
+/** A request of `GET /v1/workspaces/{workspace_id}/files/{file_id}/content`. */
+export interface GetV1WorkspacesWorkspaceIdFilesFileIdContent {
+  operation: 'GET /v1/workspaces/{workspace_id}/files/{file_id}/content';
+  path: GetV1WorkspacesWorkspaceIdFilesFileIdContentPath;
 }
 
 /** The parameters of the path of `GET /v1/workspaces/{workspace_id}/invitations`. */
@@ -1408,6 +1443,12 @@ export type UploadRequest =
   | PostV1WorkspacesWorkspaceIdFiles
   | PutV1UsersMeAvatar
   | PutV1WorkspacesWorkspaceIdPicture;
+
+/** A download that the window asks the shell for, whose answer is a file, which the shell saves. */
+export type DownloadRequest =
+  | GetV1UsersMeExportsExportIdContent
+  | GetV1UsersMeFilesFileIdContent
+  | GetV1WorkspacesWorkspaceIdFilesFileIdContent;
 
 /** An answer that is no problem, as the shell gives it to the window. */
 export type OperationAnswer =

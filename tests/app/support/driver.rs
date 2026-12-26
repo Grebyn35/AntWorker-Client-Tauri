@@ -199,7 +199,8 @@ impl Driver {
         themes
     }
 
-    /// Chooses the file at `path` in the system's file picker, which opens over the app's window.
+    /// Chooses the file, or the place, at `path` in the system's file picker, or its save panel, which
+    /// opens over the app's window.
     ///
     /// # Panics
     ///
@@ -463,24 +464,26 @@ impl Driver {
     /// Panics where the window shows no such link within the bound, and where the driver answers
     /// its click with a failure.
     pub fn press_link(&self, words: &str) {
-        let xpath = format!("//*[self::a or @role='link'][normalize-space()='{words}']");
-        let link = wait_for(&format!("the window shows the link {words}"), || {
-            let found = self
-                .send(
-                    "POST",
-                    "/element",
-                    Some(&json!({ "using": "xpath", "value": xpath })),
-                )
-                .ok()?;
-            found
-                .as_object()?
-                .values()
-                .next()?
-                .as_str()
-                .map(str::to_owned)
+        self.press_what_reads("self::a or @role='link'", words);
+    }
+
+    /// Presses the button that reads `words`, and panics as [`Self::press_link`] does.
+    pub fn press_button(&self, words: &str) {
+        self.press_what_reads("self::button", words);
+    }
+
+    /// Presses the element that reads `words`, of those of which the condition `kind` of XPath holds.
+    fn press_what_reads(&self, kind: &str, words: &str) {
+        let xpath = format!("//*[{kind}][normalize-space()='{words}']");
+        let body = json!({ "using": "xpath", "value": xpath });
+        let element = wait_for(&format!("the window shows what reads {words}"), || {
+            let found = self.send("POST", "/element", Some(&body)).ok()?;
+            let id = found.as_object()?.values().next()?.as_str();
+            id.map(str::to_owned)
         });
-        self.send("POST", &format!("/element/{link}/click"), Some(&json!({})))
-            .expect("the link takes a press");
+        let click = format!("/element/{element}/click");
+        self.send("POST", &click, Some(&json!({})))
+            .expect("the element takes a press");
     }
 }
 

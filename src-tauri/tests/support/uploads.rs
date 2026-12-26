@@ -2,7 +2,7 @@
 //! (SHELL-111, SHELL-112): a file of a test's own, its choice, the commands, and an app in which one
 //! was chosen.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
@@ -22,14 +22,19 @@ pub const FILE_WAIT: Duration = Duration::from_secs(60);
 pub const HELD_BACK: Duration = Duration::from_secs(2);
 
 /// Writes `bytes` into a file named `name` in the test's own directory, and gives its path.
+pub fn file(started: &Started, name: &str, bytes: &[u8]) -> PathBuf {
+    let path = started._own.path().join(name);
+    write_at(&path, bytes);
+    path
+}
+
+/// Writes `bytes` into the file at `path`, in the place of what stands there.
 #[expect(
     clippy::disallowed_methods,
     reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
 )]
-pub fn file(started: &Started, name: &str, bytes: &[u8]) -> PathBuf {
-    let path = started._own.path().join(name);
-    std::fs::write(&path, bytes).expect("the file is written");
-    path
+pub fn write_at(path: &Path, bytes: &[u8]) {
+    std::fs::write(path, bytes).expect("the file is written");
 }
 
 /// Has the person choose the file at `path`, as the window asks the shell to open the file picker,

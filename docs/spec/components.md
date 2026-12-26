@@ -64,6 +64,7 @@ ID 027 is retired.
 | COMPONENTS-018 | A toast that appears takes no focus, and shows its title, and its line where it has one, as a status, and Alt with T, which HeroUI's toasts take, and F6, alone or with Shift, which React Aria's take, leave focus where it is. The app prevents nothing that the webview or the system does with F6 | UI-10 | `components_018_` |
 | COMPONENTS-033 | A toast that leaves by itself counts its time while neither the pointer nor focus is in the region of the toasts, and while the page isn't hidden, as `document.hidden` says: the pointer and focus that come into the region, and the page that is hidden, hold the time of each toast until they leave it, or until the page shows again. Once the region holds no toast that shows, as after a press of the close button took its last toast while the pointer was in the region, the time of the next toast runs from when it shows | UI-05 | `components_033_` |
 | COMPONENTS-049 | A menu opens with focus on its first row, whether a pointer or a key opened it | UI-10 | `components_049_` |
+| COMPONENTS-051 | A line may stand between the rows of a menu, `Dropdown.Separator`, which a screen reader hears as a separator, and which the arrow keys pass over | UI-10 | `components_051_` |
 | COMPONENTS-019 | While a dialog is open, a screen reader reaches nothing that the window shows outside the dialog and what opens over it, such as a popover, but the toasts: it reaches one that showed before the dialog opened, and one that comes while it is open | UI-10 | `components_019_` |
 
 ### The switch

@@ -1,0 +1,128 @@
+// The uploads and the downloads that the window holds while its frame is drawn, so that one goes on
+// while the person looks at another page (SHELL-117, SHELL-132): the part of the window that holds
+// them, which hears of the shell how far each is, and what an area reads and begins of them.
+
+import { createContext, type ReactNode, use, useLayoutEffect, useMemo, useState } from 'react';
+import type { AnswerTo, UploadRequest } from '../contract';
+import { type ChosenFile, onTransfer, stopTransfer, type TransferProgress } from './bridge';
+import { type DownloadableFile, type Downloads, HeldDownloads, NO_DOWNLOADS } from './downloads';
+import { write } from './logger';
+import { listened } from './told';
+import { HeldUploads, NO_UPLOADS, type Uploads } from './uploads';
+
+/** What holds the uploads, and what holds the downloads. */
+export interface Transfers {
+  /** Holds transfers from now on, as the window's frame is drawn. */
+  readonly comes: () => void;
+  /** Holds none any more, as the window's frame goes, and gives the number of each that it held. */
+  readonly goes: () => number[];
+  /** Takes the shell's word of how far a transfer is, which may be another's. */
+  readonly told: (progress: TransferProgress) => void;
+}
+
+/** How many transfers the window has begun, which numbers each: the shell tells of a transfer by its number. */
+let begun = 0;
+
+/** The number of the next transfer. */
+function nextNumber(): number {
+  begun += 1;
+  return begun;
+}
+
+/** Has the shell stop the transfer `transfer`. */
+function stops(transfer: number): void {
+  stopTransfer(transfer).catch(() => write('error', 'transfer.unstopped', {}));
+}
+
+/** What `HeldTransfers` holds, with what begins and ends a transfer. */
+const Held = createContext<{
+  readonly uploads: ReadonlyMap<string, Uploads>;
+  readonly downloads: ReadonlyMap<string, Downloads>;
+  readonly heldUploads: HeldUploads;
+  readonly heldDownloads: HeldDownloads;
+} | null>(null);
+
+/**
+ * Holds the uploads and the downloads of what it draws, `children`, while it is drawn: the window's
+ * composition file draws the window's frame in it, so that one goes on as the person opens another
+ * page or another workspace, and stops where the session ends (SHELL-117, SHELL-132).
+ */
+export function HeldTransfers({ children }: { readonly children: ReactNode }) {
+  const [uploads, drawUploads] = useState<ReadonlyMap<string, Uploads>>(new Map());
+  const [downloads, drawDownloads] = useState<ReadonlyMap<string, Downloads>>(new Map());
+  const [heldUploads] = useState(() => new HeldUploads(drawUploads, nextNumber));
+  const [heldDownloads] = useState(() => new HeldDownloads(drawDownloads, nextNumber, stops));
+  useLayoutEffect(() => {
+    const held: readonly Transfers[] = [heldUploads, heldDownloads];
+    const { stop } = listened(
+      'transfer',
+      onTransfer((progress) => {
+        for (const { told } of held) {
+          told(progress);
+        }
+      }),
+    );
+    for (const { comes } of held) {
+      comes();
+    }
+    return () => {
+      stop();
+      for (const transfer of held.flatMap(({ goes }) => goes())) {
+        stops(transfer);
+      }
+    };
+  }, [heldUploads, heldDownloads]);
+  const given = useMemo(
+    () => ({ uploads, downloads, heldUploads, heldDownloads }),
+    [uploads, downloads, heldUploads, heldDownloads],
+  );
+  return <Held value={given}>{children}</Held>;
+}
+
+/** What `HeldTransfers` holds. Throws in what it doesn't draw. */
+function useHeld() {
+  const held = use(Held);
+  if (held === null) {
+    throw new Error('the uploads and the downloads are held by what HeldTransfers draws');
+  }
+  return held;
+}
+
+/** The uploads to one place, with what begins one there, and gives its number, and what dismisses one that was refused. */
+interface UploadsThere extends Uploads {
+  readonly begin: <R extends UploadRequest>(
+    request: R,
+    chosen: ChosenFile,
+    done: (answer: AnswerTo<R['operation']>) => void,
+  ) => number;
+  readonly dismiss: (transfer: number) => void;
+}
+
+/** The uploads to `place`, a name that the area gives where its files go, in what `HeldTransfers` draws. */
+export function useUploads(place: string): UploadsThere {
+  const { uploads, heldUploads: held } = useHeld();
+  return {
+    ...(uploads.get(place) ?? NO_UPLOADS),
+    begin: (request, chosen, done) => held.begin(place, request, chosen, done),
+    dismiss: (transfer) => held.dismiss(place, transfer),
+  };
+}
+
+/** The downloads from one place, by the ID that the area gives each file, with what begins, resumes and stops one. */
+interface DownloadsThere {
+  readonly downloads: Downloads;
+  readonly begin: (id: string, file: DownloadableFile) => void;
+  readonly resume: (id: string) => void;
+  readonly stop: (id: string) => void;
+}
+
+/** The downloads from `place`, a name that the area gives where its files are, in what `HeldTransfers` draws. */
+export function useDownloads(place: string): DownloadsThere {
+  const { downloads, heldDownloads: held } = useHeld();
+  return {
+    downloads: downloads.get(place) ?? NO_DOWNLOADS,
+    begin: (id, file) => held.begin(place, id, file),
+    resume: (id) => held.resume(place, id),
+    stop: (id) => held.stop(place, id),
+  };
+}

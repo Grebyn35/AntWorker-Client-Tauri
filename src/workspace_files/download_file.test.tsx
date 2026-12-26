@@ -1,0 +1,94 @@
+import { screen, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { expect, test } from 'vitest';
+import { tabTo } from '../../tests/window/controls';
+import { comes, downloadsOf, holdsDownloads, PLACE } from '../../tests/window/downloads';
+import {
+  ACME_AS_A_MEMBER,
+  fileFrame,
+  filesDrawnFor,
+  filesNow,
+  filesOfTwo,
+  filesRead,
+  filesShown,
+  LOGO,
+  menuButtonOf,
+  REPORT,
+  rowOf,
+  sends,
+} from '../../tests/window/files';
+import { ACME } from '../../tests/window/workspaces';
+import type { File } from '../contract';
+
+/** The button of `file`'s row whose name starts with `word`, or `null` where it has none. */
+function buttonOf(word: 'Download' | 'Stop downloading' | 'Resume downloading', { name }: File) {
+  return screen.queryByRole('button', { name: `${word} ${name}` });
+}
+
+test('workspace_files_025_each_row_has_the_button_that_downloads_its_file_for_a_member_too', async () => {
+  await filesDrawnFor({ workspace: ACME_AS_A_MEMBER }, filesRead(REPORT, LOGO));
+  await filesShown(2);
+
+  for (const file of [REPORT, LOGO]) {
+    expect(within(rowOf(file) as HTMLElement).getByRole('button', { name: `Download ${file.name}` })).toBe(
+      buttonOf('Download', file),
+    );
+  }
+});
+
+test('workspace_files_025_the_button_of_the_download_stands_before_the_one_of_the_menu', async () => {
+  await filesOfTwo();
+
+  const [download, menu] = within(rowOf(REPORT) as HTMLElement).getAllByRole('button');
+
+  expect([download, menu]).toEqual([buttonOf('Download', REPORT), menuButtonOf(REPORT)]);
+});
+
+test('workspace_files_025_a_press_downloads_the_file_with_its_name_and_its_size', async () => {
+  const shell = await filesOfTwo();
+  holdsDownloads(shell, PLACE);
+  await tabTo(buttonOf('Download', REPORT) as HTMLElement);
+
+  await userEvent.keyboard('{Enter}');
+
+  expect(shell.inputsOf('choose_place')).toEqual([{ name: REPORT.name }]);
+  expect(downloadsOf(shell)).toMatchObject([
+    {
+      request: {
+        operation: 'GET /v1/workspaces/{workspace_id}/files/{file_id}/content',
+        path: { workspace_id: ACME.id, file_id: REPORT.id },
+      },
+      place: PLACE.place,
+      size: REPORT.size_bytes,
+    },
+  ]);
+});
+
+test('workspace_files_025_the_files_row_shows_its_download_stops_it_and_resumes_one_that_broke', async () => {
+  const shell = await filesOfTwo();
+  const ends = holdsDownloads(shell, PLACE);
+  await userEvent.click(buttonOf('Download', REPORT) as HTMLElement);
+
+  await comes(shell, 0, 58);
+
+  expect(filesNow()).toEqual(['Q3 report.pdf58%', 'logo.png']);
+  await ends.failed(0, { kind: 'broke' });
+  expect(filesNow()).toEqual(['Q3 report.pdfStopped at 58%', 'logo.png']);
+  await userEvent.click(buttonOf('Resume downloading', REPORT) as HTMLElement);
+  expect(downloadsOf(shell)).toHaveLength(2);
+  await userEvent.click(buttonOf('Stop downloading', REPORT) as HTMLElement);
+  expect(filesNow()).toEqual(['Q3 report.pdf', 'logo.png']);
+});
+
+test('workspace_files_025_a_file_that_is_deleted_meanwhile_is_saved_all_the_same', async () => {
+  const shell = await filesOfTwo();
+  const ends = holdsDownloads(shell, PLACE);
+  await userEvent.click(buttonOf('Download', REPORT) as HTMLElement);
+
+  await sends(shell, fileFrame('file.deleted', REPORT));
+  await filesShown(1);
+  await ends.saved(0);
+
+  expect(screen.getByRole('alertdialog', { name: 'Q3.pdf saved' })).toBeDefined();
+  expect(shell.inputsOf('stop_transfer')).toEqual([]);
+});

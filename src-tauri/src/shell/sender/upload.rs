@@ -288,7 +288,7 @@ impl Sender {
             body: super::Body::File(file),
             parts: &parts,
             key: taken.as_ref().map(|taken| taken.key.as_str()),
-            read: |operation, answered| answer::read(operation, &answered),
+            read: &|operation, answered| answer::read(operation, &answered),
         };
         let attempted = self.attempt(&sent, device, log).await;
         let (ended, _) = self.answered(&sent, attempted, device, log).await;

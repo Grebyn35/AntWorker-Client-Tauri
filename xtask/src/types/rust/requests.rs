@@ -4,7 +4,7 @@
 use super::{Inline, Item, SUPPORT, enumeration, kind, names_type, object};
 use crate::types::held::Sides;
 use crate::types::model::{Field, Shape};
-use crate::types::paths::{IF_MATCH, Operation, Place};
+use crate::types::paths::{IF_MATCH, Operation, Place, SIGNED};
 use crate::types::{Unread, pascal};
 
 /// The width past which rustfmt writes the parts of a tuple over several lines, as its
@@ -27,12 +27,14 @@ pub fn at(operation: &Operation) -> String {
     )
 }
 
-/// The parameters of `operation` that stand in `place`, as the fields of an object.
+/// The parameters of `operation` that stand in `place`, as the fields of an object, but those of a
+/// download that sign its address ([`SIGNED`]).
 pub fn fields(operation: &Operation, place: Place) -> Vec<Field> {
     operation
         .parameters
         .iter()
         .filter(|parameter| parameter.place == place)
+        .filter(|parameter| !(operation.download() && SIGNED.contains(&parameter.name.as_str())))
         .map(|parameter| Field {
             name: parameter.name.clone(),
             shape: parameter.shape.clone(),
@@ -42,10 +44,10 @@ pub fn fields(operation: &Operation, place: Place) -> Vec<Field> {
 }
 
 /// The text of `requests.rs`: [`OperationRequest`'s](START) variant of each operation that the
-/// window sends ([`Operation::window`]), and [`UploadRequest`'s](UPLOADS) of each that it sends as an
-/// upload ([`Operation::upload`]), with the types of its path's and its query's parameters, and
-/// `ANSWERS`, by which `answer` reads the body of each of its answers that is no
-/// problem.
+/// window sends ([`Operation::window`]), [`UploadRequest`'s](UPLOADS) of each that it sends as an
+/// upload ([`Operation::upload`]), and [`DownloadRequest`'s](DOWNLOADS) of each that it sends as a
+/// download ([`Operation::download`]), with the types of its path's and its query's parameters, and
+/// `ANSWERS`, by which `answer` reads the body of each answer that is no problem of the first two.
 ///
 /// # Errors
 ///
@@ -56,9 +58,14 @@ pub fn file(operations: &[Operation], sides: &Sides) -> Result<String, Unread> {
     let mut types = String::new();
     let mut variants = String::new();
     let mut uploads = String::new();
+    let mut downloads = String::new();
     let mut bodies: Vec<(String, String)> = Vec::new();
     let mut answers = Vec::new();
     for operation in operations {
+        if operation.download() {
+            downloads.push_str(&request(operation, sides, &mut types)?);
+            continue;
+        }
         let into = match (operation.window(), operation.upload()) {
             (true, _) => &mut variants,
             (_, true) => &mut uploads,
@@ -88,13 +95,13 @@ pub fn file(operations: &[Operation], sides: &Sides) -> Result<String, Unread> {
             snake(body)
         ));
     }
-    let uploads = if uploads.is_empty() {
-        uploads
-    } else {
-        format!("{UPLOADS}{uploads}}}\n\n")
-    };
+    let transfers: String = [(UPLOADS, uploads), (DOWNLOADS, downloads)]
+        .into_iter()
+        .filter(|(_, variants)| !variants.is_empty())
+        .map(|(start, variants)| format!("{start}{variants}}}\n\n"))
+        .collect();
     let items = format!(
-        "{START}{variants}}}\n\n{uploads}{BODY}{body_variants}}}\n\n{ANSWERS}(&str, u16, Reader); {}] = [\n{}];\n{END}{readers}{types}",
+        "{START}{variants}}}\n\n{transfers}{BODY}{body_variants}}}\n\n{ANSWERS}(&str, u16, Reader); {}] = [\n{}];\n{END}{readers}{types}",
         answers.len(),
         answers.concat()
     );
@@ -268,7 +275,8 @@ const HEAD: &str =
     "//! The requests that the window sends through the shell, and the bodies of their answers that
 //! are no problem, as `just contract` makes them (ARCH-04): each operation of the copy whose
 //! request's body, where it takes one, is JSON or the bytes of a file, and whose answers that are no
-//! problem have no body or one of JSON.
+//! problem have no body or one of JSON, and each that gives a signed-in person the bytes of a file,
+//! whose request alone is here.
 
 ";
 
@@ -289,6 +297,15 @@ const UPLOADS: &str = "/// An upload that the window asks the shell for: the ope
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = \"operation\", deny_unknown_fields)]
 pub enum UploadRequest {
+";
+
+/// The start of [`DownloadRequest`](DOWNLOADS), before its variants.
+const DOWNLOADS: &str =
+    "/// A download that the window asks the shell for: the operation that it names, as
+/// [`OperationRequest`] holds one, whose answer is the bytes of a file, which the shell saves.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = \"operation\", deny_unknown_fields)]
+pub enum DownloadRequest {
 ";
 
 /// The start of `AnswerBody`, before its variants.

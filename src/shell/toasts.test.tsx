@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
 import { TOO_MANY } from '../../tests/window/answers';
@@ -11,9 +12,9 @@ import {
   expectFailedCopyOfTheReference,
   NOTHING_CHANGED,
 } from '../../tests/window/reference';
-import { REFUSED } from '../../tests/window/shell';
+import { REFUSED, shellTakingLines } from '../../tests/window/shell';
 import { shellOfTheWindow, startTheWindow } from '../../tests/window/window';
-import { type SendFailure, Toasts, toastDone, toastFailed, toastFailure, toastNews } from './index';
+import { copyLink, type SendFailure, Toasts, toastDone, toastFailed, toastFailure, toastNews } from './index';
 
 /** What a control's sign-in tried, in its words, as the area gives the title of its toast. */
 const TITLE = "Couldn't sign in";
@@ -170,6 +171,16 @@ test('shell_065_a_title_alone_is_a_toast_with_no_line', () => {
   expect(within(toastOf(DONE)).getByRole('status').textContent).toBe(DONE);
 });
 
+test('shell_065_a_toast_may_have_a_button_whose_press_does_what_the_area_says', async () => {
+  const pressed: string[] = [];
+  draw(<Toasts />);
+  act(() => toastDone(DONE, DONE_LINE, { words: 'Show', onPress: () => pressed.push('Show') }));
+
+  await userEvent.click(within(toastOf(DONE)).getByRole('button', { name: 'Show' }));
+
+  expect(pressed).toEqual(['Show']);
+});
+
 test('shell_065_the_toast_of_an_action_that_is_done_goes_once_it_is_closed', async () => {
   const person = personWithClock();
   shownDone();
@@ -297,4 +308,19 @@ test('shell_062_the_window_draws_the_region_of_the_toasts_once', async () => {
   // toast after the toast was added, once its own effects have run.
   expect(await screen.findAllByRole('region')).toHaveLength(1);
   expect(within(screen.getByRole('region')).getByText('No connection')).toBeDefined();
+});
+
+test('shell_136_the_copy_of_a_link_says_so_in_a_toast_or_that_it_failed', async () => {
+  const shell = shellTakingLines();
+  shell.answer('copy_public_link', () => null);
+  draw(<Toasts />);
+
+  act(() => copyLink('/v1/public/workspace-files/a'));
+
+  await screen.findByRole('alertdialog', { name: 'Link copied' });
+  expect(shell.inputsOf('copy_public_link')).toEqual([{ file: '/v1/public/workspace-files/a' }]);
+  shell.answer('copy_public_link', () => Promise.reject('not_copied'));
+  act(() => copyLink('/v1/public/workspace-files/a'));
+  const failed = await screen.findByRole('alertdialog', { name: "Couldn't copy the link" });
+  expect(within(failed).getByText('Nothing was changed. Try again.')).toBeDefined();
 });

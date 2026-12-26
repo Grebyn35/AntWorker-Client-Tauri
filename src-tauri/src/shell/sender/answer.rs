@@ -29,7 +29,8 @@ pub trait Success {
 
 /// What came back of a request: its status, its headers, and its body, or `None` where the body
 /// was longer than [`super::ANSWER_BOUND`], or its connection, where the answer is the stream's,
-/// whose body the stream's reader reads ([`super::stream`]).
+/// whose body the stream's reader reads ([`super::stream`]), or a download's, whose body goes to a
+/// file ([`super::download`]).
 pub struct Answered {
     pub status: u16,
     pub headers: HeaderMap,
@@ -152,7 +153,7 @@ pub fn read(operation: &'static Operation, answered: &Answered) -> Result<Operat
 /// The value of the field `name` of `headers`, where the answer has the field, or `Some(None)`
 /// where it has none. `None` where it has the field more than once, whose values are then one
 /// list, and where its value is no text of visible ASCII.
-fn field<'a>(headers: &'a HeaderMap, name: &HeaderName) -> Option<Option<&'a str>> {
+pub fn field<'a>(headers: &'a HeaderMap, name: &HeaderName) -> Option<Option<&'a str>> {
     let mut values = headers.get_all(name).iter();
     let Some(first) = values.next() else {
         return Some(None);
@@ -185,7 +186,7 @@ fn seconds(text: &str) -> Option<u64> {
 /// the tag is weak, and a text between double quotes that holds no double quote and nothing but
 /// the characters from `!` to `~`. It is `None` where the answer has the field twice too
 /// ([`field`]).
-fn etag(headers: &HeaderMap) -> Option<Option<String>> {
+pub fn etag(headers: &HeaderMap) -> Option<Option<String>> {
     let Some(value) = field(headers, &ETAG)? else {
         return Some(None);
     };

@@ -7,8 +7,10 @@
 //! make fail, a directory of the device store of the test's own, a device's name that the test
 //! gives, a clipboard that records what the shell copied, and what it emptied the clipboard of,
 //! whose copies, mark of its changes and emptyings the test can make fail, an opener of addresses
-//! that records each address that the shell gave it, which the test can make fail, and a file
-//! picker in which the person chooses what the test says.
+//! that records each address that the shell gave it, which the test can make fail, a file picker and
+//! a save panel in which the person chooses what the test says, a directory of the files that the app
+//! may lose and a folder for downloads of the test's own, and what records each file that the shell
+//! had it show in its folder, which the test can make fail.
 
 mod clipboard;
 mod files;
@@ -19,9 +21,9 @@ mod secrets;
 mod waits;
 
 use std::cell::Cell;
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 use std::future::Future;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -37,6 +39,8 @@ use zeroize::Zeroizing;
 pub use clipboard::{
     SECRET, assert_cleared_line, assert_uncleared_line, copy_a_secret, with_a_secret,
 };
+use files::Files;
+pub use files::Panel;
 use left::Left;
 pub use left::command_while_the_log_waits;
 use prints::HeldPrint;
@@ -86,8 +90,8 @@ pub const DEVICE_FILE: &str = file!();
 /// whether an installer put the app on the device, of an install, of the read of the setting of
 /// how dates and numbers are written, of a call of the store of secrets, of the read of the
 /// device's name, of a copy to the clipboard, of the read of the mark of the clipboard's changes
-/// after a copy of a secret, of an emptying of the clipboard, or of the opener's taking of an
-/// address.
+/// after a copy of a secret, of an emptying of the clipboard, of the opener's taking of an address, or
+/// of the showing of a file in its folder.
 #[derive(Debug)]
 struct TestFailure;
 
@@ -173,12 +177,8 @@ struct State {
     opened: Vec<String>,
     /// Whether the system's opener takes no address.
     opens_fail: bool,
-    /// What the person chooses in each file picker that the shell opens from here on, in turn, and
-    /// nothing in each after the last.
-    choices: VecDeque<PathBuf>,
-    /// The kinds of file that each file picker offered, its words and its extensions, in the order
-    /// in which the shell opened them.
-    offered: Vec<(String, Vec<&'static str>)>,
+    /// What the tests say and read of the dialogs of the system's, and of its folders.
+    files: Files,
 }
 
 impl TestDevice {
@@ -476,9 +476,22 @@ impl Device for TestDevice {
     }
 
     fn choose_file(&self, _over: &dyn Over, kinds: Kinds) -> Choice {
-        let mut state = self.state();
-        state.offered.push((kinds.words, kinds.extensions));
-        let chosen = state.choices.pop_front();
-        Box::pin(async move { chosen })
+        self.picker_opened(kinds)
+    }
+
+    fn cache_dir(&self) -> Option<PathBuf> {
+        Some(self.of_the_test("cache"))
+    }
+
+    fn downloads_dir(&self) -> Option<PathBuf> {
+        Some(self.of_the_test("Downloads"))
+    }
+
+    fn choose_place(&self, _over: &dyn Over, name: &str, folder: Option<&Path>) -> Choice {
+        self.panel_shown(name, folder)
+    }
+
+    fn show_in_folder(&self, path: &Path) -> Result<(), FailureKind> {
+        self.folder_opened(path)
     }
 }

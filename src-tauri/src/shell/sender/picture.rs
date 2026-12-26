@@ -8,9 +8,9 @@ use serde::de::{Deserializer, Error as _};
 use serde_json::json;
 
 use super::answer::{self, Answered, Success, Unread};
+use super::served::Served;
 use super::{Body, SendFailure, Sender, Sent};
-use crate::contract::Uuid;
-use crate::contract::operations::{OPERATIONS, Operation};
+use crate::contract::operations::Operation;
 use crate::shell::device::Device;
 use crate::shell::log::Log;
 
@@ -43,38 +43,13 @@ const KINDS: [(&str, Starts); 4] = [
 
 /// A picture that the window asks for: the path that an answer gave it, which is the path of an
 /// operation of [`PICTURES`] with a UUID in the form of RFC 9562's text in its parameter's place,
-/// and nothing else. It is read from a text alone.
-pub struct PicturePath {
-    operation: &'static Operation,
-    name: &'static str,
-    id: Uuid,
-}
-
-impl PicturePath {
-    /// The picture that `path` names, where it is the path of an operation of [`PICTURES`] with a
-    /// UUID in its parameter's place ([`Uuid::of`]), and nothing more or less, which the copy of
-    /// the contract holds.
-    fn of(path: &str) -> Option<Self> {
-        PICTURES.iter().find_map(|name| {
-            let operation = OPERATIONS
-                .iter()
-                .find(|operation| operation.name == *name)?;
-            let (start, parameter) = operation.path.rsplit_once('{')?;
-            let parameter = parameter.strip_suffix('}')?;
-            let id = Uuid::of(path.strip_prefix(start)?)?;
-            Some(Self {
-                operation,
-                name: parameter,
-                id,
-            })
-        })
-    }
-}
+/// and nothing else ([`Served::at`]). It is read from a text alone.
+pub struct PicturePath(Served);
 
 impl<'de> Deserialize<'de> for PicturePath {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let path = String::deserialize(deserializer)?;
-        Self::of(&path).ok_or_else(|| {
+        Served::at(&path, &PICTURES).map(Self).ok_or_else(|| {
             D::Error::custom("the path of no picture that the copy of the contract serves")
         })
     }
@@ -98,7 +73,7 @@ impl Sender {
     /// Fails as [`SendFailure`] says.
     pub async fn picture(
         &self,
-        path: &PicturePath,
+        PicturePath(path): &PicturePath,
         device: &Arc<dyn Device>,
         log: &Arc<Log>,
     ) -> Result<Picture, SendFailure> {
@@ -108,7 +83,7 @@ impl Sender {
             body: Body::Empty,
             parts: &parts,
             key: None,
-            read: picture,
+            read: &picture,
         };
         // The store of secrets is read before the shell's first request, which a picture may be
         // (SHELL-030, SHELL-043), though a picture's operation carries no token.

@@ -3,16 +3,8 @@
 
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import {
-  type AnswerTo,
-  type Frame,
-  type Operation,
-  type OperationRequest,
-  operations,
-  type Permission,
-  type Session,
-  type UploadRequest,
-} from '../contract';
+import type { AnswerTo, DownloadRequest, Frame, OperationRequest, Session, UploadRequest } from '../contract';
+import { endOf, proven } from './answers';
 
 /** An update that is downloaded and ready to install. */
 export interface ReadyUpdate {
@@ -165,49 +157,6 @@ export type SessionRead =
   | { readonly kind: 'ended' }
   | { readonly kind: 'signed_in'; readonly session: Session };
 
-/** The code of the refusal that asks for a proof of who the person is, which `sign_in` answers (UI-06). */
-const PROOF = 'request.reauthentication_required';
-
-/** The code of the refusal of a permission in a workspace, which `workspaces` answers (UI-06). */
-const DENIED = 'request.permission_denied';
-
-/** The code of the refusal of a workspace of which the person is no member, which `workspaces` answers (UI-06). */
-const NOT_FOUND = 'request.not_found';
-
-/**
- * What the window's areas answer of the general refusals that UI-06 gives them, which the window's
- * composition file gives the bridge, each where an area answers that refusal (ADR-0041,
- * ADR-0054, ADR-0056).
- */
-interface Answers {
-  /**
-   * Asks the person to prove who they are, where a request was refused with
-   * `request.reauthentication_required`: resolves `true` once the proof passed, and `false` where
-   * it was given up (SHELL-067).
-   */
-  readonly reauthentication?: () => Promise<boolean>;
-  /**
-   * Asks whether `permission` went from the workspace whose ID is `workspace`, where a request of
-   * an operation that names it as its `x-permission` was refused with `request.permission_denied`:
-   * resolves `true` where it went, and `false` where it didn't (SHELL-082).
-   */
-  readonly permissionDenied?: (workspace: string, permission: Permission) => Promise<boolean>;
-  /**
-   * Asks whether the person is no member of the workspace whose ID is `workspace`, where a
-   * request of an operation whose path names it was refused with `request.not_found`: resolves
-   * `true` where they aren't, and `false` where they are, or where the area can't tell (SHELL-085).
-   */
-  readonly notFound?: (workspace: string) => Promise<boolean>;
-}
-
-/** The answers that the window's composition file gave the bridge, or none before it gives them. */
-let answers: Answers = {};
-
-/** Gives the bridge the answers of the window's areas, which {@link send} asks for (SHELL-067, SHELL-082, SHELL-085). */
-export function answerWith(given: Answers): void {
-  answers = given;
-}
-
 /**
  * Asks the shell to send `request`, a request of an operation of the copy of the contract
  * (ARCH-04). Resolves with the answer that the copy documents. Rejects with a
@@ -215,85 +164,31 @@ export function answerWith(given: Answers): void {
  * where `request` doesn't parse into the shell's type of the operation's request, of which the
  * shell then sends nothing (SHELL-021, ARCH-15). Where the shell gives back a refusal of
  * `request.reauthentication_required` that the copy documents for the operation, and
- * {@link answerWith} has given an answer to it, the request waits for that answer, and is sent
+ * `answerWith` has given an answer to it, the request waits for that answer, and is sent
  * again, once, where the proof passed, or ends as `answered` where it was given up (SHELL-067).
  * Where the shell gives back a refusal of `request.permission_denied` that the copy documents for
  * an operation that names an `x-permission`, of the request or of the one sent again, and
- * {@link answerWith} has given an answer to it, the request waits for that answer, and ends as
+ * `answerWith` has given an answer to it, the request waits for that answer, and ends as
  * `answered` where the permission went, and with the refusal where it didn't (SHELL-082). So it
  * does with a refusal of `request.not_found` of an operation whose path names a workspace, where
  * the answer says that the person is no member of it (SHELL-085).
  */
 export async function send<R extends OperationRequest>(request: R): Promise<AnswerTo<R['operation']>> {
-  const operation: Operation = operations[request.operation];
   try {
-    return await proven(request, operation);
+    return await proven(request, () => sent(request));
   } catch (failure) {
-    const code = await answered(request, operation, failure);
-    throw code === null ? failure : ({ kind: 'answered', code } satisfies SendFailure);
+    throw await endOf(request, failure);
   }
-}
-
-/**
- * Asks the answer that {@link answerWith} gave to `failure`, with which a request of `operation`,
- * `request`, was rejected, where it is a refusal of `request.permission_denied` or of
- * `request.not_found` that the bridge asks one for, and gives the refusal's code where the answer
- * says that the person lost what the request needs, or `null` where the failure ends the request
- * as it is (SHELL-082, SHELL-085).
- */
-async function answered(
-  request: OperationRequest | UploadRequest,
-  operation: Operation,
-  failure: unknown,
-): Promise<string | null> {
-  const { permissionDenied, notFound } = answers;
-  const workspace = workspaceOf(request);
-  if (workspace === null) {
-    return null;
-  }
-  if (
-    permissionDenied !== undefined &&
-    operation.permission !== null &&
-    documented(operation, failure, DENIED)
-  ) {
-    return (await permissionDenied(workspace, operation.permission)) ? DENIED : null;
-  }
-  if (notFound !== undefined && documented(operation, failure, NOT_FOUND)) {
-    return (await notFound(workspace)) ? NOT_FOUND : null;
-  }
-  return null;
 }
 
 /**
  * Asks the shell to send `request`, as {@link send} does, and asks for none of the answers that
- * {@link answerWith} gave: a refusal that one of them answers ends the request as it is
+ * `answerWith` gave: a refusal that one of them answers ends the request as it is
  * (SHELL-083). `workspaces` reads the open workspace again so, since a refusal of that read asked
  * for its answer would wait for the read that it ends (ADR-0054, ADR-0056).
  */
 export function sendAsIs<R extends OperationRequest>(request: R): Promise<AnswerTo<R['operation']>> {
   return sent(request);
-}
-
-/**
- * Sends `request`, of `operation`, as {@link send} says of a refusal of
- * `request.reauthentication_required` (SHELL-067).
- */
-async function proven<R extends OperationRequest>(
-  request: R,
-  operation: Operation,
-): Promise<AnswerTo<R['operation']>> {
-  try {
-    return await sent(request);
-  } catch (failure) {
-    const { reauthentication } = answers;
-    if (reauthentication === undefined || !documented(operation, failure, PROOF)) {
-      throw failure;
-    }
-    if (!(await reauthentication())) {
-      throw { kind: 'answered', code: PROOF } satisfies SendFailure;
-    }
-    return sent(request);
-  }
 }
 
 /** Asks the shell to send `request`, as SHELL-020 says. */
@@ -341,35 +236,76 @@ export async function upload<R extends UploadRequest>(
   try {
     return await invoke<AnswerTo<R['operation']>>('plugin:shell|upload', { request, file, transfer });
   } catch (failure) {
-    const code = await answered(request, operations[request.operation], failure);
-    throw code === null ? failure : ({ kind: 'answered', code } satisfies SendFailure);
+    throw await endOf(request, failure);
   }
-}
-
-/** Asks the shell to end the transfer that the window numbered `transfer`, where it is under way (SHELL-116). */
-export function stopTransfer(transfer: number): Promise<void> {
-  return invoke<void>('plugin:shell|stop_transfer', { transfer });
-}
-
-/** The ID of the workspace that `request` names in its path, or `null` where it names none. */
-function workspaceOf(request: OperationRequest | UploadRequest): string | null {
-  return 'path' in request && 'workspace_id' in request.path ? request.path.workspace_id : null;
 }
 
 /**
- * Whether `failure`, which a request of `operation` was rejected with, is a refusal of `code` whose
- * status the copy documents for that code of the operation.
+ * A place that the person chose in the system's save panel, by the number by which the shell knows it,
+ * with the file's name there and the name of its folder: where that is on the device, the window isn't
+ * told.
  */
-function documented(operation: Operation, failure: unknown, code: string): boolean {
-  if (typeof failure !== 'object' || failure === null) {
-    return false;
+export interface ChosenPlace {
+  readonly place: number;
+  readonly name: string;
+  readonly folder: string;
+}
+
+/**
+ * Asks the shell to open the system's save panel for a file named `name` (SHELL-124). Resolves with the
+ * place that the person chose, or `null` where they chose none.
+ */
+export function choosePlace(name: string): Promise<ChosenPlace | null> {
+  return invoke<ChosenPlace | null>('plugin:shell|choose_place', { name });
+}
+
+/**
+ * How a download ends where it doesn't succeed: as a request ends, since the connection broke while the
+ * file came, of which the shell keeps what came, since the device takes no file there, or since the
+ * window stopped it.
+ */
+export type DownloadFailure =
+  | SendFailure
+  | { readonly kind: 'broke' }
+  | { readonly kind: 'unwritable' }
+  | { readonly kind: 'stopped' };
+
+/** A download, as the window asks the shell for one. */
+interface AskedDownload {
+  readonly request: DownloadRequest;
+  /** The place that the person chose last. */
+  readonly place: number;
+  /** How large the file is, in bytes. */
+  readonly size: number;
+  /** The number that the window gave it, by which {@link onTransfer} hears how far it is. */
+  readonly transfer: number;
+}
+
+/**
+ * Asks the shell to download the file that `download` names, and to save it where the person chose
+ * (SHELL-125). Under the number of one that broke, it goes on where that stopped (SHELL-127). Resolves
+ * once the file is saved, and rejects with a {@link DownloadFailure}. A refusal of a permission and of a
+ * workspace that isn't found is answered as {@link send} says.
+ */
+export async function download({ request, place, size, transfer }: AskedDownload): Promise<void> {
+  try {
+    await invoke<void>('plugin:shell|download', { request, place, size, transfer });
+  } catch (failure) {
+    throw await endOf(request, failure);
   }
-  const refused = failure as { kind?: unknown; status?: unknown; code?: unknown };
-  return (
-    refused.kind === 'refusal' &&
-    refused.code === code &&
-    operation.refusals.some(([status, of]) => status === refused.status && of === code)
-  );
+}
+
+/** Asks the shell to have the system show the file that the download `transfer` saved in its folder (SHELL-131). */
+export function showInFolder(transfer: number): Promise<void> {
+  return invoke<void>('plugin:shell|show_in_folder', { transfer });
+}
+
+/**
+ * Asks the shell to end the transfer that the window numbered `transfer`, where it is under way
+ * (SHELL-116), and to drop what it keeps of a download that broke (SHELL-130).
+ */
+export function stopTransfer(transfer: number): Promise<void> {
+  return invoke<void>('plugin:shell|stop_transfer', { transfer });
 }
 
 /**
@@ -391,6 +327,15 @@ export function reconnecting(): Promise<boolean> {
  */
 export function copy(text: string): Promise<void> {
   return invoke<void>('plugin:shell|copy', { text });
+}
+
+/**
+ * Asks the shell to put the public link of a file on the system's clipboard: the API's address, which
+ * the window isn't told, with `content_url`, the path that an answer gave of a public file (SHELL-135).
+ * Rejects with `not_copied` as {@link copy} does.
+ */
+export function copyPublicLink(contentUrl: string): Promise<void> {
+  return invoke<void>('plugin:shell|copy_public_link', { file: contentUrl });
 }
 
 /**
@@ -475,7 +420,7 @@ export function onUpdateReady(handler: (update: ReadyUpdate) => void): Promise<(
 }
 
 /** How far a transfer is: its number, and how many percent of its bytes went, whole and rounded down. */
-interface TransferProgress {
+export interface TransferProgress {
   readonly transfer: number;
   readonly percent: number;
 }

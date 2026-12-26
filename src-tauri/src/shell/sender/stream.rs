@@ -70,7 +70,7 @@ impl Sender {
             body: Body::Empty,
             parts: &parts,
             key: None,
-            read: opened,
+            read: &opened,
         };
         let attempted = self.attempt(&sent, device, log).await;
         let (ended, carried) = self.answered(&sent, attempted, device, log).await;

@@ -12,6 +12,7 @@ mod consent;
 mod content_type;
 mod device_store;
 mod device_tokens;
+mod downloads;
 mod first_request;
 mod forms;
 mod installation;

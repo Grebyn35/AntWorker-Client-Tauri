@@ -100,6 +100,8 @@ tauri-build = { version = "2.8.0", default-features = false, features = ["config
 # The updater's default features but `zip`, which unpacks a package that is an archive of the
 # setup program or of the `.AppImage`: a release's package is each of the two as it is.
 tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["rustls-tls", "system-proxy"] }
+# The files of a download before it is whole: one with no name in the app's own directory, and the one
+# beside its place, which takes the place's name (SHELL-125).
 tempfile = { version = "3.27.0", default-features = false, features = ["getrandom"] }
 time = { version = "0.3.55", default-features = false, features = ["std"] }
 tokio = { version = "1.54.1", default-features = false }

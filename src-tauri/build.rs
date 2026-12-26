@@ -12,10 +12,13 @@ use tauri_build::{Attributes, InlinedPlugin};
 /// The commands of the `shell` area, each of which gets a permission of its own (SEC-04).
 const SHELL_COMMANDS: &[&str] = &[
     "copy",
+    "copy_public_link",
     "copy_secret",
     "choose",
     "choose_file",
+    "choose_place",
     "chosen",
+    "download",
     "log",
     "open_terms",
     "picture",
@@ -23,6 +26,7 @@ const SHELL_COMMANDS: &[&str] = &[
     "restart",
     "restart_to_update",
     "send",
+    "show_in_folder",
     "stop_transfer",
     "update_status",
     "upload",

@@ -127,7 +127,7 @@ fn arch_04_an_upload_is_a_request_of_its_own_kind_with_no_body_in_both_halves() 
         assert!(shell.contains(expected), "{expected}\n\n{shell}");
     }
     let operations = made_of(&contract, &format!("{RUST_DIR}operations.rs"));
-    let named = "        idempotency_key: true,\n        content_disposition: true,\n        body: &[\"application/octet-stream\"],";
+    let named = "        idempotency_key: true,\n        content_disposition: true,\n        download: false,\n        body: &[\"application/octet-stream\"],";
     assert!(operations.contains(named), "{operations}");
     let window = made_of(&contract, &format!("{TYPESCRIPT_DIR}requests.ts"));
     for expected in [
@@ -161,6 +161,93 @@ fn arch_04_an_upload_that_takes_another_header_makes_no_types() {
     assert_unread_of(
         &other,
         "/paths/~1v1~1members~1{id}~1files/post takes the header `X-Other`, which the window's request doesn't hold",
+    );
+}
+
+/// [`forms`] with a download of a member's file, whose request takes the headers of the sender's and
+/// the parameters that sign its address.
+fn with_a_download() -> String {
+    forms().replacen(
+        r##""/v1/workspaces": {"##,
+        r##""/v1/members/{id}/content": {
+      "get": {
+        "x-access": "workspace",
+        "x-permission": "members.read",
+        "parameters": [
+          { "in": "path", "name": "id", "required": true, "schema": { "$ref": "#/components/schemas/MemberId" } },
+          { "in": "header", "name": "Range", "schema": { "type": "string" } },
+          { "in": "header", "name": "If-Range", "schema": { "type": "string" } },
+          { "in": "query", "name": "expires", "schema": { "type": "integer", "format": "int64" } },
+          { "in": "query", "name": "session", "schema": { "type": "string" } },
+          { "in": "query", "name": "signature", "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "content": { "text/csv": {}, "text/plain": {} } } }
+      }
+    },
+    "/v1/workspaces": {"##,
+        1,
+    )
+}
+
+#[test]
+fn arch_04_a_download_is_a_request_of_its_own_kind_of_no_signed_address_and_no_answer_in_both_halves()
+ {
+    let contract = with_a_download();
+    assert_ne!(contract, forms());
+    let shell = made_of(&contract, &format!("{RUST_DIR}requests.rs"));
+    let expected = "pub enum DownloadRequest {\n    /// `GET /v1/members/{id}/content`.\n    #[serde(rename = \"GET /v1/members/{id}/content\")]\n    GetV1MembersIdContent {\n        /// The parameters of its path.\n        #[serde(deserialize_with = \"super::object\")]\n        path: GetV1MembersIdContentPath,\n    },\n}";
+    assert!(shell.contains(expected), "{expected}\n\n{shell}");
+    assert!(
+        !shell.contains("(\"GET /v1/members/{id}/content\""),
+        "{shell}"
+    );
+    let operations = made_of(&contract, &format!("{RUST_DIR}operations.rs"));
+    let entry = "        path: \"/v1/members/{id}/content\",\n        access: OperationAccess::Workspace,\n        idempotency_key: false,\n        content_disposition: false,\n        download: true,";
+    assert!(operations.contains(entry), "{operations}");
+    assert_eq!(operations.matches("        download: true,").count(), 1);
+    let window = made_of(&contract, &format!("{TYPESCRIPT_DIR}requests.ts"));
+    for expected in [
+        "export interface GetV1MembersIdContent {\n  operation: 'GET /v1/members/{id}/content';\n  path: GetV1MembersIdContentPath;\n}",
+        "export type DownloadRequest = GetV1MembersIdContent;",
+    ] {
+        assert!(window.contains(expected), "{expected}\n\n{window}");
+    }
+    let without = made_of(&forms(), &format!("{TYPESCRIPT_DIR}requests.ts"));
+    assert!(
+        without.contains("export type DownloadRequest = never;"),
+        "{without}"
+    );
+}
+
+#[test]
+fn arch_04_bytes_that_anyone_may_read_or_that_come_whole_alone_make_no_download() {
+    for (part, other) in [
+        (
+            r##""x-access": "workspace",
+        "x-permission": "members.read",
+        "parameters": [
+          { "in": "path", "name": "id", "required": true, "schema": { "$ref": "#/components/schemas/MemberId" } },
+          { "in": "header", "name": "Range""##,
+            r##""x-access": "public",
+        "parameters": [
+          { "in": "path", "name": "id", "required": true, "schema": { "$ref": "#/components/schemas/MemberId" } },
+          { "in": "header", "name": "Range""##,
+        ),
+        (r##""name": "Range""##, r##""name": "X-Other""##),
+    ] {
+        let contract = with_a_download().replacen(part, other, 1);
+        assert_ne!(contract, with_a_download());
+        let shell = made_of(&contract, &format!("{RUST_DIR}requests.rs"));
+        assert!(!shell.contains("DownloadRequest"), "{shell}");
+    }
+}
+
+#[test]
+fn arch_04_a_download_that_takes_another_header_makes_no_types() {
+    let other = with_a_download().replacen(r##""name": "If-Range""##, r##""name": "X-Other""##, 1);
+    assert_unread_of(
+        &other,
+        "/paths/~1v1~1members~1{id}~1content/get takes the header `X-Other`, which the window's request doesn't hold",
     );
 }
 

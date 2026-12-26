@@ -40,9 +40,7 @@ pub fn files_shown(app: App, files: fn() -> Vec<Value>) -> SignIn {
     window
         .api
         .reply("GET /v1/workspaces/{workspace_id}/files", page(&files));
-    window
-        .driver
-        .click("[aria-label='This workspace'] li:last-child button, [aria-label='This workspace'] button:last-child");
+    window.driver.press_button("Files");
     window.driver.wait_until(&if files.is_empty() {
         "document.querySelector('.empty-state') !== null".to_owned()
     } else {
@@ -126,6 +124,29 @@ pub fn uploading(app: App, files: fn() -> Vec<Value>, bytes: &[u8], reply: Reply
             .then_some(())
     });
     window
+}
+
+/// The page Files of `app`, once the person asked for the download of its first file, which the API
+/// answers with `reply`, into the place `name` of the folder `Downloads`, which they chose in the system's
+/// save panel, in a directory of the test's own, and that directory, which goes once this is dropped.
+///
+/// # Panics
+///
+/// Panics as [`files_shown`] does, and where no panel opens, or it stays.
+#[cfg(target_os = "linux")]
+#[must_use]
+pub fn downloading(app: App, name: &str, reply: Reply) -> (SignIn, tempfile::TempDir) {
+    let window = files_shown(app, four_files);
+    window.api.reply(
+        "GET /v1/workspaces/{workspace_id}/files/{file_id}/content",
+        reply,
+    );
+    let folder = tempfile::tempdir().expect("the system gives a temporary directory");
+    let downloads = folder.path().join("Downloads");
+    std::fs::create_dir(&downloads).expect("the folder is made");
+    window.driver.click("[aria-label^='Download ']");
+    window.driver.picks(&downloads.join(name));
+    (window, folder)
 }
 
 /// Four files of a workspace: a report, a public logo, one of a long name, and one whose uploader's

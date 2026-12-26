@@ -33,9 +33,9 @@
 //! answer does ([`held::Sides::holds_any`]). Any other type passes over such a field, as the type
 //! of an answer does (ARCH-07).
 //!
-//! The operations that [`paths::Operation::window`] names, and those of
-//! [`paths::Operation::upload`], whose body is a file that the person chose, are those that the
-//! window sends through the shell. Each has a request of its own type, of the parameters of its path
+//! The operations that [`paths::Operation::window`] names, those of [`paths::Operation::upload`],
+//! whose body is a file that the person chose, and those of [`paths::Operation::download`], whose
+//! answer is a file that the shell saves, are those that the window sends through the shell. Each has a request of its own type, of the parameters of its path
 //! and its query, its body, and the `etag` of `If-Match`, each where it takes it, and the shell reads the
 //! body of each of its answers that is no problem into the type that the copy gives that status.
 //! The shell's types read each struct and each union of the copy, in the window's request and in

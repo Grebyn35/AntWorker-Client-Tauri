@@ -84,6 +84,18 @@ pub const SENDERS_HEADERS: [&str; 3] = [IDEMPOTENCY_KEY, "traceparent", "If-None
 /// that it sends, and the window's upload ([`Operation::upload`]) doesn't hold.
 pub const CONTENT_DISPOSITION: &str = "Content-Disposition";
 
+/// The header by which a download asks for the rest of a file, which the sender writes.
+const RANGE: &str = "Range";
+
+/// The headers of a download ([`Operation::download`]) that the sender writes where it asks for the
+/// rest of a file, and the window's request doesn't hold.
+const RANGES: [&str; 2] = [RANGE, "If-Range"];
+
+/// The parameters of the query that sign the address of a file for whoever holds it, which the
+/// window's download ([`Operation::download`]) doesn't hold: the sender sends the session's access
+/// token with it.
+pub const SIGNED: [&str; 3] = ["expires", "session", "signature"];
+
 /// An operation of the copy.
 pub struct Operation {
     /// Its method and its path, as `GET /v1/capabilities`.
@@ -119,6 +131,13 @@ impl Operation {
     /// whose answers that are no problem are as those of [`Self::window`].
     pub fn upload(&self) -> bool {
         self.body.as_ref().is_some_and(|body| body.media == [BYTES]) && self.answers_json()
+    }
+
+    /// Whether the window sends it through the shell as a download, whose answer is the bytes of a
+    /// file, which the shell saves: the operations of the method `GET` that take the header
+    /// [`RANGE`] and that a signed-in user alone may send.
+    pub fn download(&self) -> bool {
+        matches!(self.method, Method::Get) && self.access != "public" && self.takes(RANGE)
     }
 
     /// Whether each of its answers that are no problem has no body, or one of the one media type
@@ -427,10 +446,11 @@ fn operation(
         parameter.place == Place::Header
             && parameter.name != IF_MATCH
             && !(read.upload() && parameter.name == CONTENT_DISPOSITION)
+            && !(read.download() && RANGES.contains(&parameter.name.as_str()))
             && !SENDERS_HEADERS.contains(&parameter.name.as_str())
     });
     match unsent {
-        Some(parameter) if read.window() || read.upload() => Err(Unread::at(
+        Some(parameter) if read.window() || read.upload() || read.download() => Err(Unread::at(
             at,
             format!(
                 "takes the header `{}`, which the window's request doesn't hold",

@@ -65,7 +65,7 @@ impl Sender {
             body: Body::Batch(&batch, stamp),
             parts: &Value::Null,
             key: None,
-            read: |operation, answered| taken(operation, &answered),
+            read: &|operation, answered| taken(operation, &answered),
         };
         let attempted = self.attempt(&sent, device, log).await;
         let (ended, _) = self.answered(&sent, attempted, device, log).await;

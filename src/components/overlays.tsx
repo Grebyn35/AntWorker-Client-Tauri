@@ -3,7 +3,7 @@
 // (`Desk-02-Keyboard.dc.html`), and shows the area's spinner while a toast waits, and whose words
 // are a status (UI-10), the toasts and the two dialogs, whose close buttons are named in the
 // area's words (UI-03, ADR-0029) and carry a tooltip (UI-10), and the menu, whose focus starts on
-// its first row (`Desk-02-Keyboard.dc.html`). The other overlays are HeroUI's parts as they are,
+// its first row (`Desk-02-Keyboard.dc.html`), with the line between its rows. The other overlays are HeroUI's parts as they are,
 // which the area's index file gives.
 
 import {
@@ -13,6 +13,7 @@ import {
   Modal as HeroModal,
   Toast as HeroToast,
   type ModalCloseTriggerProps,
+  Separator,
   type ToastCloseButtonProps,
   type ToastContentProps,
   type ToastProviderProps,
@@ -216,7 +217,9 @@ function DropdownMenu(props: Parameters<typeof HeroDropdown.Menu>[0]) {
 /**
  * A menu that its control opens, whose rows each run an action (COMPONENTS-013, COMPONENTS-015):
  * HeroUI's `Dropdown` and its parts, with HeroUI's properties, but for its rows, which are
- * {@link DropdownMenu}.
+ * {@link DropdownMenu}, and the line that may stand between the rows and those that destroy something,
+ * which stand last, as the kit's README of the menu has them stand (COMPONENTS-051): HeroUI's
+ * `Separator`.
  */
 export function Dropdown(props: Parameters<typeof HeroDropdown>[0]) {
   return <HeroDropdown {...props} />;
@@ -226,6 +229,7 @@ Dropdown.Trigger = HeroDropdown.Trigger;
 Dropdown.Popover = HeroDropdown.Popover;
 Dropdown.Menu = DropdownMenu;
 Dropdown.Section = HeroDropdown.Section;
+Dropdown.Separator = Separator;
 Dropdown.Item = HeroDropdown.Item;
 Dropdown.ItemIndicator = HeroDropdown.ItemIndicator;
 Dropdown.SubmenuIndicator = HeroDropdown.SubmenuIndicator;

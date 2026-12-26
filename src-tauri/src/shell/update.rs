@@ -9,8 +9,8 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 use tauri_plugin_updater::{Update, Updater, UpdaterExt};
 
 use super::Device;
-use super::clipboard;
 use super::failure::FailureKind;
+use super::leave;
 use super::lock::Held;
 use super::log::Log;
 use super::restart::{OpenFailure, open_again};
@@ -201,7 +201,7 @@ pub async fn restart_to_update<R: Runtime>(app: AppHandle<R>) -> Result<(), Rest
     let Some(ready) = app.state::<Updates>().ready() else {
         return Err(RestartFailure::NothingReady);
     };
-    install(ready, Arc::clone(&device), &log).await?;
+    install(&app, ready, Arc::clone(&device), &log).await?;
     Ok(open_again(app, device, log).await?)
 }
 
@@ -211,19 +211,18 @@ pub async fn restart_to_update<R: Runtime>(app: AppHandle<R>) -> Result<(), Rest
 /// # Errors
 ///
 /// Fails where the update can't be put in place, which `log` then says.
-async fn install(
+async fn install<R: Runtime>(
+    app: &AppHandle<R>,
     ready: Arc<Ready>,
     device: Arc<dyn Device>,
     log: &Arc<Log>,
 ) -> Result<(), RestartFailure> {
     log.info("update.installing", &[("version", &ready.update.version)]);
     let installing = tauri::async_runtime::spawn_blocking({
-        let log = Arc::clone(log);
+        let (app, log) = (app.clone(), Arc::clone(log));
         move || {
-            // A secret that the app copied leaves the clipboard before the installer may end
-            // this process (SHELL-071), and the lines above are in the file.
-            clipboard::clear(device.as_ref(), &log);
-            log.flush();
+            // The installer may end this process.
+            leave(&app);
             device.install(&ready.update, &ready.package)?;
             log.info("update.installed", &[("version", &ready.update.version)]);
             Ok::<(), FailureKind>(())

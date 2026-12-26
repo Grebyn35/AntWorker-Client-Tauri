@@ -9,11 +9,14 @@ mod answer;
 mod answered;
 mod cleared;
 mod device_tokens;
+mod download;
 mod exchange;
 mod held;
 mod installation;
 mod patience;
 mod picture;
+mod public_file;
+mod served;
 mod session;
 mod store;
 mod stream;
@@ -48,7 +51,9 @@ use crate::contract::operations::{OPERATIONS, Operation, OperationAccess};
 use crate::contract::requests::{AnswerBody, OperationRequest};
 
 pub use answer::Refusal;
+pub use download::{Partial, Undownloaded};
 pub use picture::PicturePath;
+pub use public_file::PublicFile;
 pub use session::{Ending, TimeLeft};
 pub use stream::{Next, Stream};
 pub use upload::UploadFile;
@@ -158,8 +163,12 @@ struct Sent<'a, T> {
     body: Body<'a>,
     parts: &'a Value,
     key: Option<&'a str>,
-    read: fn(&'static Operation, answer::Answered) -> Result<T, Unread>,
+    read: &'a Reads<'a, T>,
 }
+
+/// What reads the answer to a request of an operation as a success or a failure.
+type Reads<'a, T> =
+    dyn Fn(&'static Operation, answer::Answered) -> Result<T, Unread> + Send + Sync + 'a;
 
 /// What the body of a request that the sender sends is made of.
 enum Body<'a> {
@@ -174,8 +183,8 @@ enum Body<'a> {
     Batch(&'a [u8], Stamp),
     /// The bytes of a file that the person chose.
     File(&'a Arc<UploadFile>),
-    /// No body, as the stream's open, which the shell sends of itself, and a picture's request
-    /// have.
+    /// No body, as the stream's open, which the shell sends of itself, and the request of a picture and
+    /// of a download have.
     Empty,
 }
 
@@ -346,7 +355,7 @@ impl Sender {
             },
             parts: &parts,
             key: taken.as_ref().map(|taken| taken.key.as_str()),
-            read: |operation, answered| answer::read(operation, &answered),
+            read: &|operation, answered| answer::read(operation, &answered),
         };
         let attempted = self.attempt(&sent, device, log).await;
         let (ended, carried) = self.answered(&sent, attempted, device, log).await;

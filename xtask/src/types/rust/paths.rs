@@ -116,6 +116,9 @@ pub struct Operation {
     pub idempotency_key: bool,
     /// Whether it takes the header `Content-Disposition`, which names the file of its body.
     pub content_disposition: bool,
+    /// Whether it gives a signed-in user the bytes of a file, whole or the part that the header
+    /// `Range` names.
+    pub download: bool,
     /// Each media type of the body of its request: none where it takes no body.
     pub body: &'static [&'static str],
     /// Each status of an answer that is no problem.
@@ -179,6 +182,7 @@ pub const OPERATIONS: [Operation; {}] = [
         access: OperationAccess::{},
         idempotency_key: {},
         content_disposition: {},
+        download: {},
 {}{}{}{}{}    }},
 ",
             operation.name,
@@ -187,6 +191,7 @@ pub const OPERATIONS: [Operation; {}] = [
             pascal(&operation.access),
             operation.keyed(),
             operation.named(),
+            operation.download(),
             list("body", &body),
             list("successes", &successes),
             list("media", &media),
