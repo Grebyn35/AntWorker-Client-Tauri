@@ -46,8 +46,8 @@ pub use downloads::{
 };
 pub use ended::Ended;
 pub use lines::{
-    DIRECTORY_NOT_READ, DIRECTORY_NOT_REMOVED, events_printed, lines_so_far, log_so_far,
-    send_two_lines, the_file_alone_took_the_two_lines,
+    DIRECTORY_NOT_READ, DIRECTORY_NOT_REMOVED, but_its_time, events_printed, lines_so_far,
+    log_so_far, send_two_lines, the_file_alone_took_the_two_lines,
 };
 pub use pictures::{
     AVATAR, AVATAR_ID, AVATAR_PATH, WORKSPACE_PICTURE, picture, picture_aside, picture_at,

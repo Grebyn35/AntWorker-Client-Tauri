@@ -13,6 +13,7 @@ import type { Frame, OperationName } from '../../src/contract';
 import type { SendFailure, SessionRead } from '../../src/shell';
 import { undrawTheWindow } from './composition';
 import { checkFrame } from './contract';
+import { HeldListens, messageOf } from './held_listens';
 import { deferred, testPage } from './page';
 import { checkPicture, undocumentedPictures } from './picture_answers';
 import { checkReply, checkSession, impossiblePages, pageAsked } from './reply_checks';
@@ -161,12 +162,8 @@ export class StandInShell {
   private readonly sessionsWaiting: ((reply: Exclude<SessionReply, { kind: 'waits' }>) => void)[] = [];
   /** The commands, by their whole names, that the stand-in refuses as the shell refuses one that fails. */
   private readonly refused = new Set<string>();
-  /**
-   * While the stand-in holds the answers of `plugin:event|listen` ({@link holdListens}), what gives
-   * the window each of those that it holds, in the order in which the window sent them, and `null`
-   * while it gives them at once.
-   */
-  private heldListens: (() => void)[] | null = null;
+  /** The answers of `plugin:event|listen` that a test holds back from the window. */
+  private readonly listens = new HeldListens();
   /** What answers a command that the window is granted, and sends the shell's messages. */
   private readonly passOn: Internals['invoke'];
 
@@ -201,14 +198,10 @@ export class StandInShell {
         return Promise.reject(new Error(`the stand-in refuses ${command}`));
       }
       if (command === 'plugin:event|unlisten') {
-        this.stopped.push(String(Reflect.get(Object(input), 'event')));
+        this.stopped.push(messageOf(input));
       }
-      const held = this.heldListens;
-      if (command === 'plugin:event|listen' && held !== null) {
-        const answer = passOn(command, input, options);
-        const given = deferred<unknown>();
-        held.push(() => given.resolve(answer));
-        return given.promise;
+      if (command === 'plugin:event|listen') {
+        return this.listens.answered(input, () => passOn(command, input, options));
       }
       return passOn(command, input, options);
     };
@@ -216,15 +209,18 @@ export class StandInShell {
 
   /**
    * Holds the answer that Tauri's mock gives at once to each `plugin:event|listen` that the window
-   * sends from here on, until {@link releaseListens} gives it to the window.
+   * sends from here on, until {@link releaseListen} or {@link releaseListens} gives it to the window.
    */
   holdListens(): void {
-    this.heldListens ??= [];
+    this.listens.hold();
   }
 
-  /** Gives the window the answer of the oldest `plugin:event|listen` that the stand-in holds, and holds the others. */
-  releaseOldestListen(): void {
-    this.heldListens?.shift()?.();
+  /**
+   * Gives the window the answer of the `plugin:event|listen` for the message `message` that the
+   * stand-in holds, and holds the others.
+   */
+  releaseListen(message: string): void {
+    this.listens.release(message);
   }
 
   /**
@@ -232,11 +228,7 @@ export class StandInShell {
    * in which the window sent them, and holds none from here on.
    */
   releaseListens(): void {
-    const held = this.heldListens ?? [];
-    this.heldListens = null;
-    for (const given of held) {
-      given();
-    }
+    this.listens.releaseAll();
   }
 
   /**

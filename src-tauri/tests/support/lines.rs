@@ -26,6 +26,13 @@ pub const DIRECTORY_NOT_READ: &str = if cfg!(windows) {
     "IsADirectory"
 };
 
+/// All that `line`, a line of the log, holds but its time.
+pub fn but_its_time(mut line: Value) -> Value {
+    let held = line.as_object_mut().expect("a line is an object");
+    held.remove("time").expect("a line has its time");
+    line
+}
+
 /// The lines of `event` that the log of `started` holds once the line [`MARK`] that this gives it
 /// is written ([`log_so_far`]): each line of `event` that the shell gave it before this call.
 pub fn lines_so_far(started: &Started, event: &str) -> Vec<Value> {

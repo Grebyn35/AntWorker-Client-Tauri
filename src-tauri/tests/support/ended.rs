@@ -7,14 +7,16 @@ use std::thread;
 use serde_json::Value;
 use tauri::test::MockRuntime;
 use tauri::{Manager, RunEvent, WebviewWindow};
+use test_support::StandInApi;
 
 use super::TestDevice;
 use super::apart::Apart;
 use super::app::{BOUND, Started, joined};
 
-/// What stays of an app whose loop has ended ([`Started::end`]): the stand-in for the device, the
-/// log file, and the test's share of the apps that run, which it holds until it drops this.
+/// What stays of an app whose loop has ended ([`Started::end`]): the stand-in API, the stand-in for
+/// the device, the log file, and the test's share of the apps that run, which it holds until it drops this.
 pub struct Ended {
+    pub api: StandInApi,
     pub device: Arc<TestDevice>,
     log_file: PathBuf,
     _own: tempfile::TempDir,
@@ -47,6 +49,7 @@ impl Started {
         let log_file = self.log_file();
         let Self {
             app,
+            api,
             device,
             _own,
             _apart,
@@ -68,6 +71,7 @@ impl Started {
         });
         joined("the app's loop ends", ended);
         let ended = Ended {
+            api,
             device,
             log_file,
             _own,

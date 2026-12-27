@@ -57,23 +57,27 @@ impl Partial {
         })
     }
 
-    /// The bytes that came in a new file beside the place `path`, which goes unless it takes the place's
-    /// name, into which `device` copies them. `begins` hears the path of that file before. It may block
-    /// its thread.
+    /// A new file beside the place `path`, which goes unless it takes the place's name.
     ///
     /// # Errors
     ///
-    /// Fails, with the kind of the failure, where the system doesn't let the file be written there.
-    pub fn copied_beside(
+    /// Fails, with the kind of the failure, where the system doesn't let the file be made there.
+    pub fn beside(&self, path: &Path) -> Result<tempfile::NamedTempFile, FailureKind> {
+        beside(path.parent().unwrap_or(path)).map_err(|error| FailureKind::of(&error.kind()))
+    }
+
+    /// The bytes that came in `beside`, a file that [`Self::beside`] made, into which `device` copies
+    /// them. It may block its thread.
+    ///
+    /// # Errors
+    ///
+    /// Fails, with the kind of the failure, where the system doesn't let the file be written.
+    pub fn copied_into(
         mut self,
-        path: &Path,
+        mut beside: tempfile::NamedTempFile,
         device: &dyn Device,
-        begins: impl FnOnce(&Path),
     ) -> Result<tempfile::NamedTempFile, FailureKind> {
         let kind = |error: io::Error| FailureKind::of(&error.kind());
-        let folder = path.parent().unwrap_or(path);
-        let mut beside = beside(folder).map_err(kind)?;
-        begins(beside.path());
         self.bytes.seek(SeekFrom::Start(0)).map_err(kind)?;
         device.copy_bytes(&mut self.bytes, beside.as_file_mut())?;
         Ok(beside)

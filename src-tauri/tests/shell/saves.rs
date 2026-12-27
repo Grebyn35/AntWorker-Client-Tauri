@@ -6,12 +6,13 @@ use std::path::{Path, PathBuf};
 use std::thread::{self, JoinHandle};
 
 use serde_json::{Value, json};
+use test_support::Reply;
 
 use crate::support::{
-    DOWNLOAD, Ended, FILE, Started, bytes_at, chosen_place, command_in, download,
-    download_as_aside, download_aside, failure, joined, names_beside, next_message, place,
-    saved_names, shown, started, started_with_a_place, started_with_an_update_ready, stop,
-    wait_for, whole, write_at,
+    DIRECTORY_NOT_REMOVED, DOWNLOAD, Ended, FILE, Started, but_its_time, bytes_at, chosen_place,
+    command_in, download, download_as_aside, download_aside, failure, joined, names_beside,
+    next_message, place, saved_names, shown, started, started_with_a_place,
+    started_with_an_update_ready, stop, wait_for, whole, write_at,
 };
 
 /// Has the window ask for the restart `command` of `started` while two files that came whole are copied
@@ -179,6 +180,18 @@ fn shell_125_a_file_that_comes_whole_during_two_restarts_waits_for_both() {
     assert_eq!(ended, Ok(Value::Null));
 }
 
+/// Has the window of an app that has just started ask for a file, which the API answers with `reply`, to be
+/// saved at a place at which another stands, and gives the app, the place and how the download ends. The
+/// test holds each copy to a place that begins.
+fn asked_for_over_another(reply: Reply) -> (Started, PathBuf, JoinHandle<Result<Value, Value>>) {
+    let (started, number) = started_with_a_place(vec![reply]);
+    let place = place(&started, "report.pdf");
+    write_at(&place, BEFORE);
+    started.device.hold_saves();
+    let sent = download_aside(&started, number);
+    (started, place, sent)
+}
+
 /// An app that has ended while a file that came whole was copied to its place, at which another stood.
 struct EndedDuringACopy {
     ended: Ended,
@@ -189,11 +202,7 @@ struct EndedDuringACopy {
 /// Has an app end while a file is copied to its place, once `meanwhile` had the path of the file beside
 /// the place into which it is copied. The test holds the copy on.
 fn ended_during_a_copy(meanwhile: impl FnOnce(&Path)) -> EndedDuringACopy {
-    let (started, number) = started_with_a_place(vec![whole(FILE)]);
-    let place = place(&started, "report.pdf");
-    write_at(&place, BEFORE);
-    started.device.hold_saves();
-    let sent = download_aside(&started, number);
+    let (started, place, sent) = asked_for_over_another(whole(FILE));
     started.device.wait_until_saves_are_held(1);
     let names = names_beside(&place);
     let copy = names.iter().find(|name| *name != "report.pdf");
@@ -211,9 +220,23 @@ fn shell_139_nothing_of_a_file_that_is_copied_as_the_app_ends_stays_beside_its_p
 
     assert_eq!(names_beside(&place), ["report.pdf"]);
     ended.device.let_a_save_go();
-    assert_eq!(joined("the download ends", sent), failure("unwritable"));
+    assert_eq!(joined("the download ends", sent), failure("stopped"));
     assert_eq!(bytes_at(&place), BEFORE);
     assert_eq!(ended.lines("file.unremoved"), Vec::<Value>::new());
+}
+
+#[test]
+fn shell_139_a_file_that_comes_whole_once_the_app_ends_is_copied_to_no_place() {
+    // A copy that began would be held, as one that the end of the process cuts off.
+    let (started, place, sent) = asked_for_over_another(whole(FILE).held());
+    assert_eq!(started.api.wait_for_requests(1).len(), 1);
+
+    let ended = started.end();
+    ended.api.release();
+
+    assert_eq!(joined("the download ends", sent), failure("stopped"));
+    assert_eq!(names_beside(&place), ["report.pdf"]);
+    assert_eq!(bytes_at(&place), BEFORE);
 }
 
 /// Removes the file at `path`.
@@ -231,7 +254,7 @@ fn shell_139_a_file_that_is_there_no_more_as_the_app_ends_is_no_line() {
 
     assert_eq!(ended.lines("file.unremoved"), Vec::<Value>::new());
     ended.device.let_a_save_go();
-    assert_eq!(joined("the download ends", sent), failure("unwritable"));
+    assert_eq!(joined("the download ends", sent), failure("stopped"));
 }
 
 #[test]
@@ -246,19 +269,24 @@ fn shell_139_a_file_that_the_system_doesnt_remove_as_the_app_ends_is_a_line_that
         std::fs::create_dir(copy).expect("a folder takes its name");
     });
 
-    let line = ended.wait_for_line("file.unremoved");
-    assert_eq!(line["level"], "error");
-    assert!(line["kind"].is_string(), "{line}");
-    assert!(!line.to_string().contains("Reports"), "{line}");
+    assert_eq!(
+        but_its_time(ended.wait_for_line("file.unremoved")),
+        json!({
+            "event": "file.unremoved",
+            "half": "shell",
+            "kind": DIRECTORY_NOT_REMOVED,
+            "level": "error",
+        })
+    );
     ended.device.let_a_save_go();
-    joined("the download ends", sent).expect_err("the file isn't saved");
+    assert_eq!(joined("the download ends", sent), failure("stopped"));
 }
 
 #[test]
 fn shell_130_a_stop_while_the_file_is_copied_to_its_place_leaves_what_stands_there() {
     let (started, number) = started_with_a_place(vec![whole(FILE)]);
     let path = place(&started, "report.pdf");
-    write_at(&path, b"what stood there before");
+    write_at(&path, BEFORE);
     started.device.hold_saves();
     let sent = download_aside(&started, number);
     started.device.wait_until_saves_are_held(1);
@@ -270,7 +298,7 @@ fn shell_130_a_stop_while_the_file_is_copied_to_its_place_leaves_what_stands_the
     wait_for("the copy has gone", || {
         (saved_names(&started) == ["report.pdf"]).then_some(())
     });
-    assert_eq!(bytes_at(&path), b"what stood there before");
+    assert_eq!(bytes_at(&path), BEFORE);
     assert_eq!(shown(&started, 7), Err(json!("not_shown")));
 }
 

@@ -288,15 +288,19 @@ async function expectEachStoppedWithNoLine(shell: StandInShell): Promise<void> {
 }
 
 test('startup_023_the_start_reads_the_capabilities_once_the_window_listens_for_each_message', async () => {
-  const { shell } = startedOnPrepared((stand) => stand.holdListens(), [read()]);
-
-  for (const _message of MESSAGES) {
+  for (const last of MESSAGES) {
+    const { shell } = startedOnPrepared((stand) => stand.holdListens(), [read()]);
+    for (const message of MESSAGES.filter((each) => each !== last)) {
+      shell.releaseListen(message);
+    }
     await settled();
-    expect(shell.requestsOf('GET /v1/capabilities')).toEqual([]);
-    shell.releaseOldestListen();
-  }
+    expect(shell.requestsOf('GET /v1/capabilities'), last).toEqual([]);
 
-  await screen.findByText('Email is on');
+    shell.releaseListen(last);
+
+    await screen.findByText('Email is on');
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('startup_023_a_message_that_the_window_can_t_listen_for_is_a_line_of_the_log_and_the_start_reads_all_the_same', async () => {

@@ -207,12 +207,10 @@ pub fn log_error<R: Runtime>(app: &AppHandle<R>, event: &str, values: &[(&str, &
 }
 
 /// Clears up before the process ends: empties the clipboard of a secret that the app copied
-/// (SHELL-071), removes the file into which a download is copied beside its place, and has each line
-/// of the log in its file. It may block its thread.
+/// (SHELL-071), and has each line of the log in its file. It may block its thread.
 fn leave<R: Runtime>(app: &AppHandle<R>) {
     let log = app.state::<Arc<Log>>();
     clipboard::clear(app.state::<Arc<dyn Device>>().inner().as_ref(), log.inner());
-    app.state::<Saves>().clear(&log);
     log.flush();
 }
 
@@ -286,6 +284,7 @@ fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R, Settings> {
             // tao 0.38.0's loop, which Tauri runs on, ends the process by `process::exit` once this
             // event is handled, by its source.
             if matches!(event, RunEvent::Exit) {
+                app.state::<Saves>().end(&app.state::<Arc<Log>>());
                 leave(app);
             }
             if let RunEvent::WindowEvent {

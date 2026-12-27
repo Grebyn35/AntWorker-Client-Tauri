@@ -7,10 +7,10 @@ use serde_json::{Value, json};
 use test_support::Reply;
 
 use crate::support::{
-    DOWNLOAD, FILE, FILE_ID, FILE_WAIT, Panel, WORKSPACE, authorization, bytes_at, chosen_place,
-    download, download_aside, download_of, failure, joined, lines_so_far, next_message, percents,
-    place, refusal, refused, rest, saved_names, shown, signed_in, started, started_with_a_place,
-    stop, unanswered, wait_for, whole, write_at,
+    DOWNLOAD, FILE, FILE_ID, FILE_WAIT, Panel, WORKSPACE, authorization, but_its_time, bytes_at,
+    chosen_place, download, download_aside, download_of, failure, joined, lines_so_far,
+    next_message, percents, place, refusal, refused, rest, saved_names, shown, signed_in, started,
+    started_with_a_place, stop, unanswered, wait_for, whole, write_at,
 };
 
 #[test]
@@ -264,12 +264,15 @@ fn shell_129_a_file_that_the_device_doesnt_take_ends_the_download_with_a_line_th
 
     assert_eq!(download(&started, number), failure("unwritable"));
 
-    let line = started.wait_for_line("file.unwritable");
     assert_eq!(
-        (&line["level"], &line["kind"]),
-        (&json!("error"), &json!("NotFound"))
+        but_its_time(started.wait_for_line("file.unwritable")),
+        json!({
+            "event": "file.unwritable",
+            "half": "shell",
+            "kind": "NotFound",
+            "level": "error",
+        })
     );
-    assert!(!line.to_string().contains("Gone"), "{line}");
 }
 
 #[test]

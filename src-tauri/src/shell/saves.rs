@@ -37,6 +37,8 @@ struct InHand {
     /// How many of what may end the app are under way, such as an update's install and a restart that a
     /// screen which threw asks for meanwhile, all of which each copy that hasn't begun waits for.
     leaving: usize,
+    /// Whether the app ends, from when on no copy begins, and none takes its place.
+    has_ended: bool,
 }
 
 /// The copy of a download to its place.
@@ -120,15 +122,18 @@ impl Saves {
         Leaving(self.clone())
     }
 
-    /// Removes each file that stands beside its place while a download is copied into it, as the app
-    /// ends, which ends the copy. Where the system doesn't, `log` gets the line `file.unremoved`, at
-    /// `error`, with the kind of the failure and nothing of the path (SHELL-139, SEC-11).
+    /// Has no copy begin from here on, as the app ends, and removes each file that stands beside its place
+    /// while a download is copied into it, which then takes no place. Where the system doesn't remove one,
+    /// `log` gets the line `file.unremoved`, at `error`, with the kind of the failure and nothing of the
+    /// path (SHELL-139, SEC-11).
     #[expect(
         clippy::disallowed_methods,
-        reason = "each caller runs on the thread that ends the app, or where the async runtime puts blocking work (CODE-07)"
+        reason = "the caller runs on the thread that ends the app (CODE-07)"
     )]
-    pub fn clear(&self, log: &Log) {
-        for copy in self.0.hand.lock().held().copies.values() {
+    pub fn end(&self, log: &Log) {
+        let mut hand = self.0.hand.lock().held();
+        hand.has_ended = true;
+        for copy in hand.copies.values() {
             let removed = copy.beside.as_ref().map(std::fs::remove_file);
             // One that took its place's name meanwhile isn't there.
             if let Some(Err(error)) = removed
@@ -160,7 +165,8 @@ pub struct Saving {
 impl Saving {
     /// Copies `partial`, the file, to its place, `path`, through `device`: into a file beside it, which
     /// then takes its name, so that what stands there is whole or as it was. Gives whether it did, which
-    /// it doesn't where the window stopped the download ([`Saves::stop`]). It blocks its thread.
+    /// it doesn't where the window stopped the download ([`Saves::stop`]), nor once the app ends
+    /// ([`Saves::end`]). It blocks its thread.
     ///
     /// # Errors
     ///
@@ -176,11 +182,15 @@ impl Saving {
         while hand.leaving > 0 {
             hand = shared.changed.wait(hand).held();
         }
+        if hand.has_ended {
+            return Ok(false);
+        }
+        // The file is made and held in one step, so that the app's end removes each that is made. No test
+        // can end the app between the two.
+        let beside = partial.beside(path)?;
+        hand.copies.entry(self.transfer).or_default().beside = Some(beside.path().to_owned());
         drop(hand);
-        let whole = partial.copied_beside(path, device, |beside| {
-            let mut hand = shared.hand.lock().held();
-            hand.copies.entry(self.transfer).or_default().beside = Some(beside.to_owned());
-        })?;
+        let whole = partial.copied_into(beside, device)?;
         if !self.takes_place() {
             // Dropped, the file beside the place goes.
             return Ok(false);
@@ -192,9 +202,12 @@ impl Saving {
     }
 
     /// Holds that the file beside the place takes the place's name from here on, and gives whether it
-    /// does, which it doesn't where the window stopped the download.
+    /// does, which it doesn't where the window stopped the download, nor once the app ends.
     fn takes_place(&self) -> bool {
         let mut hand = self.saves.0.hand.lock().held();
+        if hand.has_ended {
+            return false;
+        }
         let stage = &mut hand.copies.entry(self.transfer).or_default().stage;
         if matches!(stage, Stage::Stopped) {
             return false;
