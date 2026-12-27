@@ -54,6 +54,7 @@ export function SegmentedControl<T extends string>({
     if (step === 0 || from === -1) {
       return;
     }
+    // WebKitGTK and Chromium scroll a page that is wider than the window at these keys.
     event.preventDefault();
     const to = (from + step + tabs.length) % tabs.length;
     tabs[to]?.focus();

@@ -79,7 +79,7 @@ ID 027 is retired.
 
 | ID | Behavior | Rules | Test prefix |
 |---|---|---|---|
-| COMPONENTS-021 | In a segmented control, → moves to the next option and ← to the one before, from the last option to the first and from the first to the last, and each chooses the option that it moves to. At neither key does the webview do what it does by itself, such as scroll a page that is wider than the window. Tab moves focus on from an option, and chooses none | UI-10 | `components_021_` |
+| COMPONENTS-021 | In a segmented control, → moves to the next option and ← to the one before, from the last option to the first and from the first to the last, and each chooses the option that it moves to. The webview does nothing by itself at either key. Tab moves focus on from an option, and chooses none | UI-10 | `components_021_` |
 | COMPONENTS-045 | The mark of a segmented control's chosen option stands on that option, and the words of each option inside it, also where the page is too narrow for the width that the options ask for | UI-02, UI-11 | `components_045_` |
 
 ### The tabs

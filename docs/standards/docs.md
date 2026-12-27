@@ -22,7 +22,7 @@ A doc comment on an item that other files use states what the item does and its 
 ### DOC-03 Inline comments say only what the code can't show
 An inline comment exists only where the reader needs something the code can't express, such as an invariant, a non-obvious constraint, or why the obvious approach is wrong. A comment that restates the code is deleted.
 
-In the window's code and the shell's, a piece of code whose loss would be a defect that no test can show has a comment beside it that says what it is for. What gives a look alone needs none, and where a test can show the loss, the test stands in the comment's place.
+In the window's code and the shell's, a piece of code whose loss would be a defect that no test can show has a comment that says what it is for, beside it or in the doc comment of what holds it, unless the code says that itself, as the type `Zeroizing` says that memory is cleared. What gives a look alone needs none, and where a test can show the loss, the test stands in the comment's place.
 - Why: every comment that restates code is a second copy that drifts out of date, and code that no test fails without looks like code that does nothing (ADR-0071). How a screen looks is the owner's to accept (ADR-0006).
 - Check: `review`.
 
