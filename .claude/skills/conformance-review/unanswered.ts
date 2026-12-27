@@ -1,17 +1,21 @@
 // Prints each mutant of a probe that no test failed on and that has no row, or a row that lacks a part
 // of its answer (ADR-0074), and exits with 1 where there is one:
 //
-//   git log --format=%B <from>..<to> | node .claude/skills/conformance-review/unanswered.ts <report>...
+//   git log --format=%B <from>..<to> |
+//     node .claude/skills/conformance-review/unanswered.ts <report>... [--again <report>...]
 //
 // A row is a line `- <mutant> | <yes, no or look> | <why> | <what shows it>`, where `yes` has all four
 // parts, `no` the first three, and `look` the first two at least. `<mutant>` is what this program prints
-// of the mutant, so with no rows it prints how each row begins.
+// of the mutant, so with no rows it prints how each row begins. Neither of the last two parts holds ` | `.
 //
 // A report is the `mutation.json` that Stryker writes, the `outcomes.json` of cargo-mutants, or what
-// `cargo mutants --list --json` prints. The reports are those of one version of the code, in any order: a
-// run's, those of its shards or of each system, and those of the mutants that were made again. A mutant
-// needs no row where a test failed on it in one of them, or it didn't build in one, or it outlasted its
-// time in two. One that only a list holds was never made, so it is printed whatever its row says.
+// `cargo mutants --list --json` prints. All of them are of one version of the code and of its tests: a run
+// from before a test was changed and one from after are each read by themselves. Those after `--again` are
+// of the mutants that outlasted their time, made again alone with a longer bound, and the others are of the
+// first runs, of each shard and of each system. A mutant needs no row in three cases: a test failed on it
+// in one of the reports, or it didn't build in one, or it outlasted its time in one of the first runs, was
+// made again, and outlasted it each time. One that only a list holds was never made, so it is printed
+// whatever its row says.
 //
 // The row of a mutant may give another line and column than the report, as after a change above it. Such a
 // row is printed, since it may have been written for another place that holds the same code.
@@ -113,22 +117,36 @@ function read(file: string): Mutant[] {
   throw new Error(`${file} is a report of neither tool`);
 }
 
-/** Each mutant of `files`, by its {@link Mutant.id}, as each of the files holds it. */
-function mutantsOf(files: string[]): Map<string, Mutant[]> {
-  const held = new Map<string, Mutant[]>();
-  for (const file of new Set(files.map((name) => realpathSync(name)))) {
-    for (const mutant of read(file)) held.set(mutant.id, [...(held.get(mutant.id) ?? []), mutant]);
-  }
-  return held;
+/** A mutant as the reports hold it: those of the first runs, and those of it made again. */
+interface Held {
+  first: Mutant[];
+  again: Mutant[];
 }
 
-/** The one mutant that `reports` hold, with its last outcome, or none where it needs no row. */
-function needing(reports: Mutant[]): Mutant[] {
-  const made = reports.filter(({ outcome }) => outcome !== LISTED);
-  const settled = made.some(({ outcome }) => SETTLED.includes(outcome));
-  const outlasted = made.filter(({ outcome }) => outcome === TIMEOUT).length;
-  if (settled || outlasted > 1) return [];
-  return (made.length > 0 ? made : reports).slice(-1);
+/** Each mutant of `files`, by its {@link Mutant.id}. */
+function mutantsOf(files: Record<keyof Held, string[]>): Map<string, Held> {
+  const all = new Map<string, Held>();
+  for (const run of ['first', 'again'] as const) {
+    for (const mutant of files[run].flatMap(read)) {
+      const held = all.get(mutant.id) ?? { first: [], again: [] };
+      held[run].push(mutant);
+      all.set(mutant.id, held);
+    }
+  }
+  return all;
+}
+
+/** The mutant that the reports hold, with its last outcome, or none where it needs no row. */
+function needing({ first, again }: Held): Mutant[] {
+  const isMade = ({ outcome }: Mutant) => outcome !== LISTED;
+  const outlasts = ({ outcome }: Mutant) => outcome === TIMEOUT;
+  const all = [...first, ...again];
+  const remade = again.filter(isMade);
+  const settled =
+    all.some(({ outcome }) => SETTLED.includes(outcome)) ||
+    (first.some(outlasts) && remade.length > 0 && remade.every(outlasts));
+  if (settled) return [];
+  return (all.some(isMade) ? all.filter(isMade) : all).slice(-1);
 }
 
 interface Row {
@@ -151,8 +169,12 @@ function isWhole(answer: string): boolean {
   return says === 'look' || (why !== '' && (says === 'no' || (says === 'yes' && shows !== '')));
 }
 
-const files = process.argv.slice(2);
-if (files.length === 0) throw new Error('name the reports of the run');
+const named = process.argv.slice(2);
+const cut = named.includes('--again') ? named.indexOf('--again') : named.length;
+const files = { first: named.slice(0, cut), again: named.slice(cut + 1) };
+if (files.first.length === 0) throw new Error('name the reports of the first runs');
+const twice = files.again.find((file) => files.first.some((one) => realpathSync(one) === realpathSync(file)));
+if (twice !== undefined) throw new Error(`${twice} stands on both sides of --again`);
 const mutants = mutantsOf(files);
 const inOrder = new Intl.Collator('en', { numeric: true });
 const open = [...mutants.values()]
@@ -162,31 +184,36 @@ const rows = rowsOf(readFileSync(0, 'utf8'));
 const lists = new Map<string, string[]>();
 const list = (name: string, line: string) => lists.set(name, [...(lists.get(name) ?? []), line]);
 
-/** Takes the row of `mutant` out of `rows`, one of its own place where `here`. */
-function take({ path, place, change }: Mutant, here: boolean): Row | undefined {
+/** Takes the first row of `mutant` that `isWhole` as `whole` says, of its own place where `here`. */
+function take({ path, place, change }: Mutant, whole: boolean, here: boolean): Row | undefined {
   const found = rows.findIndex(
     (row) =>
       row.path === path &&
       (row.place === place || !here) &&
-      (row.rest === change || row.rest.startsWith(`${change} |`)),
+      (row.rest === change || row.rest.startsWith(`${change} |`)) &&
+      isWhole(row.rest.slice(change.length)) === whole,
   );
   return found === -1 ? undefined : rows.splice(found, 1)[0];
 }
 
-const own = open.map((mutant) => take(mutant, true));
-let left = 0;
-open.forEach((mutant, at) => {
+const own = open.map((mutant) => mutant.outcome !== LISTED && take(mutant, true, true) !== undefined);
+const left = open.filter((mutant, at) => {
+  if (own[at]) return false;
   const line = `- ${mutant.path} ${mutant.place} ${mutant.change}`;
-  const row = own[at] ?? take(mutant, false);
-  if (row !== undefined && mutant.outcome !== LISTED && isWhole(row.rest.slice(mutant.change.length))) {
-    if (own[at] === undefined) list('With the row of another place', `${line}, by that of ${row.place}`);
-    return;
+  if (mutant.outcome === LISTED) {
+    list('Never made', line);
+    return true;
   }
-  left += 1;
-  if (mutant.outcome === LISTED) list('Never made', line);
-  else list(row === undefined ? `Without a row, ${mutant.outcome}` : 'With a row that lacks a part', line);
+  const moved = take(mutant, true, false);
+  if (moved !== undefined) {
+    list('With the row of another place', `${line}, by that of ${moved.place}`);
+    return false;
+  }
+  const lacking = take(mutant, false, true) !== undefined;
+  list(lacking ? 'With a row that lacks a part' : `Without a row, ${mutant.outcome}`, line);
+  return true;
 });
 
-process.stdout.write(`${mutants.size} mutants, ${open.length} that need a row, ${left} unanswered\n`);
+process.stdout.write(`${mutants.size} mutants, ${open.length} that need a row, ${left.length} unanswered\n`);
 for (const [name, found] of lists) process.stdout.write(`\n${name}:\n${found.join('\n')}\n`);
-process.exitCode = left === 0 ? 0 : 1;
+process.exitCode = left.length === 0 ? 0 : 1;
