@@ -81,8 +81,8 @@ Around the areas' directories, the root of the repository holds:
 | `about.toml`, `about.hbs` | The settings and the form of the license notices that an installer carries (CODE-12) |
 | `advisories.json` | The advisories that don't touch the app, each with its reason (SEC-12) |
 | `package.json`, `package-lock.json` | The window's packages, and their lock file (CODE-01) |
-| `tsconfig.json`, `vite.config.ts`, `biome.json` | The settings of the TypeScript compiler, of the window's build and its tests, and of the window's formatter and linter |
-| `docs/`, `README.md`, `CLAUDE.md`, `SECURITY.md`, `CHANGELOG.md`, `.claude/` | The documents (DOC-05) |
+| `tsconfig.json`, `vite.config.ts`, `biome.json` | The settings of the TypeScript compiler, of the window's build and its tests, and of the window's formatter and linter. The compiler, the formatter and the linter read the program of `.claude/` too |
+| `docs/`, `README.md`, `CLAUDE.md`, `SECURITY.md`, `CHANGELOG.md`, `.claude/` | The documents (DOC-05), and in `.claude/` the program that the review's skill has a working session run (ADR-0074) |
 | `.github/` | CI's workflow, and the action that sets a runner up |
 | `.gitattributes`, `.gitignore` | How git checks the files out, and what it leaves out of the repository |
 

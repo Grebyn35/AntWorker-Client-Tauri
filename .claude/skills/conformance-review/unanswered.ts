@@ -4,17 +4,19 @@
 //   git log --format=%B <from>..<to> | node .claude/skills/conformance-review/unanswered.ts <report>...
 //
 // A row is a line `- <mutant> | <yes, no or look> | <why> | <what shows it>`, where `yes` has all four
-// parts, `no` the first three, and `look` the first two. `<mutant>` is what this program prints of the
-// mutant, so with no rows it prints how each row begins.
+// parts, `no` the first three, and `look` the first two at least. `<mutant>` is what this program prints
+// of the mutant, so with no rows it prints how each row begins.
 //
 // A report is the `mutation.json` that Stryker writes, the `outcomes.json` of cargo-mutants, or what
-// `cargo mutants --list --json` prints, whose mutants need a row until an outcome of theirs is read. The
-// reports are those of one run over one version of the code, in the order in which they were made. The
-// last that holds a mutant counts, and a mutant that outlasted its time in two of them needs no row. The
-// row of a mutant may give another line and column than the report, as after a change above it. Such a
+// `cargo mutants --list --json` prints. The reports are those of one version of the code, in any order: a
+// run's, those of its shards or of each system, and those of the mutants that were made again. A mutant
+// needs no row where a test failed on it in one of them, or it didn't build in one, or it outlasted its
+// time in two. One that only a list holds was never made, so it is printed whatever its row says.
+//
+// The row of a mutant may give another line and column than the report, as after a change above it. Such a
 // row is printed, since it may have been written for another place that holds the same code.
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 
 interface Place {
   line: number;
@@ -29,7 +31,7 @@ interface Mutant {
   place: string;
   /** What it changes, as its row says it. */
   change: string;
-  /** What became of it, in the report's own word. */
+  /** What became of it, in the report's own word, or {@link LISTED}. */
   outcome: string;
 }
 
@@ -49,13 +51,13 @@ interface CargoReport {
   outcomes: { scenario: string | Record<string, { name: string }>; summary: string }[];
 }
 
-/** The outcome of a mutant of a list, which no run made yet. */
+/** The outcome of a mutant in a list, which says of none what became of it. */
 const LISTED = 'Listed';
 
 /** The outcome of a mutant that outlasted its time, in either tool's report. */
 const TIMEOUT = 'Timeout';
 
-/** The outcomes of a mutant that needs no row: a test failed on it, or it doesn't build. */
+/** The outcomes of a mutant that a test failed on, or that didn't build. */
 const SETTLED = ['Killed', 'CompileError', 'CaughtMutant', 'Unviable'];
 
 /** The start of a mutant's text in a row: its path, then its line and its column. */
@@ -111,18 +113,22 @@ function read(file: string): Mutant[] {
   throw new Error(`${file} is a report of neither tool`);
 }
 
-/** Each mutant of `files`, with the outcome that counts. */
-function run(files: string[]): Mutant[] {
-  const made = new Map<string, Mutant>();
-  for (const file of new Set(files)) {
-    for (const mutant of read(file)) {
-      const before = made.get(mutant.id)?.outcome;
-      if (before !== undefined && mutant.outcome === LISTED) continue;
-      const again = before === TIMEOUT && mutant.outcome === TIMEOUT;
-      made.set(mutant.id, again ? { ...mutant, outcome: 'Killed' } : mutant);
-    }
+/** Each mutant of `files`, by its {@link Mutant.id}, as each of the files holds it. */
+function mutantsOf(files: string[]): Map<string, Mutant[]> {
+  const held = new Map<string, Mutant[]>();
+  for (const file of new Set(files.map((name) => realpathSync(name)))) {
+    for (const mutant of read(file)) held.set(mutant.id, [...(held.get(mutant.id) ?? []), mutant]);
   }
-  return [...made.values()];
+  return held;
+}
+
+/** The one mutant that `reports` hold, with its last outcome, or none where it needs no row. */
+function needing(reports: Mutant[]): Mutant[] {
+  const made = reports.filter(({ outcome }) => outcome !== LISTED);
+  const settled = made.some(({ outcome }) => SETTLED.includes(outcome));
+  const outlasted = made.filter(({ outcome }) => outcome === TIMEOUT).length;
+  if (settled || outlasted > 1) return [];
+  return (made.length > 0 ? made : reports).slice(-1);
 }
 
 interface Row {
@@ -141,14 +147,17 @@ function rowsOf(text: string): Row[] {
 
 /** Whether `answer`, what a row holds after its mutant, has each part that its first asks for. */
 function isWhole(answer: string): boolean {
-  const [, says = '', why = '', shows = ''] = answer.split(' | ').map((part) => part.trim());
+  const [, says = '', why = '', shows = ''] = answer.split(/ \|(?= |$)/).map((part) => part.trim());
   return says === 'look' || (why !== '' && (says === 'no' || (says === 'yes' && shows !== '')));
 }
 
 const files = process.argv.slice(2);
 if (files.length === 0) throw new Error('name the reports of the run');
-const mutants = run(files);
-const open = mutants.filter(({ outcome }) => !SETTLED.includes(outcome));
+const mutants = mutantsOf(files);
+const inOrder = new Intl.Collator('en', { numeric: true });
+const open = [...mutants.values()]
+  .flatMap(needing)
+  .sort((a, b) => inOrder.compare(`${a.path} ${a.place}`, `${b.path} ${b.place}`));
 const rows = rowsOf(readFileSync(0, 'utf8'));
 const lists = new Map<string, string[]>();
 const list = (name: string, line: string) => lists.set(name, [...(lists.get(name) ?? []), line]);
@@ -169,14 +178,15 @@ let left = 0;
 open.forEach((mutant, at) => {
   const line = `- ${mutant.path} ${mutant.place} ${mutant.change}`;
   const row = own[at] ?? take(mutant, false);
-  if (row !== undefined && isWhole(row.rest.slice(mutant.change.length))) {
+  if (row !== undefined && mutant.outcome !== LISTED && isWhole(row.rest.slice(mutant.change.length))) {
     if (own[at] === undefined) list('With the row of another place', `${line}, by that of ${row.place}`);
     return;
   }
   left += 1;
-  list(row === undefined ? `Without a row, ${mutant.outcome}` : 'With a row that lacks a part', line);
+  if (mutant.outcome === LISTED) list('Never made', line);
+  else list(row === undefined ? `Without a row, ${mutant.outcome}` : 'With a row that lacks a part', line);
 });
 
-process.stdout.write(`${mutants.length} mutants, ${open.length} that need a row, ${left} unanswered\n`);
+process.stdout.write(`${mutants.size} mutants, ${open.length} that need a row, ${left} unanswered\n`);
 for (const [name, found] of lists) process.stdout.write(`\n${name}:\n${found.join('\n')}\n`);
 process.exitCode = left === 0 ? 0 : 1;
