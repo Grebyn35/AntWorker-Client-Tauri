@@ -45,7 +45,7 @@ These are the only documents:
 - `docs/adr/`: decision records.
 - `docs/operations/`: the tasks and CI, releases, how an installed app updates, the threat model, and the map of the security bar's requirements (SEC-16).
 - `docs/guides/`: starting a product from the template, and adding an area.
-- `.claude/`: the Claude Code agent and skill definitions, including the conformance reviewer.
+- `.claude/`: the Claude Code agent and skill definitions, including the conformance reviewer, with the program that the review's skill has a working session run (ADR-0074).
 - `design/`: the design's export and the kit that its boards are built from, each as its tool wrote it, with the license texts of what the kit is made of, and `design/README.md`, which says what each is, what the export lacks, and which license covers which part (ADR-0011).
 
 [The plan](../plan.md) says which step writes each of these that the repository doesn't hold yet. The files of `design/export/`, `design/kit/` and `design/licenses/` are a reference and others' texts, which the other rules of this file don't bind, and so are the license texts that the installers carry (CODE-12). The copy of the contract, the list of what the client leaves unused of it (ADR-0002), the list of the advisories that don't touch the app (SEC-12), and the list of the files that the `.AppImage` may carry but the app's own (CODE-11) are data that a check reads and no documents, and these rules don't bind them either. A new kind of document needs a rule change.

@@ -20,5 +20,5 @@
     "skipLibCheck": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["src", "tests/window", "tests/kit", "vite.config.ts"]
+  "include": ["src", "tests/window", "tests/kit", ".claude/skills", "vite.config.ts"]
 }
