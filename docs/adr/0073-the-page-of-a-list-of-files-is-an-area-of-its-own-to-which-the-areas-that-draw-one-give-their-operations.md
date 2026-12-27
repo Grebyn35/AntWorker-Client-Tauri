@@ -6,7 +6,7 @@ Two areas show a person a list of files: `workspace_files`, those of the open wo
 
 What held before this decision:
 
-- `workspace_files` was built whole, before `your_files`. Six files of its code, of 1241 lines, held the page: the list with its search, its live rows, its table, and the upload, the download and the deletion of a file. Of those lines, 45 of code name the workspace, one of its operations or the person's permission there. What else in them depends on whose the files are is the column `Added by`, which a workspace's files alone have, and the words that name the files, such as the page's title.
+- `workspace_files` was built whole, before `your_files`. Six files of its code, of 1241 lines, held the page: the list with its search, its live rows, its table, and the upload, the download and the deletion of a file. Of those lines, 46 of code name the workspace, as the paths of its operations do, or ask what the person may do there. What else in them depends on whose the files are is the column `Added by`, which a workspace's files alone have, and the words that name the files, such as the page's title.
 - The review of the area and of `members` read both in one group. It took six passes there, and made 47 findings, 35 of them `must-fix`.
 - ARCH-11 lets neither of the two areas use the other.
 - `shell` holds what every list draws alike (ADR-0060), and the transfers of files, with the dialog of an upload and what a list draws of a transfer (ADR-0070).

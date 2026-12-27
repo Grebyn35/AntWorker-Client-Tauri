@@ -50,6 +50,15 @@ async function deletingTheReport(...replies: Reply[]): Promise<StandInShell> {
   return shell;
 }
 
+/** The list whose person confirmed the deletion of the report, which waits, and whose confirmation went as they may delete no file any more. */
+async function deletingTheReportWithNoPermissionLeft(): Promise<StandInShell> {
+  const shell = await deletingTheReport({ kind: 'waits' });
+  await confirmTheDeletion();
+  letsThem({ delete: false });
+  await waitFor(() => expect(confirmation()).toBeNull());
+  return shell;
+}
+
 test('file_list_019_a_private_files_row_has_the_menu_of_its_actions_only_where_the_person_may_delete_the_files', async () => {
   await filesOfTwo();
   const menu = await openMenuOf(OWN_REPORT);
@@ -277,16 +286,58 @@ test('file_list_022_a_refusal_that_comes_once_the_page_has_gone_is_said_by_a_toa
   expect(within(toastOf("Couldn't delete the file")).getByText(/quote reference 4bf92f/)).toBeDefined();
 });
 
-test('file_list_022_a_refusal_that_comes_once_the_person_may_delete_no_file_any_more_is_said_by_a_toast', async () => {
-  const shell = await deletingTheReport({ kind: 'waits' });
-  await confirmTheDeletion();
-  letsThem({ delete: false });
-  await waitFor(() => expect(confirmation()).toBeNull());
+test('file_list_022_an_undocumented_answer_that_comes_once_the_person_may_delete_no_file_any_more_is_said_by_a_toast', async () => {
+  const shell = await deletingTheReportWithNoPermissionLeft();
+
+  await act(async () => shell.answerWaiting(DELETE_OWN, { kind: 'undocumented' }));
+
+  const said = within(toastOf("Couldn't delete the file"));
+  expect(said.getByText('Nothing was changed. Try again.')).toBeDefined();
+  expect(rowOf(OWN_REPORT)).toBeDefined();
+});
+
+/** Opens the confirmation of the report's deletion again, while that is under way, after the permission went and came back. */
+async function asksAgainMeanwhile(): Promise<StandInShell> {
+  const shell = await deletingTheReportWithNoPermissionLeft();
+  letsThem({});
+  await askToDelete(OWN_REPORT);
+  expectWorking(confirmationsButton('Delete file'), true);
+  return shell;
+}
+
+test('file_list_022_a_refusal_that_comes_once_the_person_asked_to_delete_the_same_file_again_is_said_there', async () => {
+  const shell = await asksAgainMeanwhile();
 
   await act(async () => shell.answerWaiting(DELETE_OWN, INTERNAL_ERROR));
 
-  expect(within(toastOf("Couldn't delete the file")).getByText(/quote reference 4bf92f/)).toBeDefined();
-  expect(rowOf(OWN_REPORT)).toBeDefined();
+  const said = within(confirmation() as HTMLElement).getByRole('alert');
+  expect(said.textContent).toMatch(/^Couldn't delete Q3 report\.pdf\./);
+  expectWorking(confirmationsButton('Delete file'), false);
+});
+
+test('file_list_022_too_many_requests_once_the_person_asked_to_delete_the_same_file_again_have_its_button_wait', async () => {
+  const shell = await asksAgainMeanwhile();
+
+  await act(async () => shell.answerWaiting(DELETE_OWN, TOO_MANY));
+
+  expectWaiting(confirmationsButton('Delete file'), true);
+  expect(waitLine().textContent).toMatch(/^Too many tries\./);
+});
+
+test('file_list_020_a_press_of_delete_file_as_the_confirmation_fades_out_sends_nothing', async () => {
+  const cancels = (): Promise<void> => userEvent.click(confirmationsButton('Cancel'));
+  const mayDeleteNone = async (): Promise<void> => letsThem({ delete: false });
+  for (const closes of [cancels, mayDeleteNone]) {
+    const shell = await deletingTheReport(DELETED);
+    const pressed = confirmationsButton('Delete file');
+
+    const endTheFade = await closedFading(closes);
+    await userEvent.click(pressed);
+    await endTheFade();
+
+    expect(shell.requestsOf(DELETE_OWN)).toEqual([]);
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('file_list_022_too_many_requests_and_no_answer_once_the_page_has_gone_are_said_by_a_toast', async () => {
@@ -306,11 +357,8 @@ test('file_list_022_too_many_requests_and_no_answer_once_the_page_has_gone_are_s
 });
 
 test('file_list_020_the_answer_to_the_deletion_of_a_file_leaves_the_confirmation_of_another_open', async () => {
-  const shell = await deletingTheReport({ kind: 'waits' });
+  const shell = await deletingTheReportWithNoPermissionLeft();
   reduceMotion();
-  await confirmTheDeletion();
-  letsThem({ delete: false });
-  await waitFor(() => expect(confirmation()).toBeNull());
   letsThem({});
   const asked = await askToDelete(OWN_LOGO);
 

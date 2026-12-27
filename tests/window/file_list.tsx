@@ -232,19 +232,24 @@ function Files({ may: first = {}, column = false }: OfThePage) {
   );
 }
 
-/** What has the page that is drawn go. */
-let leave: () => void = () => undefined;
+/** What has the page that is drawn go, or come back. */
+let show: (page: 'files' | 'another') => void = () => undefined;
 
 /** Has the person leave the page of the list of files, as for another page of the window's frame. */
 export function leavesThePage(): void {
-  act(() => leave());
+  act(() => show('another'));
 }
 
-/** The page of a list of files, or another page once the person left it ({@link leavesThePage}). */
+/** Has the person come back to the page of the list of files, which they left ({@link leavesThePage}). */
+export function comesBackToThePage(): void {
+  act(() => show('files'));
+}
+
+/** The page of a list of files, or another page while the person has left it ({@link leavesThePage}). */
 function Pages(of: OfThePage) {
-  const [left, setLeft] = useState(false);
-  leave = () => setLeft(true);
-  return left ? <h1>Another page</h1> : <Files {...of} />;
+  const [page, setPage] = useState<'files' | 'another'>('files');
+  show = setPage;
+  return page === 'files' ? <Files {...of} /> : <h1>Another page</h1>;
 }
 
 /** Draws the page of the list of files that `of` says, as {@link ownFilesDrawn} draws one. */

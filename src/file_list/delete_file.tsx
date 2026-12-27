@@ -1,7 +1,7 @@
 // The confirmation that deletes a file of a list, `Dlg-06-Confirmations.dc.html` (FILE_LIST-020 to
 // FILE_LIST-022).
 
-import { type ReactNode, type RefObject, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { AlertDialog, Button, Icons } from '../components';
 import {
   FailureLine,
@@ -37,7 +37,7 @@ interface Deletion {
 interface Does {
   /** What is lost with a private file. */
   readonly privateLine: string;
-  /** Takes a file that is gone, as its confirmation closes. */
+  /** Takes a file that is gone, once its deletion was answered. */
   readonly onDeleted: (file: ListedFile) => void;
   /** Gives focus to the list's first control, as the confirmation closes of a file whose menu has gone. */
   readonly giveFocus: () => void;
@@ -90,10 +90,25 @@ interface ConfirmationProps {
   readonly onDeleted: () => void;
 }
 
-/** The confirmation of the deletion of `file`, which stays open while the API is asked, and once it refuses. */
-function Confirmation({ isOpen, onClose, onDeleted, ...question }: ConfirmationProps) {
+/**
+ * The confirmation of the deletion of `file`, which the person can't close while the API is asked, and
+ * which stays open once it refuses. It may go meanwhile, with the page or with what the person may do.
+ */
+function Confirmation({ file, privateLine, deleteFile, isOpen, onClose, onDeleted }: ConfirmationProps) {
+  // Held here, and not by the question, which goes as the confirmation closes: the person may ask about
+  // the same file again before the API answers.
   const [working, setWorking] = useState(false);
-  // Read as the API answers: the page, or what the person may do, may have gone meanwhile, and the confirmation with it.
+  const [failure, setFailure] = useState<LineFailure | null>(null);
+  const [until, waitOn] = useWait();
+  const [wasOpen, setWasOpen] = useState(isOpen);
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) {
+      // The line of a failure went with the confirmation as it closed.
+      setFailure(null);
+    }
+  }
+  // Read as a button is pressed, and as the API answers.
   const open = useRef(false);
   useLayoutEffect(() => {
     open.current = isOpen;
@@ -107,6 +122,30 @@ function Confirmation({ isOpen, onClose, onDeleted, ...question }: ConfirmationP
     }
     onDeleted();
   };
+  const failed = (failure: SendFailure): void => {
+    if (failure.kind === 'refusal' && failure.code === 'files.not_found') {
+      // Someone else deleted it meanwhile, so what the person asked for holds.
+      deleted();
+      return;
+    }
+    setWorking(false);
+    if (failure.kind === 'no_answer' || !open.current) {
+      // A toast stays past the page, and past the workspace whose file it was, so it names no file (ARCH-13).
+      toastFailure(say.couldntDeleteTheFile, failure);
+    } else if (!waitOn(failure)) {
+      setFailure(failure);
+    }
+  };
+  const press = (): void => {
+    if (!open.current) {
+      // The confirmation fades out, closed by the person or gone with what they may do.
+      return;
+    }
+    setWorking(true);
+    setFailure(null);
+    // Once the file is gone, the button goes on working as the confirmation fades out.
+    deleteFile(file.id).then(deleted, failed);
+  };
   return (
     <AlertDialog.Backdrop
       isOpen={isOpen}
@@ -119,45 +158,30 @@ function Confirmation({ isOpen, onClose, onDeleted, ...question }: ConfirmationP
     >
       <AlertDialog.Container>
         <AlertDialog.Dialog>
-          <Question {...question} open={open} working={working} onWorking={setWorking} onDeleted={deleted} />
+          <Question
+            file={file}
+            privateLine={privateLine}
+            working={working}
+            failure={failure}
+            until={until}
+            onPress={press}
+          />
         </AlertDialog.Dialog>
       </AlertDialog.Container>
     </AlertDialog.Backdrop>
   );
 }
 
-/** What the question takes: whether the confirmation is open now, and whether its request is under way, which the confirmation's Esc reads, with what tells it so. */
-interface QuestionProps extends Omit<ConfirmationProps, 'isOpen' | 'onClose'> {
-  readonly open: RefObject<boolean>;
+/** What the question takes: whether its request is under way, how the last one failed, and until when its button waits. */
+interface QuestionProps extends Pick<ConfirmationProps, 'file' | 'privateLine'> {
   readonly working: boolean;
-  readonly onWorking: (working: boolean) => void;
+  readonly failure: LineFailure | null;
+  readonly until: Date | null;
+  readonly onPress: () => void;
 }
 
 /** What is asked: which file goes, what is lost with it, and the two buttons, with the line of a failure over them. */
-function Question({ file, privateLine, deleteFile, open, working, onWorking, onDeleted }: QuestionProps) {
-  const [failure, setFailure] = useState<LineFailure | null>(null);
-  const [until, waitOn] = useWait();
-  const title = say.couldntDelete(file.name);
-  const failed = (failure: SendFailure): void => {
-    if (failure.kind === 'refusal' && failure.code === 'files.not_found') {
-      // Someone else deleted it meanwhile, so what the person asked for holds.
-      onDeleted();
-      return;
-    }
-    onWorking(false);
-    if (failure.kind === 'no_answer' || !open.current) {
-      // A toast stays past the page, and past the workspace whose file it was, so it names no file (ARCH-13).
-      toastFailure(say.couldntDeleteTheFile, failure);
-    } else if (!waitOn(failure)) {
-      setFailure(failure);
-    }
-  };
-  const press = (): void => {
-    onWorking(true);
-    setFailure(null);
-    // Once the file is gone, the button goes on working, so that it takes no press as the confirmation fades out.
-    deleteFile(file.id).then(onDeleted, failed);
-  };
+function Question({ file, privateLine, working, failure, until, onPress }: QuestionProps) {
   return (
     <>
       <AlertDialog.Header>
@@ -173,13 +197,13 @@ function Question({ file, privateLine, deleteFile, open, working, onWorking, onD
           {file.visibility === 'public' ? say.linkStopsWorking : privateLine}
         </p>
         {until === null ? null : <WaitLine until={until} words={say.tooManyTriesYouCan} />}
-        {failure === null ? null : <FailureLine title={title} failure={failure} />}
+        {failure === null ? null : <FailureLine title={say.couldntDelete(file.name)} failure={failure} />}
       </AlertDialog.Body>
       <AlertDialog.Footer>
         <Button slot="close" variant="secondary" isDisabled={working} autoFocus>
           {say.cancel}
         </Button>
-        <Button variant="danger" isPending={working} isWaiting={until !== null} onPress={press}>
+        <Button variant="danger" isPending={working} isWaiting={until !== null} onPress={onPress}>
           {say.deleteFile}
         </Button>
       </AlertDialog.Footer>

@@ -2,7 +2,9 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
-import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { GONE } from '../../tests/window/answers';
+import { holdsDownloads, PLACE } from '../../tests/window/downloads';
+import { settled } from '../../tests/window/draw';
 import {
   askToDelete,
   confirmation,
@@ -201,6 +203,19 @@ test('workspace_files_025_a_member_downloads_a_file_of_the_workspace', async () 
   });
 });
 
+test('workspace_files_025_a_download_that_is_refused_with_a_general_not_found_leaves_the_files_row', async () => {
+  const shell = await filesOfTwo();
+  reduceMotion();
+  shell.replies(BY_ID, workspaceRead(ACME_WITH_FILES));
+  const ends = holdsDownloads(shell, PLACE);
+  await userEvent.click(screen.getByRole('button', { name: 'Download Q3 report.pdf' }));
+
+  await ends.failed(0, { ...GONE, errors: [], trace_id: '0'.repeat(32) });
+
+  expect(await screen.findByText("Couldn't download Q3 report.pdf")).toBeDefined();
+  expect(filesNow()).toEqual(['Q3 report.pdf', 'logo.png']);
+});
+
 test('workspace_files_026_the_menu_of_a_public_file_copies_the_link_that_the_api_gave_it_for_a_member_too', async () => {
   const shell = await filesDrawnFor({ workspace: ACME_AS_A_MEMBER }, filesRead(LOGO));
   await filesShown(1);
@@ -220,7 +235,6 @@ test('workspace_files_014_the_menus_of_the_files_have_the_row_delete_only_while_
 
   await waitFor(() => expect(menuButtonOf(REPORT)).not.toBeNull());
   expect(rowsOfMenu(await openMenuOf(REPORT))).toEqual(['Delete']);
-  undrawAndRemoveStandInShell();
 });
 
 test('workspace_files_015_the_confirmation_says_for_whom_a_private_file_is_deleted_and_delete_file_deletes_it', async () => {

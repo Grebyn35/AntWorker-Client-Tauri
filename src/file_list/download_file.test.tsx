@@ -5,12 +5,14 @@ import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { tabTo } from '../../tests/window/controls';
 import { comes, downloadsOf, type Ends, holdsDownloads, PLACE } from '../../tests/window/downloads';
 import {
+  comesBackToThePage,
   filesDrawnFor,
   filesNow,
   filesOf,
   filesOfTwo,
   filesShown,
   inCapitals,
+  leavesThePage,
   menuButtonOf,
   NO_SUCH_FILE,
   OWN_CONTENT,
@@ -119,6 +121,17 @@ test('file_list_017_a_file_of_which_the_api_says_that_it_is_gone_leaves_the_list
   await ends.failed(0, { ...NO_SUCH_FILE, errors: [], trace_id: '0'.repeat(32) });
 
   expect(toastOf("Couldn't download Q3 report.pdf")).toBeDefined();
+  expect(filesNow()).toEqual(['logo.png']);
+});
+
+test('file_list_017_where_the_page_was_left_and_opened_again_meanwhile_the_row_of_a_file_that_is_gone_goes_too', async () => {
+  const { ends } = await downloadingTheReport();
+  leavesThePage();
+  comesBackToThePage();
+  await filesShown(2);
+
+  await ends.failed(0, { ...NO_SUCH_FILE, errors: [], trace_id: '0'.repeat(32) });
+
   expect(filesNow()).toEqual(['logo.png']);
 });
 

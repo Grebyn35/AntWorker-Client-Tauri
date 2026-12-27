@@ -26,6 +26,7 @@ import {
   uploads,
 } from '../../tests/window/file_list';
 import { toastOf } from '../../tests/window/page';
+import type { Reply } from '../../tests/window/shell';
 
 test('file_list_023_a_read_of_a_file_that_is_answered_or_refused_once_the_page_has_gone_reads_nothing_more', async () => {
   for (const answer of [fileRead(OWN_PLAN), NO_SUCH_FILE]) {
@@ -56,17 +57,29 @@ test('file_list_023_an_upload_that_is_answered_once_the_page_has_gone_reads_noth
   expect(shell.requestsOf(OWN_FILES)).toHaveLength(1);
 });
 
-test('file_list_023_a_deletion_that_is_answered_once_the_page_has_gone_is_said_all_the_same', async () => {
+/**
+ * Has the person leave the page while the deletion of the report is under way, answers it with `answer`,
+ * and moves the clock past the time in which the row would go, whose list has gone.
+ */
+async function deletionAnsweredOnceThePageHasGone(answer: Exclude<Reply, { kind: 'waits' }>): Promise<void> {
   const shell = await filesOfTwo();
   shell.replies(DELETE_OWN, { kind: 'waits' });
   await askToDelete(OWN_REPORT);
   await confirmTheDeletion();
   leavesThePage();
   vi.useFakeTimers();
-
-  await act(async () => shell.answerWaiting(DELETE_OWN, DELETED));
-  // The row that showed would go by now, whose list has gone.
+  await act(async () => shell.answerWaiting(DELETE_OWN, answer));
   moveClock(400);
+}
+
+test('file_list_023_a_deletion_that_is_answered_once_the_page_has_gone_is_said_all_the_same', async () => {
+  await deletionAnsweredOnceThePageHasGone(DELETED);
+
+  expect(toastOf('File deleted')).toBeDefined();
+});
+
+test('file_list_023_a_deletion_of_a_file_that_someone_else_deleted_is_said_so_too_once_the_page_has_gone', async () => {
+  await deletionAnsweredOnceThePageHasGone(NO_SUCH_FILE);
 
   expect(toastOf('File deleted')).toBeDefined();
 });

@@ -1,7 +1,7 @@
 // The files of a list as its page reads and holds them (ARCH-13): the pages of the list, and what
 // the frames of the stream change of it, row by row, as they arrive (FILE_LIST-006 to
 // FILE_LIST-010). A file never changes, and one that was deleted never comes back, so what is held of
-// one beside its row is that it was read, or that it is gone.
+// one beside its row is that a read of it is under way, what one answered, or that it is gone.
 
 import { useLayoutEffect, useState } from 'react';
 import type { Frame, UserFile } from '../contract';
