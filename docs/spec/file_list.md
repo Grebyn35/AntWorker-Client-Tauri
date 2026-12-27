@@ -72,6 +72,12 @@ The page of a list of files ([the plan](../plan.md#the-areas)), which `workspace
 | FILE_LIST-021 | A press of the confirmation's `Delete file` has the files' area delete the file. While that is under way, the button works, `Cancel` is disabled, and Esc closes nothing. Once it is answered with 204, or refused with `files.not_found`, since it was deleted meanwhile, the confirmation closes, whose button sends nothing more as it fades out, the toast `File deleted` shows (SHELL-065), the file's row goes, as FILE_LIST-007 has a row go, and focus is on the search field once it has | UI-05, UI-06, UI-07, UI-10 | `file_list_021_` |
 | FILE_LIST-022 | Where the deletion ends with another refusal, or with an answer that the copy of the contract doesn't document, the confirmation stays open, with the line of SHELL-066 above its buttons, which starts `Couldn't delete Q3 report.pdf`, until the next press of `Delete file` or the confirmation's end, and the row stays. Where it ends with a refusal of `request.rate_limited` that holds a `Retry-After`, a line there says when the person can try again, in the words `Too many tries. You can try again in 12 minutes.`, and `Delete file` waits until then (COMPONENTS-040). Where it ends with no answer, SHELL-060's toast shows | UI-05, UI-06, ARCH-05 | `file_list_022_` |
 
+### A page that has gone
+
+| ID | Behavior | Rules | Test prefix |
+|---|---|---|---|
+| FILE_LIST-023 | Where the page has gone before a read of a file, an upload or a deletion that it began is answered, as where the person opened another page, the answer has nothing more read, and no error comes of it (SHELL-010). The toast `File deleted` of such a deletion shows all the same (FILE_LIST-021) | ARCH-13, UI-05 | `file_list_023_` |
+
 ## Design
 
 **What the files' area gives** is what `FilesPage`, in `src/file_list/page.tsx`, and `useFileList`, in `src/file_list/live.ts`, take: functions that send its operations, `null` in the place of one that the person may not send, the names of its two frames with a function that says which file of the list one names, its words, and, where it adds a column, that column's title and what a cell of it draws. So the types hold each operation to the copy of the contract where the area names it (ARCH-04). What the page reads of a file is what the contract gives of a workspace's file and of a person's own alike.

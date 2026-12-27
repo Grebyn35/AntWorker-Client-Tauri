@@ -232,9 +232,24 @@ function Files({ may: first = {}, column = false }: OfThePage) {
   );
 }
 
+/** What has the page that is drawn go. */
+let leave: () => void = () => undefined;
+
+/** Has the person leave the page of the list of files, as for another page of the window's frame. */
+export function leavesThePage(): void {
+  act(() => leave());
+}
+
+/** The page of a list of files, or another page once the person left it ({@link leavesThePage}). */
+function Pages(of: OfThePage) {
+  const [left, setLeft] = useState(false);
+  leave = () => setLeft(true);
+  return left ? <h1>Another page</h1> : <Files {...of} />;
+}
+
 /** Draws the page of the list of files that `of` says, as {@link ownFilesDrawn} draws one. */
 export function filesDrawnFor(of: OfThePage, ...replies: Reply[]): Promise<StandInShell> {
-  return ownFilesDrawn(<Files {...of} />, ...replies);
+  return ownFilesDrawn(<Pages {...of} />, ...replies);
 }
 
 /** Draws the page of a list of files, on which the person may do everything. */
