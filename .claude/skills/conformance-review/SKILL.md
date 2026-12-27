@@ -23,7 +23,10 @@ The caller states the scope. Without one, ask the owner.
    - For the shell's code, probe on CI's runners: push a branch `probe/<name>` from `main`, which adds one workflow, run on a push of that branch, whose jobs each run on Ubuntu, after the repository's `./.github/actions/setup`: `cargo install --locked cargo-mutants --version 27.1.0`, then `cargo run --locked --package xtask -- in-session cargo mutants --package client --in-place --no-shuffle --shard <k>/<n> -- -- --include-ignored --test-threads=1`, which runs the tests of `just device-test` too, in the session that they need (ADR-0059), with `--file` and the path of each file of the scope, and keep each shard's `mutants.out` as an artifact. `in-session` exits with 1 whatever status but 0 cargo-mutants ends with, as it does where a mutant failed no test, so the job reads the lists of `mutants.out` for its conclusion: it fails where they hold no mutant, or fewer than `mutants.json`. Choose `n` so that each shard's job ends within 6 hours: a mutant that outlasts its bound takes the whole bound, which cargo-mutants sets from its run of the code as it is (`Auto-set test timeout` in `debug.log`), minutes for each, and a shard can hold tens of them, those of the log and of the session's tokens above all. The shards' jobs share the jobs that the account runs at once with `main`'s CI, whose run waits while the shards hold them all.
    - Make each mutant in code that Ubuntu doesn't compile, which it lists as one that failed no test, on a runner of a system that compiles it, `windows-2025` or `macos-15`, with the same command but for `cargo run --locked --package xtask -- in-session`, since the session is for Linux alone.
    - Read the shards' artifacts: `missed.txt` lists the mutants that failed no test, and `timeout.txt` those that outlasted their time. A shard that stopped at the job's bound has an outcome in its `outcomes.json` for each mutant that it finished, and none for the others of its `mutants.json`. A run of the mutants of `timeout.txt`, and of those that a stopped shard never ran, alone, each named by a `--re` of its whole name from `^` to `$`, with `--timeout` at twice the longest bound that the first run printed, makes them again; `cargo mutants --list` with the same arguments shows which it makes, since cargo-mutants 27.1.0 lists the deletion of a field from a struct's expression whatever `--re` and `--exclude-re` say. In a checkout that held a run with `--in-place` before, `touch` the shell's sources first: the build can still hold that run's last mutant, and a test then fails on the code as it is. Delete the branch once its run is read.
-   - Probe again each file whose code or tests the resolutions changed, until each mutant that no test fails on is one of which a commit's message says that no outcome can show it, or names the app test that fails on it (ADR-0059).
+   - Probe again each file whose code or tests the resolutions changed, until each mutant that no test fails on is one of these:
+     - one of which a commit's message says that no outcome can show it;
+     - one of which a commit's message names the app test that fails on it (ADR-0059);
+     - one that no test can show, though it would be a defect, of which the code, or its spec's Design, says what would go wrong (DOC-03).
 4. List what reviewers don't report again: each open issue of known work, of built code that doesn't follow a rule yet, of a proposal that waits, and of a decision that is open, with the findings it covers.
 5. For a scope that no one agent holds, set its groups: sets of its files, each file in one group, each of a size that one agent reads whole. Check with a script over the tracked files that each file of the scope is in one group. The README's "When the review stops" then applies to each group by itself.
 6. Open the review's issue, as the README's "Passes" says: the scope, each file left out with its reason, and the groups that step 5 set, each with its files.
@@ -62,12 +65,17 @@ The review is complete once every group has ended. Its last comment then reads `
 ## When the review is complete
 
 1. The last pass's comment reads `clean` or `stopped`. A review never ends on `next pass`.
-2. Where the scope proposes architecture decision records (ADRs), set each one's status to `Accepted.`, and the status of each ADR that one of them replaces to `Superseded by` it, in one commit (DOC-10).
-3. Report to the owner:
-   - each pass's counts;
+2. Where the scope holds the code of an area, probe the lines of that code that were written since the probe before the first pass, once the last pass is acted on (ADR-0071). It goes as step 3 of "Before the first pass" says, but for this:
+   - `git diff -U0 <commit>` gives the lines, where `<commit>` is the one whose code that probe read last. For the window's code, `mutate` names each range of them, as `"src/members/list.ts:42-57"`. For the shell's code, the branch `probe/<name>` holds the diff of `src-tauri/src/` but `src-tauri/src/contract/` as a file, which cargo-mutants takes by `--in-diff` in the place of each `--file`.
+   - No code goes on the ground that no test fails without it, since no pass reads the change.
+   - A part that no test failed on gets its test, which fails on the mutant made by hand, and no file is probed again.
+   - A comment on the review's issue says how many mutants the probe made, and each part that no test failed on.
+3. Where the scope proposes architecture decision records (ADRs), set each one's status to `Accepted.`, and the status of each ADR that one of them replaces to `Superseded by` it, in one commit (DOC-10).
+4. Report to the owner:
+   - each pass's counts, and what the probe after the last pass found;
    - each `must-fix` finding and its resolution;
    - the decisions that need the owner;
    - an estimate of the problems still unfound, from the last pass: (A + 1) × (B + 1) / (both + 1) − 1, minus the A + B − both findings made.
 
    A review that stopped without a clean pass says so plainly.
-4. Run the checks, commit and push, and watch the CI run that the push starts to its end. Then close the review's issue.
+5. Run the checks, commit and push, and watch the CI run that the push starts to its end. Then close the review's issue.

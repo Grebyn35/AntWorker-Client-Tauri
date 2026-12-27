@@ -21,7 +21,9 @@ A doc comment on an item that other files use states what the item does and its 
 
 ### DOC-03 Inline comments say only what the code can't show
 An inline comment exists only where the reader needs something the code can't express, such as an invariant, a non-obvious constraint, or why the obvious approach is wrong. A comment that restates the code is deleted.
-- Why: every comment that restates code is a second copy that drifts out of date.
+
+Where the loss of a piece of code would be a defect, and no test would fail, a comment beside it, or the Design section of its spec, says what would go wrong. What gives a look alone needs none.
+- Why: every comment that restates code is a second copy that drifts out of date, and code that no test fails without looks like code that does nothing (ADR-0071). How a screen looks is the owner's to accept (ADR-0006).
 - Check: `review`.
 
 ### DOC-04 No reviewer voice and no to-do markers
