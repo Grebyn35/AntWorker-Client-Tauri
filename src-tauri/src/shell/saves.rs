@@ -7,6 +7,8 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
 
+use tempfile::NamedTempFile;
+
 use super::device::Device;
 use super::failure::FailureKind;
 use super::lock::Held;
@@ -24,6 +26,10 @@ struct Shared {
     hand: Mutex<InHand>,
     /// Told as a file is saved no more, and as what might have ended the app has ended without that.
     changed: Condvar,
+    /// Held while a file is made beside a place and held in `hand`, and as the app ends, which so knows of
+    /// each file that is made. Async code takes `hand`, and none of it takes this, since the system may be
+    /// slow to make a file (CODE-07). It guards no value that a panic could leave in parts.
+    making: Mutex<()>,
 }
 
 /// What [`Saves`] holds.
@@ -131,12 +137,16 @@ impl Saves {
         reason = "the caller runs on the thread that ends the app (CODE-07)"
     )]
     pub fn end(&self, log: &Log) {
-        let mut hand = self.0.hand.lock().held();
-        hand.has_ended = true;
-        for copy in hand.copies.values() {
-            let removed = copy.beside.as_ref().map(std::fs::remove_file);
+        let _making = self.0.making.lock().held();
+        let made: Vec<PathBuf> = {
+            let mut hand = self.0.hand.lock().held();
+            hand.has_ended = true;
+            let copies = hand.copies.values();
+            copies.filter_map(|copy| copy.beside.clone()).collect()
+        };
+        for file in made {
             // One that took its place's name meanwhile isn't there.
-            if let Some(Err(error)) = removed
+            if let Err(error) = std::fs::remove_file(file)
                 && error.kind() != ErrorKind::NotFound
             {
                 let kind = FailureKind::of(&error.kind());
@@ -182,14 +192,10 @@ impl Saving {
         while hand.leaving > 0 {
             hand = shared.changed.wait(hand).held();
         }
-        if hand.has_ended {
-            return Ok(false);
-        }
-        // The file is made and held in one step, so that the app's end removes each that is made. No test
-        // can end the app between the two.
-        let beside = partial.beside(path)?;
-        hand.copies.entry(self.transfer).or_default().beside = Some(beside.path().to_owned());
         drop(hand);
+        let Some(beside) = self.made_beside(path)? else {
+            return Ok(false);
+        };
         let whole = partial.copied_into(beside, device)?;
         if !self.takes_place() {
             // Dropped, the file beside the place goes.
@@ -199,6 +205,26 @@ impl Saving {
         let mut hand = shared.hand.lock().held();
         hand.saved.insert(self.transfer, path.to_owned());
         Ok(true)
+    }
+
+    /// The file beside `path`, the place, into which the download is copied, which this makes, or `None` once
+    /// the app ends. It blocks its thread.
+    ///
+    /// # Errors
+    ///
+    /// Fails, with the kind of the failure, where the system doesn't let the file be made there.
+    fn made_beside(&self, path: &Path) -> Result<Option<NamedTempFile>, FailureKind> {
+        let Saves(shared) = &self.saves;
+        // The app's end waits for this lock, so that it removes each file that is made. No test can end the
+        // app between the making of the file and the step that holds it.
+        let _making = shared.making.lock().held();
+        if shared.hand.lock().held().has_ended {
+            return Ok(None);
+        }
+        let beside = Partial::beside(path)?;
+        let mut hand = shared.hand.lock().held();
+        hand.copies.entry(self.transfer).or_default().beside = Some(beside.path().to_owned());
+        Ok(Some(beside))
     }
 
     /// Holds that the file beside the place takes the place's name from here on, and gives whether it

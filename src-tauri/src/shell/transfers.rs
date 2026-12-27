@@ -63,7 +63,7 @@ pub enum OwnFailure {
     /// The file of a download can't be written on the device, of which the log has a line, or the
     /// window named a place that the person didn't choose last.
     Unwritable,
-    /// The window stopped the transfer.
+    /// The window stopped the transfer, or the app ended as a download was to be copied to its place.
     Stopped,
 }
 

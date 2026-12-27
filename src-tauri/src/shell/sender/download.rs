@@ -57,12 +57,13 @@ impl Partial {
         })
     }
 
-    /// A new file beside the place `path`, which goes unless it takes the place's name.
+    /// A new file beside the place `path`, which goes unless it takes the place's name. It may block its
+    /// thread.
     ///
     /// # Errors
     ///
     /// Fails, with the kind of the failure, where the system doesn't let the file be made there.
-    pub fn beside(&self, path: &Path) -> Result<tempfile::NamedTempFile, FailureKind> {
+    pub fn beside(path: &Path) -> Result<tempfile::NamedTempFile, FailureKind> {
         beside(path.parent().unwrap_or(path)).map_err(|error| FailureKind::of(&error.kind()))
     }
 

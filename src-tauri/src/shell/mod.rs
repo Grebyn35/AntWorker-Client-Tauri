@@ -284,6 +284,7 @@ fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R, Settings> {
             // tao 0.38.0's loop, which Tauri runs on, ends the process by `process::exit` once this
             // event is handled, by its source.
             if matches!(event, RunEvent::Exit) {
+                // Before `leave`, which writes out the log, with the line of a copy that stays.
                 app.state::<Saves>().end(&app.state::<Arc<Log>>());
                 leave(app);
             }
