@@ -202,6 +202,17 @@ test('file_list_021_where_the_api_says_that_the_file_is_gone_its_row_goes_with_n
   await waitFor(() => expect(document.activeElement).toBe(field()));
 });
 
+test('file_list_021_a_deletion_of_a_file_that_is_gone_says_no_failure_as_the_confirmation_fades_out', async () => {
+  const shell = await deletingTheReport({ kind: 'waits' });
+  await confirmTheDeletion();
+  const fading = confirmation() as HTMLElement;
+
+  const endTheFade = await closedFading(() => act(async () => shell.answerWaiting(DELETE_OWN, NO_SUCH_FILE)));
+
+  expect(within(fading).queryByRole('alert')).toBeNull();
+  await endTheFade();
+});
+
 test('file_list_021_a_file_that_someone_else_deleted_meanwhile_goes_as_one_that_the_person_deletes', async () => {
   const shell = await deletingTheReport(NO_SUCH_FILE);
   reduceMotion();
@@ -234,6 +245,7 @@ test('file_list_022_a_refusal_is_said_above_the_buttons_and_the_file_stays', asy
     expectWorking(confirmationsButton('Delete file'), false);
     await userEvent.click(confirmationsButton('Cancel'));
     await waitFor(() => expect(confirmation()).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(menuButtonOf(OWN_REPORT)));
     expect(rowOf(OWN_REPORT)).toBeDefined();
     await askToDelete(OWN_REPORT);
     expect(within(confirmation() as HTMLElement).queryByRole('alert')).toBeNull();
@@ -296,32 +308,36 @@ test('file_list_022_an_undocumented_answer_that_comes_once_the_person_may_delete
   expect(rowOf(OWN_REPORT)).toBeDefined();
 });
 
-/** Opens the confirmation of the report's deletion again, while that is under way, after the permission went and came back. */
-async function asksAgainMeanwhile(): Promise<StandInShell> {
+test('file_list_019_a_file_whose_deletion_is_under_way_offers_none_again_until_it_is_refused', async () => {
   const shell = await deletingTheReportWithNoPermissionLeft();
+
   letsThem({});
-  await askToDelete(OWN_REPORT);
-  expectWorking(confirmationsButton('Delete file'), true);
-  return shell;
-}
 
-test('file_list_022_a_refusal_that_comes_once_the_person_asked_to_delete_the_same_file_again_is_said_there', async () => {
-  const shell = await asksAgainMeanwhile();
-
+  await waitFor(() => expect(menuButtonOf(OWN_LOGO)).not.toBeNull());
+  expect(menuButtonOf(OWN_REPORT)).toBeNull();
+  // The refusal of another file's deletion says nothing of this one's.
+  shell.replies(DELETE_OWN, INTERNAL_ERROR);
+  await askToDelete(OWN_LOGO);
+  await confirmTheDeletion();
+  await within(confirmation() as HTMLElement).findByRole('alert');
+  await userEvent.click(confirmationsButton('Cancel'));
+  await waitFor(() => expect(confirmation()).toBeNull());
+  expect(menuButtonOf(OWN_REPORT)).toBeNull();
   await act(async () => shell.answerWaiting(DELETE_OWN, INTERNAL_ERROR));
-
-  const said = within(confirmation() as HTMLElement).getByRole('alert');
-  expect(said.textContent).toMatch(/^Couldn't delete Q3 report\.pdf\./);
+  await askToDelete(OWN_REPORT);
   expectWorking(confirmationsButton('Delete file'), false);
+  expect(document.activeElement).toBe(confirmationsButton('Cancel'));
 });
 
-test('file_list_022_too_many_requests_once_the_person_asked_to_delete_the_same_file_again_have_its_button_wait', async () => {
-  const shell = await asksAgainMeanwhile();
+test('file_list_019_the_row_of_a_deleted_file_offers_no_deletion_as_it_goes', async () => {
+  const shell = await deletingTheReport({ kind: 'waits' });
+  await confirmTheDeletion();
+  vi.useFakeTimers();
 
-  await act(async () => shell.answerWaiting(DELETE_OWN, TOO_MANY));
+  await act(async () => shell.answerWaiting(DELETE_OWN, DELETED));
 
-  expectWaiting(confirmationsButton('Delete file'), true);
-  expect(waitLine().textContent).toMatch(/^Too many tries\./);
+  expect(rowOf(OWN_REPORT)).toBeDefined();
+  expect(menuButtonOf(OWN_REPORT)).toBeNull();
 });
 
 test('file_list_020_a_press_of_delete_file_as_the_confirmation_fades_out_sends_nothing', async () => {
@@ -387,10 +403,12 @@ test('file_list_019_where_the_person_may_delete_no_file_any_more_a_private_files
 test('file_list_011_a_file_whose_id_the_api_gave_in_capitals_goes_once_the_person_deletes_it', async () => {
   const shell = await filesOf([inCapitals(OWN_REPORT), OWN_LOGO]);
   reduceMotion();
-  shell.replies(DELETE_OWN, DELETED);
+  shell.replies(DELETE_OWN, { kind: 'waits' });
   await askToDelete(OWN_REPORT);
 
   await confirmTheDeletion();
 
+  expectWorking(confirmationsButton('Delete file'), true);
+  await act(async () => shell.answerWaiting(DELETE_OWN, DELETED));
   await waitFor(() => expect(filesNow()).toEqual(['logo.png']));
 });

@@ -19,7 +19,7 @@ import {
   useLostFocus,
   type useUploads,
 } from '../shell';
-import { type DeleteFile, useDeletion } from './delete_file';
+import { type DeleteFile, type Deletion, useDeletion } from './delete_file';
 import { type Downloading, type RequestOfBytes, useDownloading } from './download_file';
 import { type FileList, idOf, type ListedFile } from './live';
 import { type AreaColumn, Bars, Rows } from './table';
@@ -92,7 +92,7 @@ interface PlaceProps<F extends ListedFile> extends Pick<FilesPageProps<F>, 'file
   readonly downloading: Downloading;
   readonly clearSearch: () => void;
   readonly onUpload: ((button: Element) => void) | null;
-  readonly onDelete: ((file: ListedFile, button: Element | null) => void) | null;
+  readonly deleteOf: Deletion['askOf'];
   readonly giveFocus: () => void;
   readonly focus: ListFocus;
   readonly rowFocus: LostFocus;
@@ -159,7 +159,7 @@ function noteOf<F extends ListedFile>({
  * files, over its foot (FILE_LIST-001, FILE_LIST-003, FILE_LIST-013), but where a note
  * ({@link noteOf}) has nothing to stand under, the note alone.
  */
-function Place<F extends ListedFile>({ column, downloading, onDelete, giveFocus, ...of }: PlaceProps<F>) {
+function Place<F extends ListedFile>({ column, downloading, deleteOf, giveFocus, ...of }: PlaceProps<F>) {
   const { files, words, uploads, focus, rowFocus } = of;
   const { list, rows, moving } = files;
   const read = list.shown.kind === 'rows' ? list.shown : null;
@@ -181,7 +181,7 @@ function Place<F extends ListedFile>({ column, downloading, onDelete, giveFocus,
           moving={moving}
           added={read?.added ?? null}
           addedRow={focus.addedRow}
-          onDelete={onDelete}
+          deleteOf={deleteOf}
           giveFocus={giveFocus}
           focus={rowFocus}
           foot={(read?.next_cursor ?? null) === null ? undefined : foot}
@@ -296,7 +296,7 @@ export function FilesPage<F extends ListedFile>({
           downloading={downloading}
           clearSearch={clearSearch}
           onUpload={uploading.ask}
-          onDelete={deletion.ask}
+          deleteOf={deletion.askOf}
           giveFocus={giveFocus}
           focus={focus}
           rowFocus={rowFocus}

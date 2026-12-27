@@ -1,3 +1,4 @@
+import { screen } from '@testing-library/dom';
 import { act } from 'react';
 import { expect, test, vi } from 'vitest';
 import { moveClock } from '../../tests/window/clock';
@@ -82,6 +83,7 @@ test('file_list_023_a_deletion_of_a_file_that_someone_else_deleted_is_said_so_to
   await deletionAnsweredOnceThePageHasGone(NO_SUCH_FILE);
 
   expect(toastOf('File deleted')).toBeDefined();
+  expect(screen.queryByRole('alertdialog', { name: /^Couldn't/ })).toBeNull();
 });
 
 test('file_list_023_an_upload_that_is_answered_once_the_page_has_gone_with_a_search_reads_no_list', async () => {

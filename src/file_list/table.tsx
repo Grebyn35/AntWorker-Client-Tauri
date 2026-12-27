@@ -27,6 +27,7 @@ import {
   useGivesFocusOn,
   useLosesFocus,
 } from '../shell';
+import type { Deletion } from './delete_file';
 import type { Downloading } from './download_file';
 import { idOf, type ListedFile, uploadRowOf } from './live';
 import { say } from './words';
@@ -225,8 +226,8 @@ interface RowsProps<F extends ListedFile> {
   /** The file of the row that a page of the list added, where one did, with the ref of that row. */
   readonly added: F | null;
   readonly addedRow: (row: HTMLElement | null) => void;
-  /** Asks to delete a file, by the menu that a button opened, or `null` where the person may not. */
-  readonly onDelete: ((file: ListedFile, button: Element | null) => void) | null;
+  /** What asks to delete a file, by the menu that a button opened, or `null` where the person may not. */
+  readonly deleteOf: Deletion['askOf'];
   /** Gives focus to the list's first control, as the row of an open menu goes. */
   readonly giveFocus: () => void;
   /** What holds the focus that the button of a row took with it as the row went. */
@@ -241,7 +242,13 @@ interface RowsProps<F extends ListedFile> {
  * (FILE_LIST-001, FILE_LIST-017, FILE_LIST-019).
  */
 export function Rows<F extends ListedFile>({ label, column, uploads, files, ...props }: RowsProps<F>) {
-  const { downloading, moving, added, addedRow, onDelete, giveFocus, focus, foot } = props;
+  const { downloading, moving, added, addedRow, deleteOf, giveFocus, focus, foot } = props;
+  const actionsOf = (file: F): ReactNode => {
+    const onDelete = deleteOf(file);
+    return onDelete === null && file.visibility !== 'public' ? null : (
+      <Actions file={file} onDelete={onDelete} giveFocus={giveFocus} focus={focus} />
+    );
+  };
   const fileRows = files.map((file) => (
     <Table.Row
       key={file.id}
@@ -273,16 +280,7 @@ export function Rows<F extends ListedFile>({ label, column, uploads, files, ...p
       <Table.Cell className={CELL}>
         <span className="ml-auto flex gap-0.5">
           <ButtonPlace>{downloading.buttonOf(file)}</ButtonPlace>
-          <ButtonPlace>
-            {onDelete === null && file.visibility !== 'public' ? null : (
-              <Actions
-                file={file}
-                onDelete={onDelete && ((button) => onDelete(file, button))}
-                giveFocus={giveFocus}
-                focus={focus}
-              />
-            )}
-          </ButtonPlace>
+          <ButtonPlace>{actionsOf(file)}</ButtonPlace>
         </span>
       </Table.Cell>
     </Table.Row>

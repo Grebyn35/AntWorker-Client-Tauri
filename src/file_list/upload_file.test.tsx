@@ -283,11 +283,14 @@ test('file_list_011_a_file_that_was_deleted_before_its_upload_was_answered_with_
 });
 
 test('file_list_014_an_answer_that_comes_before_the_search_was_read_has_the_first_page_read_with_the_words_of_the_field', async () => {
-  const shell = await uploadingToTheList(ownRead(OWN_PLAN));
+  const shell = await uploadingToTheList({ kind: 'waits' });
   await typeInWhileTheSearchWaits(field(), 'plan');
 
   await thePlanIsUploaded(shell);
 
+  // No row of the file comes among those that were read with no search.
+  expect(filesNow()).toEqual(['Q3 report.pdf', 'logo.png']);
+  await act(async () => shell.answerWaiting(OWN_FILES, ownRead(OWN_PLAN)));
   await waitFor(() => expect(filesNow()).toEqual(['plan.pdf']));
   expect(shell.requestsOf(OWN_FILES).slice(1)).toEqual([ownAsked({ search: 'plan' })]);
 });
@@ -304,6 +307,18 @@ test('file_list_014_while_the_search_field_holds_words_the_first_page_is_read_ag
     ownAsked({ search: 'p' }),
     ownAsked({ search: 'p' }),
   ]);
+});
+
+test('file_list_015_each_file_that_was_refused_has_its_notice', async () => {
+  const shell = await filesOfTwo();
+  shell.replies(UPLOAD_OWN, { kind: 'refusal', status: 422, code: 'files.unsupported_type' });
+
+  await uploads(shell, 0, PLAN_PICKED);
+  await screen.findByText('plan.pdf was not added');
+  await uploads(shell, 0, SETUP);
+
+  expect(await screen.findByText('setup.exe was not added')).toBeDefined();
+  expect(screen.getByText('plan.pdf was not added')).toBeDefined();
 });
 
 test('file_list_015_the_notice_of_a_refused_file_stands_between_the_search_field_and_the_list_until_it_is_dismissed', async () => {
