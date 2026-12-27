@@ -48,11 +48,11 @@ test('components_021_left_on_the_first_option_moves_to_the_last_and_right_on_the
   expectOnAndChosen('Day');
 });
 
-test('components_021_right_and_left_scroll_no_page', () => {
+test('components_021_at_right_and_left_the_webview_does_nothing_by_itself', () => {
   draw(<Range />);
   const option = screen.getByRole('tab', { name: 'Week' });
 
-  // Each gives whether the control let the webview scroll, as it does by itself at the key.
+  // Each gives whether the control let the webview do what it does by itself at the key.
   expect(fireEvent.keyDown(option, { key: 'ArrowRight' })).toBe(false);
   expect(fireEvent.keyDown(option, { key: 'ArrowLeft' })).toBe(false);
 });
