@@ -1,24 +1,60 @@
-// The files of a workspace as the page Files reads and holds them (ARCH-13): the pages of the list,
-// and what the frames of the stream change of it, row by row, as they arrive (WORKSPACE_FILES-008 to
-// WORKSPACE_FILES-012). A file never changes, and one that was deleted never comes back, so what is
-// held of one beside its row is that it was read, or that it is gone.
+// The files of a list as its page reads and holds them (ARCH-13): the pages of the list, and what
+// the frames of the stream change of it, row by row, as they arrive (FILE_LIST-006 to
+// FILE_LIST-010). A file never changes, and one that was deleted never comes back, so what is held of
+// one beside its row is that it was read, or that it is gone.
 
-import type { File, Frame } from '../contract';
-import { type List, type ListPage, type Moving, RowMoves, type SendFailure, send } from '../shell';
+import { useLayoutEffect, useState } from 'react';
+import type { Frame, UserFile } from '../contract';
+import { type List, type ListPage, type Moving, RowMoves, type SendFailure, useList } from '../shell';
+import { useFrames } from '../startup';
 
-/** The operation that reads the files of a workspace. */
-export const FILES = 'GET /v1/workspaces/{workspace_id}/files';
+/** What a list shows of a file, which the contract gives of a person's own file and of a workspace's alike. */
+export type ListedFile = Pick<
+  UserFile,
+  'id' | 'name' | 'size_bytes' | 'visibility' | 'content_url' | 'created_at'
+>;
 
-/** How many files a page of the list holds: the contract's default for `limit`. */
+/** What a page of a list of files is asked for with, as each operation that lists files takes it. */
+interface PageQuery {
+  readonly limit: number;
+  readonly search?: string;
+  readonly cursor?: string;
+}
+
+/** How an area reads its files. Each function rejects with a {@link SendFailure}. */
+export interface FileReads<F extends ListedFile> {
+  /** Reads a page of the files, the latest uploaded first. */
+  readonly page: (query: PageQuery) => Promise<{ readonly body: ListPage<F> }>;
+  /** Reads the file whose ID is `id`. */
+  readonly file: (id: string) => Promise<{ readonly body: F }>;
+}
+
+/** The frames that name the files of an area. */
+export interface FileFrames {
+  /** The name of the frame that says that a file was uploaded. */
+  readonly uploaded: Frame['event'];
+  /** The name of the frame that says that a file was deleted. */
+  readonly deleted: Frame['event'];
+  /** The ID of the file that a frame of either name names, or `null` where the list holds no such files. */
+  readonly names: (frame: Frame) => string | null;
+}
+
+/** How many files a page of a list holds: the contract's default for `limit`. */
 const PAGE = 50;
 
 /** What the list's pages are asked for: the search. */
-export interface Asks {
+interface Asks {
   readonly search: string;
 }
 
 /** What the list does for the frames. */
-type Handle = Pick<List<File, Asks>, 'change' | 'follow' | 'now'>;
+type Handle<F> = Pick<List<F, Asks>, 'change' | 'follow' | 'now'>;
+
+/** What the list is asked for as the page shows: every file. */
+const EVERY_FILE: Asks = { search: '' };
+
+/** The files of a list that shows none. */
+const NONE: readonly never[] = [];
 
 /** The ID `id` in the form in which two texts of one universally unique identifier (UUID) are the same. */
 export function idOf(id: string): string {
@@ -31,23 +67,23 @@ export function uploadRowOf(transfer: number): string {
 }
 
 /** Whether `rows` hold the file `id`. */
-function holds(rows: readonly File[], id: string): boolean {
+function holds(rows: readonly ListedFile[], id: string): boolean {
   return rows.some((row) => idOf(row.id) === id);
 }
 
 /** `rows` with `file` among them, by when it was uploaded, the latest first, as the API orders them. */
-function withFile(rows: readonly File[], file: File): readonly File[] {
+function withFile<F extends ListedFile>(rows: readonly F[], file: F): readonly F[] {
   const uploaded = Date.parse(file.created_at);
   const under = rows.findIndex((row) => Date.parse(row.created_at) <= uploaded);
   return under === -1 ? [...rows, file] : [...rows.slice(0, under), file, ...rows.slice(under)];
 }
 
-/** The files of one workspace: their reads, and what the frames change of the list that shows them. */
-export class Live {
+/** The files of one list: their reads, and what the frames change of the list that shows them. */
+class Live<F extends ListedFile> {
   /** The files that a frame, or an answer, said are gone, by their ID. */
   private readonly gone = new Set<string>();
   /** The files that a read of one answered, by their ID, which a page that was asked for before may lack. */
-  private readonly read = new Map<string, File>();
+  private readonly read = new Map<string, F>();
   /** The files whose read is under way, by their ID, of the reads sent since the stream last lost frames. */
   private reading = new Set<string>();
   /** How many reads of the list's pages are under way. */
@@ -61,10 +97,11 @@ export class Live {
   /** The rows that come and go, by the file's ID, and those of uploads by {@link uploadRowOf}. */
   private readonly moves: RowMoves;
   /** The list, while the page is drawn. */
-  private list: Handle | null = null;
+  private list: Handle<F> | null = null;
 
   constructor(
-    private readonly workspace: string,
+    private readonly reads: FileReads<F>,
+    private readonly frames: FileFrames,
     draw: (moving: Moving) => void,
   ) {
     this.moves = new RowMoves(draw);
@@ -74,7 +111,7 @@ export class Live {
    * Changes `list` as the frames ask, until the function that this gives is called, as the page
    * goes, which ends the wait of each row that moves too.
    */
-  attach(list: Handle): () => void {
+  attach(list: Handle<F>): () => void {
     this.list = list;
     return () => {
       this.list = null;
@@ -84,19 +121,15 @@ export class Live {
 
   /**
    * Reads a page of the files, as `useList` asks, whose rows then show what came since it was asked
-   * for too (WORKSPACE_FILES-012).
+   * for too (FILE_LIST-010).
    */
-  readonly readPage = async ({ search }: Asks, cursor: string | null): Promise<ListPage<File>> => {
+  readonly readPage = async ({ search }: Asks, cursor: string | null): Promise<ListPage<F>> => {
     this.underWay += 1;
     try {
-      const { body } = await send({
-        operation: FILES,
-        path: { workspace_id: this.workspace },
-        query: {
-          limit: PAGE,
-          ...(search === '' ? {} : { search }),
-          ...(cursor === null ? {} : { cursor }),
-        },
+      const { body } = await this.reads.page({
+        limit: PAGE,
+        ...(search === '' ? {} : { search }),
+        ...(cursor === null ? {} : { cursor }),
       });
       return { ...body, settle: (rows) => this.settled(rows, body, search) };
     } finally {
@@ -105,31 +138,27 @@ export class Live {
   };
 
   /**
-   * Takes a frame that the page asked for: `file.uploaded` or `file.deleted` of the page's
-   * workspace, whatever the case of the ID's letters, and `stream.opened`, which has the list read
-   * its first page again where it says that the replay was cut short (WORKSPACE_FILES-011).
+   * Takes a frame that the page asked for: one that says that a file of the list was uploaded, or
+   * deleted, and `stream.opened`, which has the list read its first page again where it says that
+   * the replay was cut short (FILE_LIST-009).
    */
   readonly frame = (frame: Frame): void => {
-    switch (frame.event) {
-      case 'stream.opened':
-        if (frame.data.truncated) {
-          // A file that was read, or is being read, may have been deleted by a frame that the replay lost.
-          this.read.clear();
-          this.reading = new Set();
-          this.list?.follow();
-        }
-        break;
-      case 'file.uploaded':
-      case 'file.deleted':
-        if (idOf(frame.data.workspace_id) === idOf(this.workspace)) {
-          const id = idOf(frame.data.file_id);
-          (frame.event === 'file.uploaded' ? this.uploaded : this.deleted)(id);
-        }
-        break;
+    if (frame.event === 'stream.opened') {
+      if (frame.data.truncated) {
+        // A file that was read, or is being read, may have been deleted by a frame that the replay lost.
+        this.read.clear();
+        this.reading = new Set();
+        this.list?.follow();
+      }
+      return;
+    }
+    const id = this.frames.names(frame);
+    if (id !== null) {
+      (frame.event === this.frames.deleted ? this.deleted : this.uploaded)(idOf(id));
     }
   };
 
-  /** Holds that the file `id` is gone, and has its row go, where one shows it (WORKSPACE_FILES-009). */
+  /** Holds that the file `id` is gone, and has its row go, where one shows it (FILE_LIST-007). */
   readonly deleted = (id: string): void => {
     this.gone.add(id);
     this.read.delete(id);
@@ -143,8 +172,7 @@ export class Live {
   /**
    * Has the file `id` read, which was uploaded, or, where a search holds, has the list read its first
    * page again instead, since the API alone says whether it finds the file (UI-13). Where the note
-   * shows and no page is read, and where a row shows the file, nothing is read (WORKSPACE_FILES-008,
-   * WORKSPACE_FILES-010).
+   * shows and no page is read, and where a row shows the file, nothing is read (FILE_LIST-006, FILE_LIST-008).
    */
   private readonly uploaded = (id: string): void => {
     if (this.list === null) {
@@ -167,9 +195,9 @@ export class Live {
 
   /**
    * Shows `file`, the answer to an upload of the person's, in the place where the upload waited, or
-   * has the list read its first page again where a search holds (WORKSPACE_FILES-022).
+   * has the list read its first page again where a search holds (FILE_LIST-014).
    */
-  readonly uploadedHere = (file: File): void => {
+  readonly uploadedHere = (file: F): void => {
     if (this.list !== null && this.list.now().asks.search !== '') {
       this.list.follow();
     } else {
@@ -181,10 +209,8 @@ export class Live {
   private readFile(id: string): void {
     const { reading } = this;
     reading.add(id);
-    send({
-      operation: 'GET /v1/workspaces/{workspace_id}/files/{file_id}',
-      path: { workspace_id: this.workspace, file_id: id },
-    })
+    this.reads
+      .file(id)
       .then(
         ({ body }) => {
           // The page that was asked for since the stream lost frames holds the file, where it is there.
@@ -206,7 +232,7 @@ export class Live {
    * Holds that `file`, whose ID is `id`, was read, and has its row come, where the list holds it
    * ({@link enters}), as the one that an upload waited for where `awaited`.
    */
-  private comes(id: string, file: File, awaited: boolean): void {
+  private comes(id: string, file: F, awaited: boolean): void {
     if (this.list === null || this.gone.has(id)) {
       return;
     }
@@ -227,7 +253,7 @@ export class Live {
    * it holds a search, since the API alone says which files that finds (UI-13), and only down to the
    * end of the pages that it read, since the read of the next gives the others.
    */
-  private enters(file: File, search: string): boolean {
+  private enters(file: F, search: string): boolean {
     return search === '' && Date.parse(file.created_at) >= this.end;
   }
 
@@ -236,11 +262,7 @@ export class Live {
    * page: each file that it holds and that isn't gone, and each that a read answered and that the
    * pages lack ({@link enters}). A row that is going stays until it has gone.
    */
-  private settled(
-    rows: readonly File[],
-    { items, next_cursor }: ListPage<File>,
-    search: string,
-  ): readonly File[] {
+  private settled(rows: readonly F[], { items, next_cursor }: ListPage<F>, search: string): readonly F[] {
     const last = items.at(-1);
     if (next_cursor === null) {
       this.end = -Infinity;
@@ -250,6 +272,42 @@ export class Live {
     const all = [...rows, ...items.filter((item) => !this.gone.has(idOf(item.id)))];
     return [...this.read]
       .filter(([id, file]) => !holds(all, id) && this.enters(file, search))
-      .reduce<readonly File[]>((held, [, file]) => withFile(held, file), all);
+      .reduce<readonly F[]>((held, [, file]) => withFile(held, file), all);
   }
+}
+
+/** A list of an area's files, which its page draws. */
+export interface FileList<F extends ListedFile> {
+  readonly list: List<F, Asks>;
+  /** The files that the rows show now, none while no row shows. */
+  readonly rows: readonly F[];
+  /** How each row that moves does, by the file's ID in small letters. */
+  readonly moving: Moving;
+  /** What takes the ID of a file that is gone, in small letters. */
+  readonly deleted: (id: string) => void;
+  /** What takes the number of an upload of the person's that began. */
+  readonly uploading: (transfer: number) => void;
+  /** What takes the file that an upload of the person's ended with. */
+  readonly uploaded: (file: F) => void;
+}
+
+/**
+ * The list of the files that `reads` reads, whose pages it reads as it is drawn, and which the frames
+ * of the stream that `frames` names change as they arrive (ARCH-13). It keeps to the `reads` and the
+ * `frames` that it is first drawn with: an area draws the list of other files, such as another
+ * workspace's, as another.
+ */
+export function useFileList<F extends ListedFile>(reads: FileReads<F>, frames: FileFrames): FileList<F> {
+  const [moving, draw] = useState<Moving>(new Map());
+  const [live] = useState(() => new Live(reads, frames, draw));
+  const list = useList(live.readPage, EVERY_FILE, ({ id }) => idOf(id));
+  const { change, follow, now, shown } = list;
+  // Attached in the commit that draws the page, as its frames are asked for.
+  useLayoutEffect(() => live.attach({ change, follow, now }), [live, change, follow, now]);
+  useFrames(frames.uploaded, live.frame);
+  useFrames(frames.deleted, live.frame);
+  useFrames('stream.opened', live.frame);
+  const { deleted, uploading, uploadedHere: uploaded } = live;
+  const rows = shown.kind === 'rows' ? shown.rows : NONE;
+  return { list, rows, moving, deleted, uploading, uploaded };
 }

@@ -4,20 +4,18 @@ import { act } from 'react';
 import { expect, test } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { settled } from '../../tests/window/draw';
+import { fileRead, fileRows, filesShown, searchFor, sends } from '../../tests/window/file_list';
 import {
   ACME_WITH_FILES,
   ADAM,
   FILE,
   FILES,
   fileFrame,
-  fileRead,
-  fileRows,
   filesDrawn,
   filesDrawnFor,
   filesOf,
   filesOfTwo,
   filesRead,
-  filesShown,
   filesWithNextPage,
   HANDBOOK,
   LOGO,
@@ -31,8 +29,6 @@ import {
   PLAN,
   REPORT,
   readOfMember,
-  searchFor,
-  sends,
   uploadersNow,
 } from '../../tests/window/files';
 import { FAILURES } from '../../tests/window/list';

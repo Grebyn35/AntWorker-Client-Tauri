@@ -1,6 +1,6 @@
-// The table of the files, a row for each, with the menu of its actions, and the still bars of its
-// place (SHELL-092, WORKSPACE_FILES-002, WORKSPACE_FILES-004, `App-05-Files.dc.html`,
-// `App-06-Files-states.dc.html`).
+// The table of the files of a list, a row for each, with the menu of its actions, and the still bars
+// of its place (SHELL-092, FILE_LIST-001, FILE_LIST-002, `App-05-Files.dc.html`,
+// `App-06-Files-states.dc.html`, `Acct-07-Your-files.dc.html`).
 
 import { type ReactNode, useState } from 'react';
 import {
@@ -15,14 +15,12 @@ import {
   Table,
   Tooltip,
 } from '../components';
-import type { File } from '../contract';
 import {
   CellBar,
   copyLink,
   FileName,
   type LostFocus,
   type Moving,
-  PersonPicture,
   rowMotion,
   type Upload,
   UploadName,
@@ -30,46 +28,83 @@ import {
   useLosesFocus,
 } from '../shell';
 import type { Downloading } from './download_file';
-import { idOf, uploadRowOf } from './live';
-import type { Uploader } from './uploaders';
+import { idOf, type ListedFile, uploadRowOf } from './live';
 import { say } from './words';
 
-/**
- * The six columns of a row: the size's, the day's, the visibility's and the actions' at the boards'
- * 90, 120, 110 and 96 pixels, of which the first three narrow with the page, and the name's and the
- * uploader's, which share the rest, eight parts to five. Under their least widths, 562 pixels
- * together, the table keeps them and scrolls sideways.
- */
-const ROW =
-  'grid grid-cols-[minmax(120px,1.6fr)_clamp(68px,11%,90px)_minmax(110px,1fr)_clamp(72px,14%,120px)_clamp(96px,13%,110px)_96px]';
+/** The column that an area adds to those of every list of files, between a file's size and the day of its upload. */
+export interface AreaColumn<F> {
+  readonly title: string;
+  /** What the cell of a file's row shows. */
+  readonly cell: (file: F) => ReactNode;
+}
 
-/** The header's row, whose element is React Aria's, on the columns of {@link ROW}. */
-const HEADER =
-  'block [&>tr]:grid [&>tr]:grid-cols-[minmax(120px,1.6fr)_clamp(68px,11%,90px)_minmax(110px,1fr)_clamp(72px,14%,120px)_clamp(96px,13%,110px)_96px]';
+/** The classes that lay a table of files out. */
+interface Layout {
+  readonly row: string;
+  /** The header's row, whose element is React Aria's, on the columns of `row`. */
+  readonly header: string;
+  /** The least width of the table, under which it scrolls sideways. */
+  readonly least: string;
+}
+
+/**
+ * The five columns of a row: the size's, the day's, the visibility's and the actions' at the 100, 140,
+ * 120 and 96 pixels of `Acct-07-Your-files.dc.html`, of which the first three narrow with the page, and
+ * the name's, which has the rest. Under their least widths, 452 pixels together, the table keeps them.
+ */
+const OF_FIVE: Layout = {
+  row: 'grid grid-cols-[minmax(120px,1fr)_clamp(68px,12%,100px)_clamp(72px,16%,140px)_clamp(96px,14%,120px)_96px]',
+  header:
+    'block [&>tr]:grid [&>tr]:grid-cols-[minmax(120px,1fr)_clamp(68px,12%,100px)_clamp(72px,16%,140px)_clamp(96px,14%,120px)_96px]',
+  least: 'min-w-[452px]',
+};
+
+/**
+ * The six columns of a row with the area's: the size's, the day's, the visibility's and the actions'
+ * at the 90, 120, 110 and 96 pixels of `App-05-Files.dc.html`, of which the first three narrow with the
+ * page, and the name's and the area's, which share the rest, eight parts to five. Under their least
+ * widths, 562 pixels together, the table keeps them.
+ */
+const OF_SIX: Layout = {
+  row: 'grid grid-cols-[minmax(120px,1.6fr)_clamp(68px,11%,90px)_minmax(110px,1fr)_clamp(72px,14%,120px)_clamp(96px,13%,110px)_96px]',
+  header:
+    'block [&>tr]:grid [&>tr]:grid-cols-[minmax(120px,1.6fr)_clamp(68px,11%,90px)_minmax(110px,1fr)_clamp(72px,14%,120px)_clamp(96px,13%,110px)_96px]',
+  least: 'min-w-[562px]',
+};
+
+/** The layout of a table that has the area's column `column`, or none where it is `null`. */
+function layoutOf(column: AreaColumn<never> | null): Layout {
+  return column === null ? OF_FIVE : OF_SIX;
+}
 
 /** A cell of a row, whose words wrap where the page is narrow, and never leave it. */
 const CELL = 'flex h-auto min-h-[35px] min-w-0 items-center [overflow-wrap:anywhere]';
 
-/** The table named `label`, with the header of its columns, over `rows` and `foot`, where there is one. */
+/** The table named `label`, with the header of its columns, the area's `column` among them, over `rows` and `foot`, where there is one. */
 function FilesTable({
   label,
+  column,
   rows,
   foot,
 }: {
   readonly label: string;
+  readonly column: AreaColumn<never> | null;
   readonly rows: ReactNode;
   readonly foot?: ReactNode;
 }) {
+  const { header, least } = layoutOf(column);
   return (
     <Table>
       <Table.ScrollContainer>
-        <Table.Content aria-label={label} className="type-table block min-w-[562px]">
-          <Table.Header className={HEADER}>
+        <Table.Content aria-label={label} className={`type-table block ${least}`}>
+          <Table.Header className={header}>
             <Table.Column isRowHeader={true} className="flex items-center">
               {say.name}
             </Table.Column>
             <Table.Column className="flex items-center">{say.size}</Table.Column>
-            <Table.Column className="flex items-center">{say.addedBy}</Table.Column>
+            {column === null ? null : (
+              <Table.Column className="flex items-center">{column.title}</Table.Column>
+            )}
             <Table.Column className="flex items-center">{say.added}</Table.Column>
             <Table.Column className="flex items-center">{say.visibility}</Table.Column>
             <Table.Column className="flex items-center">
@@ -84,28 +119,9 @@ function FilesTable({
   );
 }
 
-/** Who added a file: their picture and their name, that they left, a bar while they are read, or nothing. */
-function AddedBy({ uploader }: { readonly uploader: Uploader }) {
-  switch (uploader) {
-    case 'reading':
-      return <CellBar width="w-[96px]" />;
-    case 'left':
-      return <span className="text-ink-2">{say.someoneWhoLeft}</span>;
-    case 'unknown':
-      return null;
-    default:
-      return (
-        <span className="flex min-w-0 items-center gap-2.5">
-          <PersonPicture name={uploader.name} avatar_url={uploader.avatar_url} />
-          <span className="min-w-0 text-ink">{uploader.name}</span>
-        </span>
-      );
-  }
-}
-
 /** What the menu of a file takes. */
 interface ActionsProps {
-  readonly file: File;
+  readonly file: ListedFile;
   /** What `Delete` does, which takes the menu's button, or `null` where the person may not. */
   readonly onDelete: ((button: Element | null) => void) | null;
   /** Gives focus to the list's first control, as the row goes while the menu is open. */
@@ -116,7 +132,7 @@ interface ActionsProps {
 
 /**
  * The menu of what the person may do with `file` beside its download, which its button opens: a public
- * file gives its link (WORKSPACE_FILES-014, WORKSPACE_FILES-026).
+ * file gives its link (FILE_LIST-018, FILE_LIST-019).
  */
 function Actions({ file: { name, visibility, content_url }, onDelete, giveFocus, focus }: ActionsProps) {
   const button = useLosesFocus(focus);
@@ -166,19 +182,27 @@ function ButtonPlace({ children }: { readonly children: ReactNode }) {
   return <span className="flex w-[34px] justify-center">{children}</span>;
 }
 
-/** The row of `upload`, which is under way: its file's name with how far it is, and its size (WORKSPACE_FILES-021). It moves as `moving` says. */
-function uploadRow(upload: Upload, moving: Moving) {
+/** The cells of the row of an upload that say nothing, by the column of each but the area's. */
+const EMPTY_CELLS = ['day', 'visibility', 'actions'];
+
+/** The row of `upload`, which is under way, in a table of the area's `column`: its file's name with how far it is, and its size (FILE_LIST-013). It moves as `moving` says. */
+function uploadRow(upload: Upload, column: AreaColumn<never> | null, moving: Moving) {
   const { transfer, name, size } = upload;
   const row = uploadRowOf(transfer);
   return (
-    <Table.Row key={row} id={row} textValue={name} className={`${ROW} ${rowMotion(moving.get(row))}`}>
+    <Table.Row
+      key={row}
+      id={row}
+      textValue={name}
+      className={`${layoutOf(column).row} ${rowMotion(moving.get(row))}`}
+    >
       <Table.Cell className={CELL}>
         <UploadName upload={upload} />
       </Table.Cell>
       <Table.Cell className={CELL}>
         <span className="text-ink-2">{formatSize(size)}</span>
       </Table.Cell>
-      {['uploader', 'day', 'visibility', 'actions'].map((cell) => (
+      {(column === null ? EMPTY_CELLS : ['area', ...EMPTY_CELLS]).map((cell) => (
         <Table.Cell key={cell} className={CELL}>
           {null}
         </Table.Cell>
@@ -188,20 +212,21 @@ function uploadRow(upload: Upload, moving: Moving) {
 }
 
 /** What the table of the files takes. */
-interface RowsProps {
+interface RowsProps<F extends ListedFile> {
+  /** The table's name. */
+  readonly label: string;
+  readonly column: AreaColumn<F> | null;
   /** The uploads that are under way, whose rows stand over the files'. */
   readonly uploads: readonly Upload[];
-  readonly files: readonly File[];
+  readonly files: readonly F[];
   readonly downloading: Downloading;
-  /** Who added a file. */
-  readonly uploaderOf: (file: File) => Uploader;
   /** How each row that moves does, by the file's ID in small letters. */
   readonly moving: Moving;
   /** The file of the row that a page of the list added, where one did, with the ref of that row. */
-  readonly added: File | null;
+  readonly added: F | null;
   readonly addedRow: (row: HTMLElement | null) => void;
   /** Asks to delete a file, by the menu that a button opened, or `null` where the person may not. */
-  readonly onDelete: ((file: File, button: Element | null) => void) | null;
+  readonly onDelete: ((file: ListedFile, button: Element | null) => void) | null;
   /** Gives focus to the list's first control, as the row of an open menu goes. */
   readonly giveFocus: () => void;
   /** What holds the focus that the button of a row took with it as the row went. */
@@ -211,19 +236,19 @@ interface RowsProps {
 
 /**
  * The table of `files`, in their order, under the rows of `uploads`: each one's name, with how far its
- * download is, its size, who added it, the day it was uploaded, whether anyone may download it, the
- * button of its download, and the menu of what else the person may do with it (WORKSPACE_FILES-002,
- * WORKSPACE_FILES-003, WORKSPACE_FILES-014, WORKSPACE_FILES-025).
+ * download is, its size, what the area's column says of it, the day it was uploaded, whether anyone may
+ * download it, the button of its download, and the menu of what else the person may do with it
+ * (FILE_LIST-001, FILE_LIST-017, FILE_LIST-019).
  */
-export function Rows({ uploads, files, ...props }: RowsProps) {
-  const { downloading, uploaderOf, moving, added, addedRow, onDelete, giveFocus, focus, foot } = props;
+export function Rows<F extends ListedFile>({ label, column, uploads, files, ...props }: RowsProps<F>) {
+  const { downloading, moving, added, addedRow, onDelete, giveFocus, focus, foot } = props;
   const fileRows = files.map((file) => (
     <Table.Row
       key={file.id}
       ref={file.id === added?.id ? addedRow : undefined}
       id={file.id}
       textValue={file.name}
-      className={`${ROW} ${rowMotion(moving.get(idOf(file.id)))}`}
+      className={`${layoutOf(column).row} ${rowMotion(moving.get(idOf(file.id)))}`}
     >
       <Table.Cell className={CELL}>
         <FileName name={file.name} download={downloading.downloadOf(file)} />
@@ -231,9 +256,7 @@ export function Rows({ uploads, files, ...props }: RowsProps) {
       <Table.Cell className={CELL}>
         <span className="text-ink-2">{formatSize(file.size_bytes)}</span>
       </Table.Cell>
-      <Table.Cell className={CELL}>
-        <AddedBy uploader={uploaderOf(file)} />
-      </Table.Cell>
+      {column === null ? null : <Table.Cell className={CELL}>{column.cell(file)}</Table.Cell>}
       <Table.Cell className={CELL}>
         <span className="text-ink-2">{formatDate(new Date(file.created_at), 'date')}</span>
       </Table.Cell>
@@ -266,23 +289,31 @@ export function Rows({ uploads, files, ...props }: RowsProps) {
   ));
   return (
     <FilesTable
-      label={say.files}
+      label={label}
+      column={column}
       foot={foot}
-      rows={[...uploads.map((upload) => uploadRow(upload, moving)), ...fileRows]}
+      rows={[...uploads.map((upload) => uploadRow(upload, column, moving)), ...fileRows]}
     />
   );
 }
 
+/** What the bars of the table's place take: the name of their table, and the area's column. */
+interface BarsProps {
+  readonly label: string;
+  readonly column: AreaColumn<never> | null;
+}
+
 /**
  * The bars of the table's place (SHELL-092): three rows, in the shape of files', of which a screen
- * reader hears `Loading` (WORKSPACE_FILES-004).
+ * reader hears `Loading` (FILE_LIST-002).
  */
-export function Bars() {
+export function Bars({ label, column }: BarsProps) {
   return (
     <FilesTable
-      label={say.filesLoading}
+      label={label}
+      column={column}
       rows={[0, 1, 2].map((bar) => (
-        <Table.Row key={bar} id={bar} textValue={say.filesLoading} className={ROW}>
+        <Table.Row key={bar} id={bar} textValue={label} className={layoutOf(column).row}>
           <Table.Cell className={CELL}>
             <span className="flex min-w-0 items-center gap-2.5">
               <span className="sr-only">{say.loading}</span>
@@ -293,9 +324,11 @@ export function Bars() {
           <Table.Cell className={CELL}>
             <CellBar width="w-11" />
           </Table.Cell>
-          <Table.Cell className={CELL}>
-            <CellBar width="w-[96px]" />
-          </Table.Cell>
+          {column === null ? null : (
+            <Table.Cell className={CELL}>
+              <CellBar width="w-[96px]" />
+            </Table.Cell>
+          )}
           <Table.Cell className={CELL}>
             <CellBar width="w-[72px]" />
           </Table.Cell>

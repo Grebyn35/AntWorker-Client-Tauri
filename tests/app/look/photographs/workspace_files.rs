@@ -1,7 +1,8 @@
 //! The screens of `workspace_files`.
 
 use app_support::{
-    App, SignIn, downloading, file_chosen, files_shown, four_files, upload_dialog_shown, uploading,
+    App, CONTENT, SignIn, UPLOAD, downloading, file_chosen, files_shown, four_files,
+    upload_dialog_shown, uploading,
 };
 use serde_json::json;
 use test_support::Reply;
@@ -24,7 +25,12 @@ fn menu_open(app: App) -> SignIn {
 /// The page Files, of whose first file the person downloads the bytes that the API answers with
 /// `reply`, once the page says `words` of it.
 fn first_downloaded(app: App, reply: Reply, words: &str) -> SignIn {
-    let (window, _folder) = downloading(app, "Q3 report.pdf", reply);
+    let (window, _folder) = downloading(
+        files_shown(app, four_files),
+        CONTENT,
+        "Q3 report.pdf",
+        reply,
+    );
     window
         .driver
         .wait_until(&format!("document.body.textContent.includes('{words}')"));
@@ -50,14 +56,14 @@ pub const SCREENS: &[Screen] = &[
         window
     }),
     ("workspace_files-upload", |app| {
-        upload_dialog_shown(app, four_files)
+        upload_dialog_shown(files_shown(app, four_files))
     }),
     ("workspace_files-upload-chosen", |app| {
-        file_chosen(app, four_files, &BYTES).0
+        file_chosen(files_shown(app, four_files), &BYTES).0
     }),
     ("workspace_files-uploading", |app| {
         let answer = Reply::problem(500, "request.internal_error", &json!({})).held();
-        let window = uploading(app, four_files, &BYTES, answer);
+        let window = uploading(files_shown(app, four_files), UPLOAD, &BYTES, answer);
         window.driver.wait_until(
             "document.body.textContent.includes('Checking') && document.querySelector('.motion-row-in') === null",
         );
@@ -65,7 +71,7 @@ pub const SCREENS: &[Screen] = &[
     }),
     ("workspace_files-refused", |app| {
         let answer = Reply::problem(422, "files.unsupported_type", &json!({}));
-        let window = uploading(app, four_files, &BYTES, answer);
+        let window = uploading(files_shown(app, four_files), UPLOAD, &BYTES, answer);
         window
             .driver
             .wait_until("document.querySelector('main [role=alert]') !== null");

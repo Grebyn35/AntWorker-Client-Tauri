@@ -44,6 +44,7 @@ import {
   useOpenWorkspace,
   WorkspaceControl,
 } from './workspaces';
+import { useYourFilesPage } from './your_files';
 
 // The `shell` area starts first, so that an error from here on is a line of the log (SHELL-010).
 start(window);
@@ -91,7 +92,7 @@ function Drawn({
     own: pagesOf(),
     workspace: pagesOf(useMembersPage(), useWorkspaceFilesPage()),
     everyWorkspace: pagesOf(),
-    account: pagesOf(),
+    account: pagesOf(useYourFilesPage()),
   };
   return createElement(WindowFrame, {
     pages: open === null ? { ...pages, own: [], workspace: [] } : pages,

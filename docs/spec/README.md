@@ -43,6 +43,7 @@ A behavior's ID is the area's name in capitals plus a three-digit number, such a
 Each spec is linked from here in the change that writes it (DOC-08).
 
 - [components](components.md)
+- [file_list](file_list.md)
 - [members](members.md)
 - [navigation](navigation.md)
 - [profile](profile.md)
@@ -51,3 +52,4 @@ Each spec is linked from here in the change that writes it (DOC-08).
 - [startup](startup.md)
 - [workspace_files](workspace_files.md)
 - [workspaces](workspaces.md)
+- [your_files](your_files.md)

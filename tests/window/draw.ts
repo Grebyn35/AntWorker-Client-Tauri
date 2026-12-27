@@ -301,6 +301,16 @@ export function undrawAndRemoveStandInShell(): void {
   removeStandInShell();
 }
 
+/** What `removeStandInShell` throws as it takes the stand-in for the shell away, or `null` where it throws nothing. */
+export function thrownOnRemoval(): string | null {
+  try {
+    removeStandInShell();
+    return null;
+  } catch (why) {
+    return why instanceof Error ? why.message : String(why);
+  }
+}
+
 /** What a test drew: the element that holds it, and how it draws something else there. */
 export interface Drawn {
   readonly root: HTMLElement;

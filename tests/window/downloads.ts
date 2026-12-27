@@ -13,7 +13,7 @@ import type { StandInShell } from './shell';
 export const PLACE = { place: 3, name: 'Q3.pdf', folder: 'Downloads' };
 
 /** A download, as the window sends it to the shell. */
-interface SentDownload {
+export interface SentDownload {
   readonly request: DownloadRequest;
   readonly place: number;
   readonly size: number;

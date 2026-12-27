@@ -3,22 +3,18 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
 import { holdsDownloads, PLACE } from '../../tests/window/downloads';
+import { field, fileRows, filesShown, searchFor, WITH_FILES } from '../../tests/window/file_list';
 import {
   ACME_WITH_FILES,
   FILES,
-  field,
   fileFrame,
-  fileRows,
   filesAsked,
   filesRead,
-  filesShown,
   LOGO,
   MEMBER,
   memberRead,
   OLIVIA,
   REPORT,
-  searchFor,
-  WITH_FILES,
 } from '../../tests/window/files';
 import {
   filesEntry,
@@ -123,7 +119,7 @@ test('workspace_files_021_an_upload_goes_on_while_another_workspace_is_open_whos
   expect(await filesShown(2)).toEqual(['budget.xlsx0%', 'Q3 report.pdf']);
 });
 
-test('workspace_files_023_the_notice_of_a_refused_file_shows_on_the_page_of_its_workspace_alone', async () => {
+test('workspace_files_021_the_notice_of_a_refused_file_shows_on_the_page_of_its_workspace_alone', async () => {
   const shell = shellWithFiles(WITH_FILES, ACME_WITH_FILES, SIDE_PROJECT_WITH_FILES);
   shell.replies(FILES, filesRead(REPORT), filesRead(ITS_LOGO), filesRead(REPORT));
   await startTheWindow();

@@ -4,7 +4,9 @@
 
 use std::path::Path;
 
-use app_support::{App, downloading, file, files_shown, four_files, identifier, uploading};
+use app_support::{
+    App, CONTENT, SignIn, UPLOAD, downloading, file, files_shown, four_files, identifier, uploading,
+};
 use test_support::Reply;
 
 #[test]
@@ -13,8 +15,8 @@ fn shell_111_the_systems_file_picker_opens_over_the_window_and_the_file_that_it_
     let uploaded = file(9, "budget.xlsx", 12, "public");
 
     let window = uploading(
-        App::built(),
-        Vec::new,
+        files_shown(App::built(), Vec::new),
+        UPLOAD,
         b"twelve bytes",
         Reply::json(201, &uploaded),
     );
@@ -40,11 +42,16 @@ fn shell_111_the_systems_file_picker_opens_over_the_window_and_the_file_that_it_
     );
 }
 
+/// The page Files of `app`, once the person downloads its first file, of twelve bytes, into `saved.pdf`,
+/// as [`downloading`] says.
+fn downloads_as_saved(app: App) -> (SignIn, tempfile::TempDir) {
+    let whole = Reply::bytes(200, "application/pdf", b"twelve bytes".to_vec());
+    downloading(files_shown(app, four_files), CONTENT, "saved.pdf", whole)
+}
+
 #[test]
 fn shell_124_the_systems_save_panel_opens_over_the_window_and_the_file_is_saved_where_it_says() {
-    let whole = Reply::bytes(200, "application/pdf", b"twelve bytes".to_vec());
-
-    let (window, folder) = downloading(App::built(), "saved.pdf", whole);
+    let (window, folder) = downloads_as_saved(App::built());
 
     window
         .driver
@@ -83,7 +90,7 @@ fn shell_124_the_first_save_panel_shows_the_home_folder_where_the_system_names_n
 fn saved_as_the_panel_opens(app: App, folder: &Path) {
     let window = files_shown(app, four_files);
     window.api.reply(
-        "GET /v1/workspaces/{workspace_id}/files/{file_id}/content",
+        CONTENT,
         Reply::bytes(200, "application/pdf", b"twelve bytes".to_vec()),
     );
 
@@ -107,8 +114,7 @@ fn shell_129_a_download_isnt_saved_where_a_file_stands_in_the_place_of_the_apps_
     std::fs::create_dir(&cache).expect("the directory is made");
     std::fs::write(cache.join(identifier()), "").expect("the file is written");
 
-    let whole = Reply::bytes(200, "application/pdf", b"twelve bytes".to_vec());
-    let (window, _folder) = downloading(app, "saved.pdf", whole);
+    let (window, _folder) = downloads_as_saved(app);
 
     window
         .driver

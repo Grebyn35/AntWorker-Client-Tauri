@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 use test_support::{Reply, USER};
 
 use crate::app::App;
+use crate::driver::Key;
 use crate::sign_in::{SignIn, signed_in};
 
 /// The window's frame of `app`, once Olivia Owner signed in, who is in `workspaces`, of which the
@@ -32,6 +33,24 @@ pub fn framed(app: App, workspaces: &[Value], answers: fn(&SignIn)) -> SignIn {
         .driver
         .wait_until("document.querySelector('.sidebar__workspace') !== null");
     window
+}
+
+/// Opens the Account sidebar of `window`, which shows the sidebar of a workspace, by the keyboard: the
+/// account menu, which its control opens, gives focus to `Account`, on which Enter is pressed. The menu,
+/// which is a dialog too, has gone from the page then.
+///
+/// # Panics
+///
+/// Panics where the menu or the Account sidebar doesn't show within the bound, and where the menu stays.
+pub fn account_opened(window: &SignIn) {
+    window.driver.click(".sidebar__account");
+    window
+        .driver
+        .wait_until("document.activeElement.textContent === 'Account'");
+    window.driver.press(Key::Enter);
+    window.driver.wait_until(
+        "document.querySelector(\"[aria-label='Account sidebar']\") !== null && document.querySelector('[role=dialog]') === null",
+    );
 }
 
 /// The workspace `name`, in which the person may read the members, as the copy's `WorkspaceItem`

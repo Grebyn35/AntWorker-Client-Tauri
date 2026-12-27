@@ -5,17 +5,8 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect } from 'vitest';
 import type { WorkspaceItem } from '../../src/contract';
-import {
-  FILES,
-  filesRead,
-  filesShown,
-  MEMBER,
-  memberRead,
-  OLIVIA,
-  REPORT,
-  UPLOAD_FILE,
-  WITH_FILES,
-} from './files';
+import { filesShown, WITH_FILES } from './file_list';
+import { FILES, filesRead, MEMBER, memberRead, OLIVIA, REPORT, UPLOAD_FILE } from './files';
 import type { Reply, StandInShell } from './shell';
 import { read, signedIn } from './start';
 import { BUDGET, chooses, dialogsButton, picks } from './uploads';

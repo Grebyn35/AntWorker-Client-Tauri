@@ -1,7 +1,7 @@
 //! What the app tests share (TEST-07): the built app and where it keeps its log, the processes that
 //! run a program, the app as `just dev` runs it, the driver that reads and presses in its window,
-//! Sign in, the window's frame and the page Files in that window, the app in each theme that its
-//! device store can keep, the display that it opens the window on, and the desktop whose setting of
+//! Sign in, the window's frame and the pages Files and Your files in that window, the app in each theme
+//! that its device store can keep, the display that it opens the window on, and the desktop whose setting of
 //! light or dark it reads.
 
 mod app;
@@ -10,6 +10,7 @@ mod desktop;
 mod dev;
 mod display;
 mod driver;
+mod files;
 mod http;
 mod installed;
 mod press;
@@ -20,6 +21,7 @@ mod sign_in;
 mod theme;
 mod window_frame;
 mod workspace_files;
+mod your_files;
 
 pub use app::{
     App, Running, api_port, identifier, product_name, repository, updates_port, wait_for,
@@ -30,6 +32,9 @@ pub use dev::{Dev, dev_server_port};
 #[cfg(target_os = "linux")]
 pub use display::Display;
 pub use driver::{Driver, Key};
+pub use files::upload_dialog_shown;
+#[cfg(target_os = "linux")]
+pub use files::{downloading, file_chosen, uploading};
 pub use installed::{Builds, Installed, Release, end_all};
 pub use press::Pressing;
 #[cfg(any(target_os = "linux", windows))]
@@ -37,7 +42,6 @@ pub use processes::{end_processes_of, processes_of};
 pub use sign_in::{PASSWORD, SignIn, challenge, held_failure, signed_in, too_many};
 #[cfg(any(target_os = "linux", windows))]
 pub use theme::in_each_theme;
-pub use window_frame::{framed, members_shown, page, three_members, workspace};
-#[cfg(target_os = "linux")]
-pub use workspace_files::{downloading, file_chosen, uploading};
-pub use workspace_files::{file, files_shown, four_files, upload_dialog_shown};
+pub use window_frame::{account_opened, framed, members_shown, page, three_members, workspace};
+pub use workspace_files::{CONTENT, UPLOAD, file, files_shown, four_files};
+pub use your_files::{three_own_files, your_files_shown};

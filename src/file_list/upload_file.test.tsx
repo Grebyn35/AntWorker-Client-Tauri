@@ -7,65 +7,43 @@ import { moveClock } from '../../tests/window/clock';
 import { aFrameDrawn, closedFading, focusComesBackTo } from '../../tests/window/controls';
 import { settled } from '../../tests/window/draw';
 import {
-  ACME_WITH_FILES,
-  FILE,
-  FILES,
+  choosesToUpload,
   field,
-  fileFrame,
   fileRead,
   fileRows,
-  filesAsked,
   filesDrawn,
   filesDrawnFor,
   filesNow,
   filesOfTwo,
-  filesRead,
   filesShown,
   fileUploaded,
-  LOGO,
-  PLAN,
-  REPORT,
+  letsThem,
+  OWN_FILE,
+  OWN_FILES,
+  OWN_LOGO,
+  OWN_PLAN,
+  OWN_REPORT,
+  ownAsked,
+  ownFrame,
+  ownRead,
+  PLAN_PICKED,
   rowOf,
   rowsShown,
   searchFor,
   sends,
-  UPLOAD_FILE,
-} from '../../tests/window/files';
+  UPLOAD_OWN,
+  uploadButtons,
+  uploads,
+} from '../../tests/window/file_list';
 import { typeInWhileTheSearchWaits } from '../../tests/window/list';
 import { expectRightBeside } from '../../tests/window/page';
 import type { Reply, StandInShell } from '../../tests/window/shell';
-import { chooses, dialogsButton, goes, picks, SETUP, uploadsOf } from '../../tests/window/uploads';
-import { workspaceRead, workspaceUpdated } from '../../tests/window/window_frame_reads';
-import { BY_ID } from '../../tests/window/workspace_again';
-import { ACME } from '../../tests/window/workspaces';
-import type { WorkspaceItem } from '../contract';
-import type { ChosenFile } from '../shell';
-
-/** Olivia's plan, as they pick it in the system's file picker. */
-const PLAN_PICKED = { file: 7, name: PLAN.name, size: PLAN.size_bytes };
-
-/** Acme, whose person may read its files and its members, and upload none. */
-const ACME_WITH_NO_UPLOAD: WorkspaceItem = {
-  ...ACME_WITH_FILES,
-  permissions: ACME_WITH_FILES.permissions.filter((permission) => permission !== 'files.upload'),
-};
-
-/** The buttons `Upload file` that show: the page's, and that of the place with no file yet, in that order. */
-const uploadButtons = (): HTMLElement[] => screen.queryAllByRole('button', { name: 'Upload file' });
-
-/** Chooses `picked` in the dialog that the button `Upload file` at `at` of those that show opens. */
-async function choosesToUpload(shell: StandInShell, at: number, picked: ChosenFile): Promise<void> {
-  picks(shell, picked);
-  await userEvent.click(uploadButtons()[at] as HTMLElement);
-  await screen.findByRole('dialog', { name: 'Upload a file to Acme' });
-  await chooses(picked);
-}
+import { dialogsButton, goes, picks, SETUP, uploadsOf } from '../../tests/window/uploads';
 
 /** Uploads the plan by the button `Upload file` at `at` of those that show, whose upload `shell` answers with `replies`, in turn. */
 async function uploadsThePlan(shell: StandInShell, at: number, ...replies: Reply[]): Promise<void> {
-  shell.replies(UPLOAD_FILE, ...replies);
-  await choosesToUpload(shell, at, PLAN_PICKED);
-  await userEvent.click(dialogsButton('Upload'));
+  shell.replies(UPLOAD_OWN, ...replies);
+  await uploads(shell, at, PLAN_PICKED);
 }
 
 /** Presses the dialog's `Upload`, on a clock that the test moves from here on. */
@@ -85,7 +63,7 @@ async function uploadingToTheList(...reads: Reply[]): Promise<StandInShell> {
 /** The list of the report and the logo, on which the upload of the plan has just begun, on a clock that the test moves. */
 async function uploadingWithTheClock(): Promise<StandInShell> {
   const shell = await filesOfTwo();
-  shell.replies(UPLOAD_FILE, { kind: 'waits' });
+  shell.replies(UPLOAD_OWN, { kind: 'waits' });
   await choosesToUpload(shell, 0, PLAN_PICKED);
   await uploadsWithTheClock();
   return shell;
@@ -98,76 +76,87 @@ function comingNow(): boolean[] {
 
 /** Has the API answer the upload that waits with the plan. */
 async function thePlanIsUploaded(shell: StandInShell): Promise<void> {
-  await act(async () => shell.answerWaiting(UPLOAD_FILE, fileUploaded(PLAN)));
+  await act(async () => shell.answerWaiting(UPLOAD_OWN, fileUploaded(OWN_PLAN)));
 }
 
-test('workspace_files_020_upload_file_opens_the_dialog_that_uploads_a_file_to_the_workspace', async () => {
+test('file_list_012_upload_file_opens_the_dialog_that_uploads_a_file_with_the_areas_words', async () => {
   const shell = await filesOfTwo();
   picks(shell, null);
 
   await userEvent.click(uploadButtons()[0] as HTMLElement);
 
   const dialog = await screen.findByRole('dialog', { name: 'Upload a file to Acme' });
-  expect(within(dialog).getByText('Only members of Acme can download it.')).toBeDefined();
+  expect(within(dialog).getByText('Only some can download it.')).toBeDefined();
 });
 
-test('workspace_files_020_the_button_shows_once_the_list_was_read_and_only_where_the_person_may_upload_a_file', async () => {
+test('file_list_012_the_button_shows_once_the_list_was_read_and_only_where_the_person_may_upload_a_file', async () => {
   const shell = await filesDrawn({ kind: 'waits' });
   expect(uploadButtons()).toEqual([]);
-  shell.replies(BY_ID, workspaceRead(ACME_WITH_NO_UPLOAD), workspaceRead(ACME_WITH_FILES));
 
-  await act(async () => shell.answerWaiting(FILES, filesRead(REPORT)));
+  await act(async () => shell.answerWaiting(OWN_FILES, ownRead(OWN_REPORT)));
   await filesShown(1);
 
   expect(uploadButtons()).toHaveLength(1);
   const [button] = uploadButtons();
   expectRightBeside(screen.getByRole('heading', { level: 1 }), button?.parentElement as Element);
   const fades = document.querySelectorAll('.motion-fade-in');
-  await sends(shell, workspaceUpdated(ACME.id));
-  await waitFor(() => expect(uploadButtons()).toEqual([]));
-  await sends(shell, workspaceUpdated(ACME.id));
-  await waitFor(() => expect(uploadButtons()).toHaveLength(1));
+  letsThem({ upload: false });
+  expect(uploadButtons()).toEqual([]);
+  letsThem({});
+  expect(uploadButtons()).toHaveLength(1);
   // What fades in is what did with the page's content: nothing fades where the button comes later (UI-09).
   expect([...document.querySelectorAll('.motion-fade-in')]).toEqual([...fades]);
 });
 
-test('workspace_files_020_where_the_permission_goes_the_dialog_goes_and_doesn_t_come_back_with_it', async () => {
-  const shell = await filesOfTwo();
-  shell.replies(BY_ID, workspaceRead(ACME_WITH_NO_UPLOAD), workspaceRead(ACME_WITH_FILES));
+test('file_list_012_where_the_person_may_upload_none_any_more_the_dialog_goes_and_doesn_t_come_back', async () => {
+  await filesOfTwo();
   await userEvent.click(uploadButtons()[0] as HTMLElement);
   await screen.findByRole('dialog');
 
-  await sends(shell, workspaceUpdated(ACME.id));
+  letsThem({ upload: false });
 
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   await waitFor(() => expect(document.activeElement).toBe(field()));
-  await sends(shell, workspaceUpdated(ACME.id));
-  await waitFor(() => expect(uploadButtons()).toHaveLength(1));
+  letsThem({});
+  expect(uploadButtons()).toHaveLength(1);
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
-test('workspace_files_020_where_there_is_no_file_yet_a_second_button_stands_under_the_words_only_where_the_person_may_upload_one', async () => {
-  await filesDrawn(filesRead());
-  const words = await screen.findByText('Files that members upload show up here.');
+test('file_list_012_a_press_of_upload_as_the_dialog_goes_with_what_the_person_may_do_sends_nothing', async () => {
+  const shell = await filesOfTwo();
+  await choosesToUpload(shell, 0, PLAN_PICKED);
+  const upload = dialogsButton('Upload');
+
+  const endTheFade = await closedFading(async () => letsThem({ upload: false }));
+  await userEvent.click(upload);
+  await endTheFade();
+
+  expect(uploadsOf(shell)).toEqual([]);
+  expect(filesNow()).toEqual(['Q3 report.pdf', 'logo.png']);
+});
+
+test('file_list_012_where_there_is_no_file_yet_a_second_button_stands_under_the_words_only_where_the_person_may_upload_one', async () => {
+  await filesDrawn(ownRead());
+  const words = await screen.findByText('The files show up here.');
 
   const [, second] = uploadButtons();
 
   expect(words.compareDocumentPosition(second as HTMLElement)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 });
 
-test('workspace_files_020_where_there_is_no_file_yet_and_the_person_may_upload_none_no_button_shows', async () => {
-  await filesDrawnFor({ workspace: ACME_WITH_NO_UPLOAD }, filesRead());
+test('file_list_012_where_there_is_no_file_yet_and_the_person_may_upload_none_no_button_shows', async () => {
+  await filesDrawnFor({ may: { upload: false } }, ownRead());
 
-  await screen.findByText('Files that members upload show up here.');
+  await screen.findByText('The files show up here.');
 
   expect(uploadButtons()).toEqual([]);
 });
 
-test('workspace_files_021_an_upload_is_a_row_over_the_files_with_its_name_how_far_it_is_and_its_size', async () => {
+test('file_list_013_an_upload_is_a_row_over_the_files_with_its_name_how_far_it_is_and_its_size', async () => {
   const shell = await uploadingWithTheClock();
   const [request] = uploadsOf(shell);
   expect(request).toMatchObject({
-    request: { operation: UPLOAD_FILE, path: { workspace_id: ACME.id }, query: { visibility: 'private' } },
+    request: { operation: UPLOAD_OWN, query: { visibility: 'private' } },
     file: PLAN_PICKED.file,
   });
 
@@ -178,11 +167,21 @@ test('workspace_files_021_an_upload_is_a_row_over_the_files_with_its_name_how_fa
   expect(comingNow()).toEqual([false, false, false]);
   vi.useRealTimers();
   const [upload, ...files] = await rowsShown(3);
-  expect(upload).toEqual(['plan.pdf34%', '210 KB', '', '', '', '']);
+  expect(upload).toEqual(['plan.pdf34%', '210 KB', '', '', '']);
   expect(files.map(([name]) => name)).toEqual(['Q3 report.pdf', 'logo.png']);
 });
 
-test('workspace_files_021_of_two_uploads_each_has_a_row_the_one_that_began_last_first', async () => {
+test('file_list_013_the_row_of_an_upload_says_nothing_in_the_column_that_the_area_adds', async () => {
+  const shell = await filesDrawnFor({ column: true }, ownRead(OWN_REPORT));
+  await filesShown(1);
+
+  await uploadsThePlan(shell, 0, { kind: 'waits' });
+
+  const [upload] = await rowsShown(2);
+  expect(upload).toEqual(['plan.pdf0%', '210 KB', '', '', '', '']);
+});
+
+test('file_list_013_of_two_uploads_each_has_a_row_the_one_that_began_last_first', async () => {
   const shell = await uploadingWithTheClock();
   moveClock(400);
   vi.useRealTimers();
@@ -195,32 +194,32 @@ test('workspace_files_021_of_two_uploads_each_has_a_row_the_one_that_began_last_
   expect(filesNow()).toEqual(['setup.exe7%', 'plan.pdf0%', 'Q3 report.pdf', 'logo.png']);
 });
 
-test('workspace_files_021_in_a_workspace_of_no_file_the_table_of_the_upload_takes_the_place_of_the_words', async () => {
-  const shell = await filesDrawn(filesRead());
+test('file_list_013_where_there_is_no_file_yet_the_table_of_the_upload_takes_the_place_of_the_words', async () => {
+  const shell = await filesDrawn(ownRead());
   await screen.findByText('No files yet');
 
   await uploadsThePlan(shell, 0, { kind: 'waits' }, INTERNAL_ERROR);
 
   expect(await filesShown(1)).toEqual(['plan.pdf0%']);
   expect(screen.queryByText('No files yet')).toBeNull();
-  await act(async () => shell.answerWaiting(UPLOAD_FILE, INTERNAL_ERROR));
+  await act(async () => shell.answerWaiting(UPLOAD_OWN, INTERNAL_ERROR));
   expect(await screen.findByText('No files yet')).toBeDefined();
   expect(screen.queryByRole('grid')).toBeNull();
 });
 
-test('workspace_files_021_where_the_search_finds_no_file_the_upload_stands_over_the_words_that_say_so', async () => {
-  const shell = await uploadingToTheList(filesRead());
+test('file_list_013_where_the_search_finds_no_file_the_upload_stands_over_the_words_that_say_so', async () => {
+  const shell = await uploadingToTheList(ownRead());
 
   await searchFor('zoe');
 
   const words = await screen.findByText('No files match “zoe”');
   expect(filesNow()).toEqual(['plan.pdf0%']);
   expect(screen.getByRole('grid').compareDocumentPosition(words)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-  expect(shell.requestsOf(FILES)).toHaveLength(2);
+  expect(shell.requestsOf(OWN_FILES)).toHaveLength(2);
 });
 
-test('workspace_files_021_where_the_list_couldn_t_be_read_the_upload_stands_over_the_note', async () => {
-  const shell = await filesDrawn(INTERNAL_ERROR, filesRead(REPORT));
+test('file_list_013_where_the_list_couldn_t_be_read_the_upload_stands_over_the_note', async () => {
+  const shell = await filesDrawn(INTERNAL_ERROR, ownRead(OWN_REPORT));
   const note = await screen.findByText("Couldn't load the files");
 
   await uploadsThePlan(shell, 0, { kind: 'waits' });
@@ -229,29 +228,29 @@ test('workspace_files_021_where_the_list_couldn_t_be_read_the_upload_stands_over
   expect(screen.getByRole('grid').compareDocumentPosition(note)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 });
 
-test('workspace_files_022_an_upload_becomes_the_row_of_its_file_by_when_it_was_uploaded_with_no_read', async () => {
+test('file_list_014_an_upload_becomes_the_row_of_its_file_by_when_it_was_uploaded_with_no_read', async () => {
   const shell = await uploadingToTheList();
   vi.useFakeTimers();
 
   await act(async () =>
-    shell.answerWaiting(UPLOAD_FILE, fileUploaded({ ...PLAN, created_at: '2026-12-01T10:00:00Z' })),
+    shell.answerWaiting(UPLOAD_OWN, fileUploaded({ ...OWN_PLAN, created_at: '2026-12-01T10:00:00Z' })),
   );
 
   expect(filesNow()).toEqual(['Q3 report.pdf', 'plan.pdf', 'logo.png']);
-  expect(rowOf(PLAN)?.classList.contains('motion-fade-in')).toBe(true);
+  expect(rowOf(OWN_PLAN)?.classList.contains('motion-fade-in')).toBe(true);
   moveClock(400);
-  expect(rowOf(PLAN)?.classList.contains('motion-fade-in')).toBe(false);
+  expect(rowOf(OWN_PLAN)?.classList.contains('motion-fade-in')).toBe(false);
   vi.useRealTimers();
-  await sends(shell, fileFrame('file.uploaded', PLAN));
+  await sends(shell, ownFrame('user_file.uploaded', OWN_PLAN));
   await settled();
-  expect(shell.requestsOf(FILE)).toEqual([]);
+  expect(shell.requestsOf(OWN_FILE)).toEqual([]);
   expect(filesNow()).toHaveLength(3);
 });
 
-test('workspace_files_022_a_file_whose_frame_came_before_the_answer_shows_once', async () => {
+test('file_list_014_a_file_whose_frame_came_before_the_answer_shows_once', async () => {
   const shell = await uploadingToTheList();
-  shell.replies(FILE, { kind: 'success', status: 200, body: PLAN });
-  await sends(shell, fileFrame('file.uploaded', PLAN));
+  shell.replies(OWN_FILE, { kind: 'success', status: 200, body: OWN_PLAN });
+  await sends(shell, ownFrame('user_file.uploaded', OWN_PLAN));
   await filesShown(4);
 
   await thePlanIsUploaded(shell);
@@ -259,43 +258,43 @@ test('workspace_files_022_a_file_whose_frame_came_before_the_answer_shows_once',
   expect(await filesShown(3)).toEqual(['plan.pdf', 'Q3 report.pdf', 'logo.png']);
 });
 
-test('workspace_files_022_a_file_whose_frame_is_answered_after_the_upload_shows_once', async () => {
+test('file_list_014_a_file_whose_frame_is_answered_after_the_upload_shows_once', async () => {
   const shell = await uploadingToTheList();
-  shell.replies(FILE, { kind: 'waits' });
-  await sends(shell, fileFrame('file.uploaded', PLAN));
+  shell.replies(OWN_FILE, { kind: 'waits' });
+  await sends(shell, ownFrame('user_file.uploaded', OWN_PLAN));
   await thePlanIsUploaded(shell);
   await filesShown(3);
 
-  await act(async () => shell.answerWaiting(FILE, fileRead(PLAN)));
+  await act(async () => shell.answerWaiting(OWN_FILE, fileRead(OWN_PLAN)));
 
   expect(filesNow()).toEqual(['plan.pdf', 'Q3 report.pdf', 'logo.png']);
 });
 
-test('workspace_files_022_an_answer_that_comes_before_the_search_was_read_has_the_first_page_read_with_the_words_of_the_field', async () => {
-  const shell = await uploadingToTheList(filesRead(PLAN));
+test('file_list_014_an_answer_that_comes_before_the_search_was_read_has_the_first_page_read_with_the_words_of_the_field', async () => {
+  const shell = await uploadingToTheList(ownRead(OWN_PLAN));
   await typeInWhileTheSearchWaits(field(), 'plan');
 
   await thePlanIsUploaded(shell);
 
   await waitFor(() => expect(filesNow()).toEqual(['plan.pdf']));
-  expect(shell.requestsOf(FILES).slice(1)).toEqual([filesAsked({ search: 'plan' })]);
+  expect(shell.requestsOf(OWN_FILES).slice(1)).toEqual([ownAsked({ search: 'plan' })]);
 });
 
-test('workspace_files_022_while_the_search_field_holds_words_the_first_page_is_read_again_with_them', async () => {
-  const shell = await uploadingToTheList(filesRead(REPORT), filesRead(PLAN, REPORT));
+test('file_list_014_while_the_search_field_holds_words_the_first_page_is_read_again_with_them', async () => {
+  const shell = await uploadingToTheList(ownRead(OWN_REPORT), ownRead(OWN_PLAN, OWN_REPORT));
   await searchFor('p');
   await waitFor(() => expect(filesNow()).toEqual(['plan.pdf0%', 'Q3 report.pdf']));
 
   await thePlanIsUploaded(shell);
 
   await waitFor(() => expect(filesNow()).toEqual(['plan.pdf', 'Q3 report.pdf']));
-  expect(shell.requestsOf(FILES).slice(1)).toEqual([
-    filesAsked({ search: 'p' }),
-    filesAsked({ search: 'p' }),
+  expect(shell.requestsOf(OWN_FILES).slice(1)).toEqual([
+    ownAsked({ search: 'p' }),
+    ownAsked({ search: 'p' }),
   ]);
 });
 
-test('workspace_files_023_the_notice_of_a_refused_file_stands_between_the_search_field_and_the_list_until_it_is_dismissed', async () => {
+test('file_list_015_the_notice_of_a_refused_file_stands_between_the_search_field_and_the_list_until_it_is_dismissed', async () => {
   const shell = await filesOfTwo();
   await uploadsThePlan(shell, 0, { kind: 'refusal', status: 422, code: 'files.unsupported_type' });
 
@@ -310,11 +309,11 @@ test('workspace_files_023_the_notice_of_a_refused_file_stands_between_the_search
   await waitFor(() => expect(document.activeElement).toBe(field()));
 });
 
-test('workspace_files_024_as_the_dialog_closes_focus_goes_back_to_the_button_or_to_the_search_field_where_that_has_gone', async () => {
-  const shell = await filesDrawn(filesRead());
+test('file_list_016_as_the_dialog_closes_focus_goes_back_to_the_button_or_to_the_search_field_where_that_has_gone', async () => {
+  const shell = await filesDrawn(ownRead());
   await screen.findByText('No files yet');
 
-  await uploadsThePlan(shell, 1, fileUploaded(PLAN), { kind: 'waits' });
+  await uploadsThePlan(shell, 1, fileUploaded(OWN_PLAN), { kind: 'waits' });
 
   await waitFor(() => expect(filesNow()).toEqual(['plan.pdf']));
   await waitFor(() => expect(document.activeElement).toBe(field()));
@@ -322,7 +321,7 @@ test('workspace_files_024_as_the_dialog_closes_focus_goes_back_to_the_button_or_
   await focusComesBackTo(() => uploadButtons()[0] as HTMLElement);
 });
 
-test('workspace_files_024_where_the_button_goes_while_its_dialog_is_open_cancel_gives_focus_to_the_search_field', async () => {
+test('file_list_016_where_the_button_goes_while_its_dialog_is_open_cancel_gives_focus_to_the_search_field', async () => {
   await dialogWhoseButtonWent();
 
   await userEvent.click(dialogsButton('Cancel'));
@@ -332,15 +331,15 @@ test('workspace_files_024_where_the_button_goes_while_its_dialog_is_open_cancel_
 
 /** The dialog that the button of the place with no file opened, which has gone since the logo's row took its place. */
 async function dialogWhoseButtonWent(): Promise<void> {
-  const shell = await filesDrawn(filesRead());
+  const shell = await filesDrawn(ownRead());
   await screen.findByText('No files yet');
-  shell.replies(FILE, fileRead(LOGO));
+  shell.replies(OWN_FILE, fileRead(OWN_LOGO));
   await userEvent.click(uploadButtons()[1] as HTMLElement);
   await screen.findByRole('dialog');
-  await sends(shell, fileFrame('file.uploaded', LOGO));
+  await sends(shell, ownFrame('user_file.uploaded', OWN_LOGO));
 }
 
-test('workspace_files_024_the_search_field_takes_the_focus_once_the_dialog_has_faded_out_and_not_before', async () => {
+test('file_list_016_the_search_field_takes_the_focus_once_the_dialog_has_faded_out_and_not_before', async () => {
   await dialogWhoseButtonWent();
 
   const endTheFade = await closedFading(() => userEvent.click(dialogsButton('Cancel')));
@@ -352,7 +351,7 @@ test('workspace_files_024_the_search_field_takes_the_focus_once_the_dialog_has_f
   await focusComesBackTo(field);
 });
 
-test('workspace_files_024_the_search_field_takes_the_focus_also_where_nothing_held_it_as_the_dialog_closed', async () => {
+test('file_list_016_the_search_field_takes_the_focus_also_where_nothing_held_it_as_the_dialog_closed', async () => {
   await dialogWhoseButtonWent();
   const cancel = dialogsButton('Cancel');
   act(() => (document.activeElement as HTMLElement).blur());
@@ -362,23 +361,23 @@ test('workspace_files_024_the_search_field_takes_the_focus_also_where_nothing_he
   await focusComesBackTo(field);
 });
 
-test('workspace_files_024_where_the_button_of_the_place_with_no_file_goes_while_it_holds_focus_the_search_field_takes_it', async () => {
-  const shell = await filesDrawn(filesRead());
+test('file_list_016_where_the_button_of_the_place_with_no_file_goes_while_it_holds_focus_the_search_field_takes_it', async () => {
+  const shell = await filesDrawn(ownRead());
   await screen.findByText('No files yet');
-  shell.replies(FILE, { kind: 'success', status: 200, body: LOGO });
+  shell.replies(OWN_FILE, { kind: 'success', status: 200, body: OWN_LOGO });
   (uploadButtons()[1] as HTMLElement).focus();
 
-  await sends(shell, fileFrame('file.uploaded', LOGO));
+  await sends(shell, ownFrame('user_file.uploaded', OWN_LOGO));
 
   await filesShown(1);
   expect(document.activeElement).toBe(field());
 });
 
-test('workspace_files_024_where_the_button_of_the_place_with_no_file_goes_while_it_holds_no_focus_the_search_field_takes_none', async () => {
+test('file_list_016_where_the_button_of_the_place_with_no_file_goes_while_it_holds_no_focus_the_search_field_takes_none', async () => {
   for (const cancelled of [false, true]) {
-    const shell = await filesDrawn(filesRead());
+    const shell = await filesDrawn(ownRead());
     await screen.findByText('No files yet');
-    shell.replies(FILE, { kind: 'success', status: 200, body: LOGO });
+    shell.replies(OWN_FILE, { kind: 'success', status: 200, body: OWN_LOGO });
     const button = uploadButtons()[1] as HTMLElement;
     if (cancelled) {
       await userEvent.click(button);
@@ -388,7 +387,7 @@ test('workspace_files_024_where_the_button_of_the_place_with_no_file_goes_while_
       act(() => button.blur());
     }
 
-    await sends(shell, fileFrame('file.uploaded', LOGO));
+    await sends(shell, ownFrame('user_file.uploaded', OWN_LOGO));
 
     await filesShown(1);
     expect(document.activeElement).toBe(document.body);

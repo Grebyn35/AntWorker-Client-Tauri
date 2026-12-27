@@ -1,11 +1,14 @@
 // What the stand-in for the shell checks of a reply that a window test gives it, against the copy of
 // the contract (TEST-04): that the copy documents the answer for the operation, and that a page of
-// the person's workspaces, or of a workspace's members or files, is one that the request it answers
-// can get.
+// the person's workspaces or of their own files, or of a workspace's members or files, is one that the
+// request it answers can get.
 
 import { checkAnswered, checkRefusal, checkSuccess } from './contract';
 import type { Reply, SessionReply } from './shell';
 import { FILES, LIST, MEMBERS } from './workspaces';
+
+/** The operations whose pages {@link pageAsked} checks. */
+const LISTS: ReadonlySet<string> = new Set([LIST, MEMBERS, FILES, 'GET /v1/users/me/files']);
 
 /** The body that `checkSuccess` takes. */
 type Body = Parameters<typeof checkSuccess>[2];
@@ -109,7 +112,7 @@ function isAfter(one: string, other: string): boolean {
 
 /**
  * Gives what takes the reply to `input`, a request that the window sends now, and checks a page of
- * the person's workspaces or of a workspace's members or files in it against what the copy says of
+ * the person's workspaces or of their own files, or of a workspace's members or files, in it against what the copy says of
  * the reads' order, "the latest joined first", and of files "the latest uploaded first", and of
  * their parameters. A page is one that the request
  * can't get where:
@@ -126,7 +129,7 @@ function isAfter(one: string, other: string): boolean {
  */
 export function pageAsked(input: unknown): (reply: Reply) => void {
   const { operation, path, query = {} } = (input as { request: Asked }).request;
-  if (operation !== LIST && operation !== MEMBERS && operation !== FILES) {
+  if (!LISTS.has(operation)) {
     return () => undefined;
   }
   const { limit = 50, cursor, search, role } = query;

@@ -1,25 +1,21 @@
 // What the window tests of `workspace_files` share (TEST-07): the operations that read a workspace's
-// files, one of them and a member, and that delete a file, four files of Acme and one that is
-// uploaded after them, the workspace Acme whose person may read and delete its files, the page Files
-// drawn, by `workspace_page.tsx`, on a stand-in whose reads of the list the test gives, the frames
-// that name a file, and how a test reads the table's rows, finds the search field, and opens the
-// menu of a file and the confirmation of its deletion.
+// files, one of them and a member, and that upload and delete a file, four files of Acme and one that is
+// uploaded after them, the workspace Acme whose person may read, upload and delete its files, the page
+// Files drawn, by `workspace_page.tsx`, on a stand-in whose reads of the list the test gives, and the
+// frames that name a file. How a test reads and drives the list is `file_list.tsx`'s.
 
-import { screen, within } from '@testing-library/dom';
-import userEvent from '@testing-library/user-event';
-import type { Capabilities, File, Frame, WorkspaceItem } from '../../src/contract';
+import type { File, Frame, WorkspaceItem } from '../../src/contract';
 import { useWorkspaceFilesPage } from '../../src/workspace_files';
-import { changeTheSearch, SECOND } from './list';
+import { filesShown, SECOND, WITH_FILES } from './file_list';
 import { ADAM, MEMBER, memberRead, OLIVIA } from './members';
 import type { Reply, StandInShell } from './shell';
-import { capabilities, USER } from './start';
-import { type PageOfAnArea, pageDrawnFor, rowsIn, type Whose, wordsIn, wordsShownIn } from './workspace_page';
+import { USER } from './start';
+import { wordsIn } from './table';
+import { type PageOfAnArea, pageDrawnFor, type Whose } from './workspace_page';
 import { ACME, FILES, filesPage, filesRead, MIA } from './workspaces';
 
-export { SECOND, THIRD } from './list';
 export { ADAM, MEMBER, memberFrame, memberRead, NO_SUCH, OLIVIA, readOf as readOfMember } from './members';
-export { sends } from './workspace_page';
-export { FILES, filesPage, filesRead, MIA } from './workspaces';
+export { FILES, filesRead, MIA } from './workspaces';
 
 /** The operation that reads one file of a workspace. */
 export const FILE = 'GET /v1/workspaces/{workspace_id}/files/{file_id}';
@@ -42,9 +38,6 @@ export const ACME_AS_A_MEMBER: WorkspaceItem = {
   role: 'member',
   permissions: [...ACME.permissions, 'files.read', 'files.upload'],
 };
-
-/** Capabilities of a deployment that offers files. */
-export const WITH_FILES: Capabilities = { ...capabilities, features: { email: true, files: true } };
 
 /** Olivia's private report, uploaded last, as the copy of the contract documents a file of a workspace. */
 export const REPORT: File = {
@@ -163,62 +156,10 @@ export async function filesWithNextPage(first: readonly File[], ...replies: Repl
   return shell;
 }
 
-/** The rows of the table of the files, but its header's. */
-export function fileRows(): HTMLElement[] {
-  return rowsIn('Files');
-}
-
-/** The words of the cells of each row, as `wordsIn` of `workspace_page.tsx` gives them, once the table shows `count` rows. */
-export function rowsShown(count: number): Promise<string[][]> {
-  return wordsShownIn('Files', count);
-}
-
-/** The names of the files that the rows show now, in their order. */
-export function filesNow(): (string | undefined)[] {
-  return wordsIn('Files').map(([name]) => name);
-}
-
-/** The names of the files that the rows show, as {@link filesNow} gives them, once the table shows `count` rows. */
-export async function filesShown(count: number): Promise<(string | undefined)[]> {
-  await rowsShown(count);
-  return filesNow();
-}
-
 /** What the column `Added by` says in each row that shows now, in their order. */
 export function uploadersNow(): (string | undefined)[] {
   return wordsIn('Files').map(([, , uploader]) => uploader);
 }
-
-/** The row of the table that shows `file`, by its name, or `undefined` where none does. */
-export function rowOf({ name }: Pick<File, 'name'>): HTMLElement | undefined {
-  return fileRows().find((row) => within(row).queryByText(name) !== null);
-}
-
-/** The search field of the page. */
-export function field(): HTMLInputElement {
-  return screen.getByRole('searchbox', { name: 'Search files' }) as HTMLInputElement;
-}
-
-/** Has a person type `words` in the search field, as `changeTheSearch` of `list.tsx` changes it. */
-export function searchFor(words: string): Promise<void> {
-  return changeTheSearch((person) => person.type(field(), words));
-}
-
-/** The answer of 200 to a read of `file`, with `changed` in its place. */
-export function fileRead(file: File, changed: Partial<File> = {}): Extract<Reply, { kind: 'success' }> {
-  return { kind: 'success', status: 200, body: { ...file, ...changed } };
-}
-
-/** The answer to a read of a file, or to its deletion, that says that the workspace holds no such file. */
-export const NO_SUCH_FILE = { kind: 'refusal', status: 404, code: 'files.not_found' } as const;
-
-/** The answer of 201 to an upload, {@link UPLOAD_FILE}, which made `file`. */
-export function fileUploaded(file: File): Extract<Reply, { kind: 'success' }> {
-  return { kind: 'success', status: 201, body: file };
-}
-
-/** The answer of 204 to {@link DELETE_FILE}. */
-export const DELETED = { kind: 'success', status: 204, body: null } as const;
 
 /** The request of `operation` of `file` of Acme, as the stand-in takes it. */
 export function askedOf(operation: typeof FILE | typeof DELETE_FILE, { id }: File) {
@@ -235,41 +176,4 @@ export function fileFrame(
   workspace: string = ACME.id,
 ): Frame {
   return { event, id: FRAME_ID, data: { workspace_id: workspace, file_id: id }, trace_id: null };
-}
-
-/** The button that opens the menu of `file`, or `null` where its row has none. */
-export function menuButtonOf({ name }: Pick<File, 'name'>): HTMLElement | null {
-  return screen.queryByRole('button', { name: `Actions for ${name}` });
-}
-
-/** Opens the menu of `file` with a press of its button, and gives the menu. */
-export async function openMenuOf(file: File): Promise<HTMLElement> {
-  await userEvent.click(menuButtonOf(file) as HTMLElement);
-  return screen.findByRole('menu', { name: `Actions for ${file.name}` });
-}
-
-/** The confirmation of a deletion that is open, or `null` where none is: a toast has the role of one too. */
-export function confirmation(): HTMLElement | null {
-  return screen.queryByRole('alertdialog', { name: /^Delete .*\?$/ });
-}
-
-/** The button named `name` of the confirmation that is open. */
-export function confirmationsButton(name: string): HTMLElement {
-  return within(confirmation() as HTMLElement).getByRole('button', { name });
-}
-
-/** Opens the confirmation of the deletion of `file` by its menu, and gives the confirmation. */
-export async function askToDelete(file: File): Promise<HTMLElement> {
-  await userEvent.click(within(await openMenuOf(file)).getByRole('menuitem', { name: 'Delete' }));
-  return screen.findByRole('alertdialog', { name: `Delete ${file.name}?` });
-}
-
-/** Presses `Delete file` in the confirmation that is open. */
-export async function confirmTheDeletion(): Promise<void> {
-  await userEvent.click(confirmationsButton('Delete file'));
-}
-
-/** `file` by its ID in capitals. */
-export function inCapitals(file: File): File {
-  return { ...file, id: file.id.toUpperCase() };
 }

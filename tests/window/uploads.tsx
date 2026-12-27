@@ -43,7 +43,7 @@ export async function goes(shell: StandInShell, at: number, percent: number): Pr
 
 /** The dialog that uploads a file, which is open. */
 export function uploadDialog(): HTMLElement {
-  return screen.getByRole('dialog', { name: /^Upload a file to / });
+  return screen.getByRole('dialog', { name: /^Upload (a file )?to / });
 }
 
 /** The button named `name` of the dialog that uploads a file. */

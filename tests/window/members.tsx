@@ -11,11 +11,12 @@ import { useMembersPage } from '../../src/members';
 import { changeTheSearch, SECOND } from './list';
 import type { Reply, StandInShell } from './shell';
 import { USER } from './start';
-import { type PageOfAnArea, pageDrawnFor, rowsIn, type Whose, wordsIn, wordsShownIn } from './workspace_page';
+import { rowsIn, wordsIn, wordsShownIn } from './table';
+import { type PageOfAnArea, pageDrawnFor, type Whose } from './workspace_page';
 import { ACME, MEMBERS, MIA, membersPage, membersRead } from './workspaces';
 
 export { SECOND } from './list';
-export { sends } from './workspace_page';
+export { sends } from './table';
 export { MEMBERS, MIA, membersPage, membersRead } from './workspaces';
 
 /** Olivia Owner, the session's user, who owns Acme, as the copy of the contract documents a member. */

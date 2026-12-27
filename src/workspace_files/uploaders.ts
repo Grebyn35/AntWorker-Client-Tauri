@@ -4,10 +4,10 @@
 
 import { useEffect, useState } from 'react';
 import type { File, Frame, Member } from '../contract';
+import { idOf } from '../file_list';
 import { type SendFailure, send } from '../shell';
 import { useFrames } from '../startup';
 import { useMaySend } from '../workspaces';
-import { idOf } from './live';
 
 /** The operation that reads a member of a workspace. */
 const MEMBER = 'GET /v1/workspaces/{workspace_id}/members/{user_id}';

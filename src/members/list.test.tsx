@@ -38,7 +38,7 @@ import {
 } from '../../tests/window/page';
 import { AVATAR_PATH, pictureBytes, pictureShownIn } from '../../tests/window/pictures';
 import { answersHeld } from '../../tests/window/shows_picture';
-import { columnsOf } from '../../tests/window/workspace_page';
+import { columnsOf } from '../../tests/window/table';
 import { followRegion } from '../components';
 
 /** The toolbar of the page, which holds the search field and the role filter. */
