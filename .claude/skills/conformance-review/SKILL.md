@@ -65,7 +65,7 @@ The review is complete once every group has ended. Its last comment then reads `
 ## When the review is complete
 
 1. The last pass's comment reads `clean` or `stopped`. A review never ends on `next pass`.
-2. Where the scope holds the code of an area, probe the lines of the window's and the shell's code that were written since the probe before the first pass, in whichever area's directory they stand, once the last pass is acted on (ADR-0071). It goes as step 3 of "Before the first pass" says, but for this:
+2. Where the scope holds the code of an area, probe the lines of the window's and the shell's code that were written since the probe before the first pass, wherever they stand, once the last pass is acted on (ADR-0071). It goes as step 3 of "Before the first pass" says, but for this:
    - `git diff -U0 <commit> -- src src-tauri/src` gives the lines, where `<commit>` is the one whose code that probe read last. Those of the tests, of the stylesheets and of the directories `contract/` stay out. For the window's code, `mutate` names each range of them, as `"src/members/list.ts:42-57"`. For the shell's code, the branch `probe/<name>` holds the diff of `src-tauri/src` as a file, which cargo-mutants takes by `--in-diff` in the place of each `--file`.
    - No code goes on the ground that no test fails without it, since no pass reads the change.
    - A part that no test failed on gets its test, which fails on the mutant made by hand, and no file is probed again.

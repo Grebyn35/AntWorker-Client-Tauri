@@ -91,7 +91,7 @@ Each kind of fact has one home, listed below. A fact is written in its home as s
 | How a vulnerability is reported | `SECURITY.md` |
 | What `design/` holds, and which license covers which part of it | `design/README.md` |
 | What an item that other files use does | its doc comment (DOC-02) |
-| What the code can't show | an inline comment (DOC-03) |
+| What the code can't show | an inline comment, or, of code whose loss no test can show, the doc comment of what holds it (DOC-03) |
 | Known work, built code that doesn't follow a rule yet, a proposal that waits, and the state of a decision that is open | an issue |
 | A review while it runs: its scope, and each pass's counts and outcome | the review's issue ([Reviews](README.md#reviews)) |
 | The owner's yes to how what a step or an area built looks | the issue of that step or area (ADR-0006) |
