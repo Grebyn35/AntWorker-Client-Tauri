@@ -53,7 +53,7 @@ Account: your files ([the plan](../plan.md#the-areas)): the files that belong to
 
 | ID | Behavior | Rules | Test prefix |
 |---|---|---|---|
-| YOUR_FILES-006 | The dialog of FILE_LIST-012 has the title `Upload to your files` and, of a private file, `Only you can download it.` Its `Upload` sends `POST /v1/users/me/files`, as FILE_LIST-013 says | UI-03 | `your_files_006_` |
+| YOUR_FILES-006 | The dialog of FILE_LIST-012 has the title `Upload to your files` and, of a private file, `Only you can download it.` Its `Upload` sends `POST /v1/users/me/files`, as FILE_LIST-013 says, and the file of the answer shows, as FILE_LIST-014 says | UI-03 | `your_files_006_` |
 | YOUR_FILES-007 | The page shows the uploads to the person's own files alone (FILE_LIST-013, FILE_LIST-015), which go on while another page shows, whose own list shows none of them (SHELL-117) | ARCH-13 | `your_files_007_` |
 | YOUR_FILES-008 | The button of a file's download has the window download the file's bytes with `GET /v1/users/me/files/{file_id}/content` (FILE_LIST-017). A frame `user_file.deleted` that comes while the window's frame is drawn, whichever page shows, has the window's downloads hear that the file is gone (SHELL-138) | ADR-0070 | `your_files_008_` |
 | YOUR_FILES-009 | The public link that the menu of a public file copies (FILE_LIST-018) is the address that answers whoever opens it with the file, `GET /v1/public/user-files/{file_id}`, which the app itself never sends | UI-05 | `your_files_009_` |

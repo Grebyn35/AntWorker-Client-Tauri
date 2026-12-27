@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
+import { act } from 'react';
 import { expect, test } from 'vitest';
 import {
   askedOfOwn,
@@ -13,6 +14,7 @@ import {
   fileRead,
   filesNow,
   filesShown,
+  fileUploaded,
   OWN_CONTENT,
   OWN_FILE,
   OWN_FILES,
@@ -118,6 +120,9 @@ test('your_files_006_a_file_is_uploaded_to_the_persons_own_files_in_their_words'
     { request: { operation: UPLOAD_OWN, query: { visibility: 'private' } }, file: PLAN_PICKED.file },
   ]);
   expect(await filesShown(3)).toEqual(['plan.pdf0%', 'Q3 report.pdf', 'logo.png']);
+  await act(async () => shell.answerWaiting(UPLOAD_OWN, fileUploaded(OWN_PLAN)));
+  expect(filesNow()).toEqual(['plan.pdf', 'Q3 report.pdf', 'logo.png']);
+  expect(shell.requestsOf(OWN_FILE)).toEqual([]);
 });
 
 test('your_files_008_a_press_downloads_a_file_of_the_persons_own', async () => {

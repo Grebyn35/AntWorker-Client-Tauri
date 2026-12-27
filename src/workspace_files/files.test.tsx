@@ -13,6 +13,7 @@ import {
   fileRead,
   filesNow,
   filesShown,
+  fileUploaded,
   menuButtonOf,
   openMenuOf,
   PLAN_PICKED,
@@ -149,6 +150,18 @@ test('workspace_files_020_a_file_is_uploaded_to_the_workspace_in_the_words_of_it
       file: PLAN_PICKED.file,
     },
   ]);
+});
+
+test('workspace_files_020_the_file_that_the_api_made_of_the_upload_shows_with_no_read_of_it', async () => {
+  const shell = await filesOfTwo();
+  shell.replies(UPLOAD_FILE, { kind: 'waits' });
+  await uploads(shell, 0, PLAN_PICKED);
+  expect(await filesShown(3)).toEqual(['plan.pdf0%', 'Q3 report.pdf', 'logo.png']);
+
+  await act(async () => shell.answerWaiting(UPLOAD_FILE, fileUploaded(PLAN)));
+
+  expect(filesNow()).toEqual(['plan.pdf', 'Q3 report.pdf', 'logo.png']);
+  expect(shell.requestsOf(FILE)).toEqual([]);
 });
 
 test('workspace_files_020_the_buttons_that_upload_a_file_show_while_the_person_may_upload_one', async () => {
