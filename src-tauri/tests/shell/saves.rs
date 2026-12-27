@@ -1,14 +1,17 @@
 //! The save of a download whose file came whole: a restart waits for it, and it for a restart
-//! (SHELL-125), and a stop ends it until the file takes its place (SHELL-130).
+//! (SHELL-125), a stop ends it until the file takes its place (SHELL-130), and so does the app's end
+//! (SHELL-139).
 
+use std::path::{Path, PathBuf};
 use std::thread::{self, JoinHandle};
 
 use serde_json::{Value, json};
 
 use crate::support::{
-    DOWNLOAD, FILE, Started, bytes_at, chosen_place, command_in, download, download_as_aside,
-    download_aside, failure, joined, next_message, place, saved_names, shown, started,
-    started_with_a_place, started_with_an_update_ready, stop, wait_for, whole, write_at,
+    DOWNLOAD, Ended, FILE, Started, bytes_at, chosen_place, command_in, download,
+    download_as_aside, download_aside, failure, joined, names_beside, next_message, place,
+    saved_names, shown, started, started_with_a_place, started_with_an_update_ready, stop,
+    wait_for, whole, write_at,
 };
 
 /// Has the window ask for the restart `command` of `started` while two files that came whole are copied
@@ -174,6 +177,81 @@ fn shell_125_a_file_that_comes_whole_during_two_restarts_waits_for_both() {
 
     let ended = joined("the second restart ends", second);
     assert_eq!(ended, Ok(Value::Null));
+}
+
+/// An app that has ended while a file that came whole was copied to its place, at which another stood.
+struct EndedDuringACopy {
+    ended: Ended,
+    place: PathBuf,
+    sent: JoinHandle<Result<Value, Value>>,
+}
+
+/// Has an app end while a file is copied to its place, once `meanwhile` had the path of the file beside
+/// the place into which it is copied. The test holds the copy on.
+fn ended_during_a_copy(meanwhile: impl FnOnce(&Path)) -> EndedDuringACopy {
+    let (started, number) = started_with_a_place(vec![whole(FILE)]);
+    let place = place(&started, "report.pdf");
+    write_at(&place, BEFORE);
+    started.device.hold_saves();
+    let sent = download_aside(&started, number);
+    started.device.wait_until_saves_are_held(1);
+    let names = names_beside(&place);
+    let copy = names.iter().find(|name| *name != "report.pdf");
+    meanwhile(&place.with_file_name(copy.expect("the file is copied beside the place")));
+    let ended = started.end();
+    EndedDuringACopy { ended, place, sent }
+}
+
+/// What stands at the place of a file before the file comes.
+const BEFORE: &[u8] = b"what stood there before";
+
+#[test]
+fn shell_139_nothing_of_a_file_that_is_copied_as_the_app_ends_stays_beside_its_place() {
+    let EndedDuringACopy { ended, place, sent } = ended_during_a_copy(|_| ());
+
+    assert_eq!(names_beside(&place), ["report.pdf"]);
+    ended.device.let_a_save_go();
+    assert_eq!(joined("the download ends", sent), failure("unwritable"));
+    assert_eq!(bytes_at(&place), BEFORE);
+    assert_eq!(ended.lines("file.unremoved"), Vec::<Value>::new());
+}
+
+/// Removes the file at `path`.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
+)]
+fn removed(path: &Path) {
+    std::fs::remove_file(path).expect("the file goes");
+}
+
+#[test]
+fn shell_139_a_file_that_is_there_no_more_as_the_app_ends_is_no_line() {
+    let EndedDuringACopy { ended, sent, .. } = ended_during_a_copy(removed);
+
+    assert_eq!(ended.lines("file.unremoved"), Vec::<Value>::new());
+    ended.device.let_a_save_go();
+    assert_eq!(joined("the download ends", sent), failure("unwritable"));
+}
+
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
+)]
+fn shell_139_a_file_that_the_system_doesnt_remove_as_the_app_ends_is_a_line_that_holds_no_path() {
+    // The system removes no folder as a file.
+    let EndedDuringACopy { ended, sent, .. } = ended_during_a_copy(|copy| {
+        removed(copy);
+        std::fs::create_dir(copy).expect("a folder takes its name");
+    });
+
+    let line = ended.wait_for_line("file.unremoved");
+    assert_eq!(line["level"], "error");
+    assert!(line["kind"].is_string(), "{line}");
+    assert!(!line.to_string().contains("Reports"), "{line}");
+    ended.device.let_a_save_go();
+    joined("the download ends", sent).expect_err("the file isn't saved");
 }
 
 #[test]

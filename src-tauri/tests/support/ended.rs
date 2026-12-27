@@ -78,6 +78,13 @@ impl Started {
 }
 
 impl Ended {
+    /// The lines of `event` that the log file holds, among them each that the shell gave the log before
+    /// the app's loop ended.
+    pub fn lines(&self, event: &str) -> Vec<Value> {
+        let lines = test_support::log_lines(&self.log_file).into_iter();
+        lines.filter(|line| line["event"] == event).collect()
+    }
+
     /// Waits until the log file holds a line of `event`, and gives the first.
     pub fn wait_for_line(&self, event: &str) -> Value {
         test_support::wait_for_lines(&self.log_file, event, 1, BOUND).remove(0)

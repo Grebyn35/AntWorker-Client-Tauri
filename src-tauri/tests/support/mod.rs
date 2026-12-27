@@ -41,9 +41,10 @@ pub use device_store::{
 };
 pub use downloads::{
     DOWNLOAD, ETAG, FILE, FILE_ID, bytes_at, chosen_place, download, download_as,
-    download_as_aside, download_aside, download_of, failure, place, rest, saved_names, shown,
-    started_with_a_place, unanswered, whole,
+    download_as_aside, download_aside, download_of, failure, names_beside, place, rest,
+    saved_names, shown, started_with_a_place, unanswered, whole,
 };
+pub use ended::Ended;
 pub use lines::{
     DIRECTORY_NOT_READ, DIRECTORY_NOT_REMOVED, events_printed, lines_so_far, log_so_far,
     send_two_lines, the_file_alone_took_the_two_lines,

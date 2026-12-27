@@ -1,7 +1,7 @@
 //! The downloads of files, as the window asks the shell for them (SHELL-124, SHELL-125): the choice
 //! of a place, the commands, the API's answers, and an app in which a place was chosen.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::thread::{self, JoinHandle};
 
 use serde_json::{Value, json};
@@ -48,12 +48,17 @@ pub fn place(started: &Started, name: &str) -> PathBuf {
 }
 
 /// The name of each file in the folder of [`place`], in their order.
+pub fn saved_names(started: &Started) -> Vec<String> {
+    names_beside(&place(started, "report.pdf"))
+}
+
+/// The name of each file in the folder of `path`, in their order.
 #[expect(
     clippy::disallowed_methods,
     reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
 )]
-pub fn saved_names(started: &Started) -> Vec<String> {
-    let folder = std::fs::read_dir(started.device.of_the_test("Reports"));
+pub fn names_beside(path: &Path) -> Vec<String> {
+    let folder = std::fs::read_dir(path.parent().expect("the file is in a folder"));
     let mut names: Vec<String> = folder
         .expect("the folder is there")
         .map(|entry| entry.expect("the folder is read").file_name())

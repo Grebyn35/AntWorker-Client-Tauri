@@ -3,7 +3,7 @@ import { act } from 'react';
 import { expect, test } from 'vitest';
 import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
 import { pressByKey } from '../../tests/window/controls';
-import { undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { settled, undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible } from '../../tests/window/page';
 import type { StandInShell } from '../../tests/window/shell';
 import {
@@ -286,6 +286,18 @@ async function expectEachStoppedWithNoLine(shell: StandInShell): Promise<void> {
   }
   expect(shell.stopped).toEqual(MESSAGES);
 }
+
+test('startup_023_the_start_reads_the_capabilities_once_the_window_listens_for_each_message', async () => {
+  const { shell } = startedOnPrepared((stand) => stand.holdListens(), [read()]);
+
+  for (const _message of MESSAGES) {
+    await settled();
+    expect(shell.requestsOf('GET /v1/capabilities')).toEqual([]);
+    shell.releaseOldestListen();
+  }
+
+  await screen.findByText('Email is on');
+});
 
 test('startup_023_a_message_that_the_window_can_t_listen_for_is_a_line_of_the_log_and_the_start_reads_all_the_same', async () => {
   const { shell } = startedOnPrepared((stand) => stand.refuse('plugin:event|listen'), [read()]);

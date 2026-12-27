@@ -222,6 +222,11 @@ export class StandInShell {
     this.heldListens ??= [];
   }
 
+  /** Gives the window the answer of the oldest `plugin:event|listen` that the stand-in holds, and holds the others. */
+  releaseOldestListen(): void {
+    this.heldListens?.shift()?.();
+  }
+
   /**
    * Gives the window the answer of each `plugin:event|listen` that the stand-in holds, in the order
    * in which the window sent them, and holds none from here on.

@@ -1,6 +1,6 @@
 //! The saving of a download whose file came whole: the copy of its bytes to the place that the person
 //! chose, which the window's stop ends, which a restart waits for, and of which nothing stays as the
-//! app ends (SHELL-125, SHELL-130).
+//! app ends (SHELL-125, SHELL-130, SHELL-139).
 
 use std::collections::BTreeMap;
 use std::io::ErrorKind;
@@ -122,7 +122,7 @@ impl Saves {
 
     /// Removes each file that stands beside its place while a download is copied into it, as the app
     /// ends, which ends the copy. Where the system doesn't, `log` gets the line `file.unremoved`, at
-    /// `error`, with the kind of the failure and nothing of the path (SEC-11).
+    /// `error`, with the kind of the failure and nothing of the path (SHELL-139, SEC-11).
     #[expect(
         clippy::disallowed_methods,
         reason = "each caller runs on the thread that ends the app, or where the async runtime puts blocking work (CODE-07)"
