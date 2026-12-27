@@ -35,7 +35,7 @@ function walk(event: KeyboardEvent): void {
   const next =
     wanted.find((control) => (target.compareDocumentPosition(control) & side) !== 0) ??
     (event.shiftKey && target.matches(CONTROLS) ? target.closest<HTMLElement>('[role="row"]') : null);
-  if (next !== null && next !== undefined) {
+  if (next !== null) {
     event.preventDefault();
     event.stopPropagation();
     next.focus();
