@@ -6,7 +6,7 @@ Two areas show a person a list of files: `workspace_files`, those of the open wo
 
 What held before this decision:
 
-- `workspace_files` was built whole, before `your_files`. Six files of its code, of 1241 lines, held the page: the list with its search, its live rows, its table, and the upload, the download and the deletion of a file. Of those lines, 45 of code name the workspace, one of its operations or the person's permission there, and nothing else in them depends on whose the files are.
+- `workspace_files` was built whole, before `your_files`. Six files of its code, of 1241 lines, held the page: the list with its search, its live rows, its table, and the upload, the download and the deletion of a file. Of those lines, 45 of code name the workspace, one of its operations or the person's permission there. What else in them depends on whose the files are is the column `Added by`, which a workspace's files alone have, and the words that name the files, such as the page's title.
 - The review of the area and of `members` read both in one group. It took six passes there, and made 47 findings, 35 of them `must-fix`.
 - ARCH-11 lets neither of the two areas use the other.
 - `shell` holds what every list draws alike (ADR-0060), and the transfers of files, with the dialog of an upload and what a list draws of a transfer (ADR-0070).
@@ -17,7 +17,7 @@ Open was where the list stands that both draw, and how much of it the two share.
 
 - **The page of a list of files is an area of its own, `file_list`,** with its directory, its words and its spec. It may use `shell`, `startup` and `components`, and `workspace_files` and `your_files` may use it.
 - **It holds all of the page:** the title, the search, the table with its live rows, the upload, the download, the public link and the deletion of a file, and where focus goes.
-- **An area gives it what differs:** functions that send its operations, `null` in the place of one that the person may not send, the names of its two frames and which file of the list one names, its words, and a column of its own, where it has one. So `file_list` names no operation, no permission and no frame but the stream's own `stream.opened`.
+- **An area gives it what differs:** functions that send its operations, and one that gives the request of a file's bytes, `null` in the place of one that the person may not send, the uploads to the place of its files, the names of its two frames and which file of the list one names, its words, and a column of its own, where it has one. So `file_list` names no operation, no permission and no frame but the stream's own `stream.opened`.
 - **Its spec states what the page does, once,** and the specs of the two areas state their operations, their frames, their permissions and their words, and cite it. Its window tests prove it on a page of their own.
 - **It holds no operation and no frame of the contract, and has no issue of its own in the plan's seventh step.** It is built and reviewed with `your_files`.
 

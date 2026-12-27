@@ -27,6 +27,7 @@ export const say = words({
     deleteFile: 'Delete file',
     fileDeleted: 'File deleted',
     couldntDelete: (name: string) => `Couldn't delete ${name}`,
+    couldntDeleteTheFile: "Couldn't delete the file",
     tooManyTriesYouCan: (until: string) => `Too many tries. You can try again ${until}.`,
   },
 });

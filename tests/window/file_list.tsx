@@ -327,6 +327,12 @@ export function searchFor(words: string): Promise<void> {
   return changeTheSearch((person) => person.type(field(), words));
 }
 
+/** Has a person search the list for `words`, whose first page then has a next one, and presses `Load more` once that shows. */
+export async function searchesForMore(words: string): Promise<void> {
+  await searchFor(words);
+  await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+}
+
 /**
  * The words that are the area's own of a list whose first read of `list` waits on `shell`, in turn as that
  * read goes on, as it fails, and as the next one gives `none`, no file: the name of the table of the still

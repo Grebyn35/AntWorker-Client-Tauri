@@ -19,6 +19,8 @@ import {
   PLAN_PICKED,
   rowsOfMenu,
   rowsShown,
+  SECOND,
+  searchesForMore,
   uploadButtons,
   uploads,
   wordsOfTheList,
@@ -54,7 +56,7 @@ import { columnsOf, sends } from '../../tests/window/table';
 import { dialogsButton, uploadsOf } from '../../tests/window/uploads';
 import { workspaceRead, workspaceUpdated } from '../../tests/window/window_frame_reads';
 import { BY_ID } from '../../tests/window/workspace_again';
-import { ACME, SIDE_PROJECT } from '../../tests/window/workspaces';
+import { ACME, filesPage, SIDE_PROJECT } from '../../tests/window/workspaces';
 import { followRegion } from '../components';
 import type { WorkspaceItem } from '../contract';
 
@@ -83,6 +85,18 @@ test('workspace_files_002_the_page_shows_a_row_of_each_file_with_who_added_it_be
   expect(columnsOf(table)).toEqual(['Name', 'Size', 'Added by', 'Added', 'Visibility', 'Actions']);
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Files');
   expect(shell.requestsOf(FILES)).toEqual([filesAsked()]);
+});
+
+test('workspace_files_002_the_files_are_read_with_the_search_and_with_the_cursor_of_the_next_page', async () => {
+  const shell = await filesOf([REPORT], filesPage(SECOND, REPORT), filesRead(LOGO));
+
+  await searchesForMore('o');
+
+  expect(await filesShown(2)).toEqual(['Q3 report.pdf', 'logo.png']);
+  expect(shell.requestsOf(FILES).slice(1)).toEqual([
+    filesAsked({ search: 'o' }),
+    filesAsked({ search: 'o', cursor: SECOND }),
+  ]);
 });
 
 test('workspace_files_004_the_list_loads_fails_searches_and_comes_up_empty_in_the_words_of_a_workspaces_files', async () => {

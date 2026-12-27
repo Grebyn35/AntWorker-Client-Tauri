@@ -216,6 +216,20 @@ test('workspace_files_019_a_frame_that_names_an_uploader_has_them_read_again_and
   expect(shell.requestsOf(MEMBER)).toHaveLength(6);
 });
 
+test('workspace_files_018_the_frames_of_the_open_workspace_are_its_own_where_the_api_gave_its_id_in_capitals', async () => {
+  const workspace = { ...ACME_WITH_FILES, id: ACME.id.toUpperCase() };
+  const shell = await filesDrawnFor({ workspace }, filesRead(REPORT, LOGO));
+  reduceMotion();
+  await waitFor(() => expect(uploadersNow()).toEqual(['Olivia Owner', 'Olivia Owner']));
+  shell.replies(MEMBER, memberRead(ADAM, { name: 'Ada King' }));
+
+  await sends(shell, memberFrame('member.updated', ADAM));
+  await waitFor(() => expect(uploadersNow()).toEqual(['Olivia Owner', 'Ada King']));
+  await sends(shell, fileFrame('file.deleted', REPORT));
+
+  expect(uploadersNow()).toEqual(['Ada King']);
+});
+
 test('workspace_files_019_a_read_again_that_fails_leaves_the_name_and_a_frame_during_it_has_one_more_sent', async () => {
   const shell = await bothNamed();
   shell.replies(MEMBER, { kind: 'waits' }, { kind: 'no_answer' }, memberRead(ADAM, { name: 'Ada King' }));

@@ -170,9 +170,10 @@ class Live<F extends ListedFile> {
   };
 
   /**
-   * Has the file `id` read, which was uploaded, or, where a search holds, has the list read its first
-   * page again instead, since the API alone says whether it finds the file (UI-13). Where the note
-   * shows and no page is read, and where a row shows the file, nothing is read (FILE_LIST-006, FILE_LIST-008).
+   * Has the file `id` read, which was uploaded (FILE_LIST-006), or, where a search holds, has the list
+   * read its first page again instead, since the API alone says whether it finds the file (FILE_LIST-008,
+   * UI-13). Where a row shows the file (FILE_LIST-006), and where the note shows and no page is read
+   * (FILE_LIST-010), nothing is read.
    */
   private readonly uploaded = (id: string): void => {
     if (this.list === null) {

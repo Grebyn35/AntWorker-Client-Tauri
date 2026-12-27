@@ -85,7 +85,8 @@ A window test draws the window's code on a stand-in for the shell, which answers
 | Pressing a control, and reading that it works, waits or is disabled | `controls.ts` |
 | Opening the account menu or the Account sidebar, and reading the title of the page that shows | `window_frame.tsx` |
 | Changing a list's search, and the cursor of its next page | `list.tsx` |
-| The page of the open workspace that an area gives, drawn on its own, and reading the rows of its table | `workspace_page.tsx` |
+| The page of the open workspace that an area gives, drawn on its own | `workspace_page.tsx` |
+| Sending frames to a page that shows a list in a table, and reading the table's rows and the names of its columns | `table.ts` |
 | Reading that still bars show, that one part stands under or beside another, or that a state in the middle of a test passes the accessibility check | `page.ts` |
 | Time that passes | `clock.ts` |
 

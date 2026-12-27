@@ -17,6 +17,7 @@ import {
   filesOfTwo,
   filesShown,
   fileUploaded,
+  inCapitals,
   letsThem,
   OWN_FILE,
   OWN_FILES,
@@ -268,6 +269,17 @@ test('file_list_014_a_file_whose_frame_is_answered_after_the_upload_shows_once',
   await act(async () => shell.answerWaiting(OWN_FILE, fileRead(OWN_PLAN)));
 
   expect(filesNow()).toEqual(['plan.pdf', 'Q3 report.pdf', 'logo.png']);
+});
+
+test('file_list_011_a_file_that_was_deleted_before_its_upload_was_answered_with_its_id_in_capitals_shows_no_row', async () => {
+  const shell = await filesOfTwo();
+  await uploadsThePlan(shell, 0, { kind: 'waits' });
+  await filesShown(3);
+  await sends(shell, ownFrame('user_file.deleted', OWN_PLAN));
+
+  await act(async () => shell.answerWaiting(UPLOAD_OWN, fileUploaded(inCapitals(OWN_PLAN))));
+
+  expect(filesNow()).toEqual(['Q3 report.pdf', 'logo.png']);
 });
 
 test('file_list_014_an_answer_that_comes_before_the_search_was_read_has_the_first_page_read_with_the_words_of_the_field', async () => {

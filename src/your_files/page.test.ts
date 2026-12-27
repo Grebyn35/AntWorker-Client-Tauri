@@ -92,6 +92,26 @@ test('your_files_007_an_upload_goes_on_while_the_page_files_shows_which_shows_no
   expect(await filesShown(2)).toEqual(['plan.pdf0%', 'Q3 report.pdf']);
 });
 
+test('your_files_007_the_notice_of_a_file_that_was_turned_away_shows_on_the_page_your_files_alone', async () => {
+  const shell = shellWithYourFiles();
+  shell.replies(UPLOAD_OWN, { kind: 'refusal', status: 422, code: 'files.unsupported_type' });
+  await startTheWindow();
+  await openYourFiles(1);
+  await uploads(shell, 0, PLAN_PICKED);
+  const notice = 'plan.pdf was not added';
+  expect(await screen.findByText(notice)).toBeDefined();
+
+  await userEvent.click(screen.getByRole('button', { name: `Back to ${ACME.name}` }));
+  await openFiles();
+  await filesShown(1);
+  expect(screen.queryByText(notice)).toBeNull();
+  await openYourFiles(1);
+
+  expect(screen.getByText(notice)).toBeDefined();
+  await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+  expect(screen.queryByText(notice)).toBeNull();
+});
+
 test('your_files_008_the_downloads_hear_of_a_deleted_file_while_another_page_shows', async () => {
   const shell = shellWithYourFiles();
   const ends = holdsDownloads(shell, PLACE);

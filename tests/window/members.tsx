@@ -97,7 +97,7 @@ export function memberRows(): HTMLElement[] {
   return rowsIn('Members');
 }
 
-/** The words of the cells of each row, as `wordsIn` of `workspace_page.tsx` gives them, once the table shows `count` rows. */
+/** The words of the cells of each row, as `wordsIn` of `table.ts` gives them, once the table shows `count` rows. */
 export function rowsShown(count: number): Promise<string[][]> {
   return wordsShownIn('Members', count);
 }

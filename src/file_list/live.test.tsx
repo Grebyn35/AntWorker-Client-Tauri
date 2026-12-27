@@ -451,3 +451,25 @@ test('file_list_011_the_ids_of_a_file_are_the_same_whatever_the_case_of_their_le
 
   expect(filesNow()).toEqual(['logo.png']);
 });
+
+test('file_list_011_a_next_page_that_gives_the_ids_in_capitals_adds_no_row_of_a_file_that_shows_or_that_is_gone', async () => {
+  const shell = await filesWithNextPage([OWN_REPORT], { kind: 'waits' });
+  await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+  await sends(shell, ownFrame('user_file.deleted', OWN_LOGO));
+
+  const next = ownRead(inCapitals(OWN_REPORT), inCapitals(OWN_LOGO), OWN_NOTES);
+  await act(async () => shell.answerWaiting(OWN_FILES, next));
+
+  expect(await filesShown(2)).toEqual(['Q3 report.pdf', 'notes.txt']);
+});
+
+test('file_list_011_the_row_of_a_file_whose_id_the_api_gave_in_capitals_fades_as_it_goes', async () => {
+  const shell = await filesOf([inCapitals(OWN_REPORT), OWN_LOGO]);
+  vi.useFakeTimers();
+
+  await sends(shell, ownFrame('user_file.deleted', OWN_REPORT));
+
+  expect(rowOf(OWN_REPORT)?.classList.contains('motion-row-out')).toBe(true);
+  moveClock(400);
+  expect(filesNow()).toEqual(['logo.png']);
+});

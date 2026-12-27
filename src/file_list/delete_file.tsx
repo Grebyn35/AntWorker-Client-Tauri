@@ -1,7 +1,7 @@
 // The confirmation that deletes a file of a list, `Dlg-06-Confirmations.dc.html` (FILE_LIST-020 to
 // FILE_LIST-022).
 
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useLayoutEffect, useRef, useState } from 'react';
 import { AlertDialog, Button, Icons } from '../components';
 import {
   FailureLine,
@@ -66,10 +66,7 @@ export function useDeletion(
         deleteFile={asked.deleteFile}
         isOpen={asked.open}
         onClose={close}
-        onDeleted={() => {
-          close();
-          onDeleted(asked.file);
-        }}
+        onDeleted={() => onDeleted(asked.file)}
       />
     );
   const ask =
@@ -87,15 +84,29 @@ interface ConfirmationProps {
   readonly privateLine: string;
   readonly deleteFile: DeleteFile;
   readonly isOpen: boolean;
-  /** Closes the confirmation, as where the person backs out. */
+  /** Closes the confirmation, as where the person backs out, or once the file is gone. */
   readonly onClose: () => void;
   /** Says that the file is gone. */
   readonly onDeleted: () => void;
 }
 
 /** The confirmation of the deletion of `file`, which stays open while the API is asked, and once it refuses. */
-function Confirmation({ isOpen, onClose, ...question }: ConfirmationProps) {
+function Confirmation({ isOpen, onClose, onDeleted, ...question }: ConfirmationProps) {
   const [working, setWorking] = useState(false);
+  // Read as the API answers: the page, or what the person may do, may have gone meanwhile, and the confirmation with it.
+  const open = useRef(false);
+  useLayoutEffect(() => {
+    open.current = isOpen;
+    return () => {
+      open.current = false;
+    };
+  }, [isOpen]);
+  const deleted = (): void => {
+    if (open.current) {
+      onClose();
+    }
+    onDeleted();
+  };
   return (
     <AlertDialog.Backdrop
       isOpen={isOpen}
@@ -108,21 +119,22 @@ function Confirmation({ isOpen, onClose, ...question }: ConfirmationProps) {
     >
       <AlertDialog.Container>
         <AlertDialog.Dialog>
-          <Question {...question} working={working} onWorking={setWorking} />
+          <Question {...question} open={open} working={working} onWorking={setWorking} onDeleted={deleted} />
         </AlertDialog.Dialog>
       </AlertDialog.Container>
     </AlertDialog.Backdrop>
   );
 }
 
-/** What the question takes: whether its request is under way, which the confirmation's Esc reads, and what tells it so. */
+/** What the question takes: whether the confirmation is open now, and whether its request is under way, which the confirmation's Esc reads, with what tells it so. */
 interface QuestionProps extends Omit<ConfirmationProps, 'isOpen' | 'onClose'> {
+  readonly open: RefObject<boolean>;
   readonly working: boolean;
   readonly onWorking: (working: boolean) => void;
 }
 
 /** What is asked: which file goes, what is lost with it, and the two buttons, with the line of a failure over them. */
-function Question({ file, privateLine, deleteFile, working, onWorking, onDeleted }: QuestionProps) {
+function Question({ file, privateLine, deleteFile, open, working, onWorking, onDeleted }: QuestionProps) {
   const [failure, setFailure] = useState<LineFailure | null>(null);
   const [until, waitOn] = useWait();
   const title = say.couldntDelete(file.name);
@@ -133,8 +145,9 @@ function Question({ file, privateLine, deleteFile, working, onWorking, onDeleted
       return;
     }
     onWorking(false);
-    if (failure.kind === 'no_answer') {
-      toastFailure(title, failure);
+    if (failure.kind === 'no_answer' || !open.current) {
+      // A toast stays past the page, and past the workspace whose file it was, so it names no file (ARCH-13).
+      toastFailure(say.couldntDeleteTheFile, failure);
     } else if (!waitOn(failure)) {
       setFailure(failure);
     }

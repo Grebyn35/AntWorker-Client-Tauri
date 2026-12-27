@@ -26,6 +26,7 @@ import {
   filesOf,
   filesOfTwo,
   inCapitals,
+  leavesThePage,
   letsThem,
   menuButtonOf,
   NO_SUCH_FILE,
@@ -264,6 +265,62 @@ test('file_list_022_with_no_answer_the_toast_of_no_connection_shows_and_the_conf
   await waitFor(() => expect(toastOf('No connection')).toBeDefined());
   expect(confirmation()).not.toBeNull();
   expectNoWaitLine();
+});
+
+test('file_list_022_a_refusal_that_comes_once_the_page_has_gone_is_said_by_a_toast', async () => {
+  const shell = await deletingTheReport({ kind: 'waits' });
+  await confirmTheDeletion();
+  leavesThePage();
+
+  await act(async () => shell.answerWaiting(DELETE_OWN, INTERNAL_ERROR));
+
+  expect(within(toastOf("Couldn't delete the file")).getByText(/quote reference 4bf92f/)).toBeDefined();
+});
+
+test('file_list_022_a_refusal_that_comes_once_the_person_may_delete_no_file_any_more_is_said_by_a_toast', async () => {
+  const shell = await deletingTheReport({ kind: 'waits' });
+  await confirmTheDeletion();
+  letsThem({ delete: false });
+  await waitFor(() => expect(confirmation()).toBeNull());
+
+  await act(async () => shell.answerWaiting(DELETE_OWN, INTERNAL_ERROR));
+
+  expect(within(toastOf("Couldn't delete the file")).getByText(/quote reference 4bf92f/)).toBeDefined();
+  expect(rowOf(OWN_REPORT)).toBeDefined();
+});
+
+test('file_list_022_too_many_requests_and_no_answer_once_the_page_has_gone_are_said_by_a_toast', async () => {
+  for (const [failure, title, line] of [
+    [TOO_MANY, "Couldn't delete the file", /^Too many tries\. You can try again in \d+ minutes\.$/],
+    [{ kind: 'no_answer' }, 'No connection', /Check your connection/],
+  ] as const) {
+    const shell = await deletingTheReport({ kind: 'waits' });
+    await confirmTheDeletion();
+    leavesThePage();
+
+    await act(async () => shell.answerWaiting(DELETE_OWN, failure));
+
+    expect(within(toastOf(title)).getByText(line)).toBeDefined();
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('file_list_020_the_answer_to_the_deletion_of_a_file_leaves_the_confirmation_of_another_open', async () => {
+  const shell = await deletingTheReport({ kind: 'waits' });
+  reduceMotion();
+  await confirmTheDeletion();
+  letsThem({ delete: false });
+  await waitFor(() => expect(confirmation()).toBeNull());
+  letsThem({});
+  const asked = await askToDelete(OWN_LOGO);
+
+  await act(async () => shell.answerWaiting(DELETE_OWN, DELETED));
+
+  expect(confirmation()).toBe(asked);
+  expect(document.activeElement).toBe(confirmationsButton('Cancel'));
+  await userEvent.click(confirmationsButton('Cancel'));
+  await waitFor(() => expect(confirmation()).toBeNull());
+  expect(filesNow()).toEqual(['logo.png']);
 });
 
 test('file_list_019_where_the_person_may_delete_no_file_any_more_a_private_files_menu_and_the_confirmation_go', async () => {

@@ -5,6 +5,7 @@ import { expect, test } from 'vitest';
 import {
   askedOfOwn,
   askToDelete,
+  choosesToUpload,
   confirmation,
   confirmTheDeletion,
   copiesTheLinkOf,
@@ -24,9 +25,12 @@ import {
   ownAsked,
   ownFilesDrawn,
   ownFrame,
+  ownPage,
   ownRead,
   PLAN_PICKED,
   rowsShown,
+  SECOND,
+  searchesForMore,
   UPLOAD_OWN,
   uploadButtons,
   uploads,
@@ -35,7 +39,7 @@ import {
 import type { Reply, StandInShell } from '../../tests/window/shell';
 import { reduceMotion } from '../../tests/window/system';
 import { columnsOf, sends } from '../../tests/window/table';
-import { dialogsButton, uploadsOf } from '../../tests/window/uploads';
+import { dialogsButton, uploadDialog, uploadsOf } from '../../tests/window/uploads';
 import { followRegion } from '../components';
 import { useYourFilesPage } from '.';
 
@@ -71,6 +75,19 @@ test('your_files_002_the_page_shows_a_row_of_each_file_of_the_persons_own_with_n
   expect(columnsOf(table)).toEqual(['Name', 'Size', 'Added', 'Visibility', 'Actions']);
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Your files');
   expect(shell.requestsOf(OWN_FILES)).toEqual([ownAsked()]);
+});
+
+test('your_files_002_the_files_are_read_with_the_search_and_with_the_cursor_of_the_next_page', async () => {
+  const shell = await drawn(ownRead(OWN_REPORT), ownPage(SECOND, OWN_REPORT), ownRead(OWN_LOGO));
+  await filesShown(1);
+
+  await searchesForMore('o');
+
+  expect(await filesShown(2)).toEqual(['Q3 report.pdf', 'logo.png']);
+  expect(shell.requestsOf(OWN_FILES).slice(1)).toEqual([
+    ownAsked({ search: 'o' }),
+    ownAsked({ search: 'o', cursor: SECOND }),
+  ]);
 });
 
 test('your_files_003_the_list_loads_fails_searches_and_comes_up_empty_in_the_words_of_the_persons_own_files', async () => {
@@ -123,6 +140,17 @@ test('your_files_006_a_file_is_uploaded_to_the_persons_own_files_in_their_words'
   await act(async () => shell.answerWaiting(UPLOAD_OWN, fileUploaded(OWN_PLAN)));
   expect(filesNow()).toEqual(['plan.pdf', 'Q3 report.pdf', 'logo.png']);
   expect(shell.requestsOf(OWN_FILE)).toEqual([]);
+});
+
+test('your_files_006_a_file_that_the_person_makes_public_is_uploaded_as_a_public_one', async () => {
+  const shell = await drawnOfTwo();
+  shell.replies(UPLOAD_OWN, { kind: 'waits' });
+  await choosesToUpload(shell, 0, PLAN_PICKED);
+  await userEvent.click(within(uploadDialog()).getByRole('radio', { name: /^Public/ }));
+
+  await userEvent.click(dialogsButton('Upload'));
+
+  expect(uploadsOf(shell)[0]?.request).toEqual({ operation: UPLOAD_OWN, query: { visibility: 'public' } });
 });
 
 test('your_files_008_a_press_downloads_a_file_of_the_persons_own', async () => {

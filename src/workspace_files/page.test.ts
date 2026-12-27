@@ -30,7 +30,7 @@ import { startTheWindow } from '../../tests/window/window';
 import { accountControlShown, openTitle } from '../../tests/window/window_frame';
 import { workspaceRead, workspaceUpdated } from '../../tests/window/window_frame_reads';
 import { BY_ID } from '../../tests/window/workspace_again';
-import { ACME, SIDE_PROJECT } from '../../tests/window/workspaces';
+import { ACME, LIST, SIDE_PROJECT, workspacesRead } from '../../tests/window/workspaces';
 import type { File, WorkspaceItem } from '../contract';
 
 /** Side Project, whose person may do there what they may in {@link ACME_WITH_FILES}. */
@@ -135,6 +135,24 @@ test('workspace_files_021_the_notice_of_a_refused_file_shows_on_the_page_of_its_
   await openFiles();
 
   expect(await screen.findByText('budget.xlsx was not added')).toBeDefined();
+  await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+  expect(screen.queryByText('budget.xlsx was not added')).toBeNull();
+});
+
+test('workspace_files_018_an_upload_shows_again_on_the_page_of_its_workspace_where_the_api_then_gives_the_id_in_capitals', async () => {
+  const shell = shellWithFiles(WITH_FILES, ACME_WITH_FILES, SIDE_PROJECT_WITH_FILES);
+  const inCapitals = { ...ACME_WITH_FILES, id: ACME.id.toUpperCase() };
+  shell.replies(FILES, filesRead(REPORT), filesRead(REPORT));
+  await startOnFiles();
+  await uploadsTheBudget(shell, { kind: 'waits' });
+  await chooseInTheSwitcher(SIDE_PROJECT.name);
+
+  shell.replies(LIST, workspacesRead(inCapitals, SIDE_PROJECT_WITH_FILES));
+  await chooseInTheSwitcher(ACME.name, SIDE_PROJECT.name);
+  await openFiles();
+
+  await waitFor(() => expect(shell.requestsOf(FILES).at(-1)).toEqual(filesAsked({}, inCapitals.id)));
+  expect(await filesShown(2)).toEqual(['budget.xlsx0%', 'Q3 report.pdf']);
 });
 
 test('workspace_files_013_the_pictures_that_the_rows_of_the_workspace_before_showed_go_as_another_opens', async () => {

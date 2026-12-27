@@ -44,7 +44,7 @@ Account: your files ([the plan](../plan.md#the-areas)): the files that belong to
 
 | ID | Behavior | Rules | Test prefix |
 |---|---|---|---|
-| YOUR_FILES-002 | The page shows the list of FILE_LIST-001 under the title `Your files`, of the person's own files, which it reads with `GET /v1/users/me/files`, and adds no column to it | UI-02, UI-03 | `your_files_002_` |
+| YOUR_FILES-002 | The page shows the list of FILE_LIST-001 under the title `Your files`, of the person's own files, which it reads with `GET /v1/users/me/files` and the `limit`, the `search` and the `cursor` that the list asks for (FILE_LIST-003, FILE_LIST-004), and adds no column to it | UI-02, UI-03 | `your_files_002_` |
 | YOUR_FILES-003 | The table of the still bars is named `Your files, loading`, and the title of the note of a first read that failed is `Couldn't load your files` (FILE_LIST-002). The search field is named `Search your files`, the words that stand in it while it is empty (FILE_LIST-004). Where there is no file yet, the line is `Files you upload here belong to you, not to a workspace.` (FILE_LIST-005) | UI-03 | `your_files_003_` |
 | YOUR_FILES-004 | A frame `user_file.uploaded` has the list read the file that it names, `GET /v1/users/me/files/{file_id}`, and show it, as FILE_LIST-006 says | ARCH-13 | `your_files_004_` |
 | YOUR_FILES-005 | A frame `user_file.deleted` has the row of the file that it names go, as FILE_LIST-007 says | ARCH-13 | `your_files_005_` |

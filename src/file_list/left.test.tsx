@@ -1,5 +1,6 @@
 import { act } from 'react';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
+import { moveClock } from '../../tests/window/clock';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   askToDelete,
@@ -61,9 +62,11 @@ test('file_list_023_a_deletion_that_is_answered_once_the_page_has_gone_is_said_a
   await askToDelete(OWN_REPORT);
   await confirmTheDeletion();
   leavesThePage();
+  vi.useFakeTimers();
 
   await act(async () => shell.answerWaiting(DELETE_OWN, DELETED));
-  await settled();
+  // The row that showed would go by now, whose list has gone.
+  moveClock(400);
 
   expect(toastOf('File deleted')).toBeDefined();
 });
