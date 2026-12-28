@@ -124,9 +124,10 @@ export function useLosesFocus({ lose }: LostFocus): RefObject<HTMLButtonElement 
 
 /**
  * Has `give` give focus on once the dialog or the menu that is open while `isOpen` has closed, or has
- * gone with what drew it, where the element that `opener` holds as it opens, what opened it, has gone
- * from the page by then (UI-10). React Aria gives focus back to one that is still there, and otherwise
- * to what it finds, such as a cell of the table that the element stood in.
+ * gone with what drew it, where the element that `opener` holds as it closes, what opened it, has gone
+ * from the page by then, or where `opener` holds none, as of one that is about to go (UI-10). React Aria
+ * gives focus back to one that is still there, and otherwise to what it finds, such as a cell of the table
+ * that the element stood in.
  */
 export function useGivesFocusOn(isOpen: boolean, opener: RefObject<Element | null>, give: () => void): void {
   const gives = useRef(give);
@@ -137,8 +138,8 @@ export function useGivesFocusOn(isOpen: boolean, opener: RefObject<Element | nul
     if (!isOpen) {
       return undefined;
     }
-    const opened = opener.current;
     return () => {
+      const opened = opener.current;
       const closes = document.activeElement?.closest(OVERLAY);
       const then = (): void => {
         if (!opened?.isConnected) {

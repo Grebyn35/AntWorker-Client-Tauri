@@ -29,8 +29,8 @@ interface Asked {
 export interface Deletion {
   /**
    * What asks the person to confirm the deletion of a file, by the menu that a button opened, or `null`
-   * where they may delete none, or where the file's deletion was sent and wasn't refused, and no
-   * confirmation is open (FILE_LIST-019).
+   * where they may delete none, or where the file's deletion was sent and hasn't failed, but while the
+   * confirmation of that file is open (FILE_LIST-019).
    */
   readonly askOf: (file: ListedFile) => ((button: Element | null) => void) | null;
   /** The confirmation, open or not, which the page draws. */
@@ -53,10 +53,10 @@ export function useDeletion(
   { privateLine, onDeleted, giveFocus }: Does,
 ): Deletion {
   const [asked, setAsked] = useState<Asked | null>(null);
-  // The files, by their ID, whose deletion was sent and wasn't refused: under way, or done, since a file never comes back.
+  // The files, by their ID, whose deletion was sent and hasn't failed: under way, or done, since a file never comes back.
   const [sent, setSent] = useState<ReadonlySet<string>>(new Set());
   const isSent = ({ id }: ListedFile): boolean => sent.has(idOf(id));
-  const hold = ({ id }: ListedFile, as: 'sent' | 'refused'): void =>
+  const hold = ({ id }: ListedFile, as: 'sent' | 'failed'): void =>
     setSent((before) => {
       const after = new Set(before);
       after[as === 'sent' ? 'add' : 'delete'](idOf(id));
@@ -81,13 +81,19 @@ export function useDeletion(
         working={isSent(asked.file)}
         onClose={close}
         onSent={() => hold(asked.file, 'sent')}
-        onRefused={() => hold(asked.file, 'refused')}
+        onFailed={() => hold(asked.file, 'failed')}
+        onGone={() => {
+          // The button of the row's menu goes with the file, so it takes no focus back.
+          opener.current = null;
+          close();
+        }}
         onDeleted={() => onDeleted(asked.file)}
       />
     );
+  // The file of the confirmation that is open keeps its menu's button, for focus to go back to.
+  const openOf = asked?.open === true ? idOf(asked.file.id) : null;
   const askOf: Deletion['askOf'] = (file) => {
-    // While a confirmation is open, the menus stand behind it as they were, for its file's to take focus back.
-    if (deleteFile === null || (asked?.open !== true && isSent(file))) {
+    if (deleteFile === null || (isSent(file) && idOf(file.id) !== openOf)) {
       return null;
     }
     return (button) => {
@@ -106,19 +112,22 @@ interface ConfirmationProps {
   readonly isOpen: boolean;
   /** Whether the deletion of the file is under way, or done. */
   readonly working: boolean;
-  /** Closes the confirmation, as where the person backs out, or once the file is gone. */
+  /** Closes the confirmation, as where the person backs out. */
   readonly onClose: () => void;
   /** Says that the deletion was sent. */
   readonly onSent: () => void;
-  /** Says that the deletion failed, so that the file is still there. */
-  readonly onRefused: () => void;
+  /** Says that the deletion failed: it may be sent again. */
+  readonly onFailed: () => void;
+  /** Closes the confirmation of a file that is gone. */
+  readonly onGone: () => void;
   /** Says that the file is gone. */
   readonly onDeleted: () => void;
 }
 
 /**
  * The confirmation of the deletion of `file`, which the person can't close while the API is asked, and
- * which stays open where that fails. It may go meanwhile, with the page or with what the person may do.
+ * which stays open where the deletion fails. It may go meanwhile, with the page or with what the person
+ * may do.
  */
 function Confirmation({ isOpen, onClose, ...question }: ConfirmationProps) {
   // Read as a button is pressed, and as the API answers.
@@ -141,7 +150,7 @@ function Confirmation({ isOpen, onClose, ...question }: ConfirmationProps) {
     >
       <AlertDialog.Container>
         <AlertDialog.Dialog>
-          <Question {...question} open={open} onClose={onClose} />
+          <Question {...question} open={open} />
         </AlertDialog.Dialog>
       </AlertDialog.Container>
     </AlertDialog.Backdrop>
@@ -149,7 +158,7 @@ function Confirmation({ isOpen, onClose, ...question }: ConfirmationProps) {
 }
 
 /** What the question takes: what the confirmation does, but whether the confirmation is open as something that it reads at any time. */
-interface QuestionProps extends Omit<ConfirmationProps, 'isOpen'> {
+interface QuestionProps extends Omit<ConfirmationProps, 'isOpen' | 'onClose'> {
   readonly open: RefObject<boolean>;
 }
 
@@ -159,7 +168,7 @@ function Question({ file, privateLine, deleteFile, working, open, ...says }: Que
   const [until, waitOn] = useWait();
   const deleted = (): void => {
     if (open.current) {
-      says.onClose();
+      says.onGone();
     }
     says.onDeleted();
   };
@@ -169,7 +178,7 @@ function Question({ file, privateLine, deleteFile, working, open, ...says }: Que
       deleted();
       return;
     }
-    says.onRefused();
+    says.onFailed();
     if (failure.kind === 'no_answer' || !open.current) {
       // A toast stays past the page, and past the workspace whose file it was, so it names no file (ARCH-13).
       toastFailure(say.couldntDeleteTheFile, failure);

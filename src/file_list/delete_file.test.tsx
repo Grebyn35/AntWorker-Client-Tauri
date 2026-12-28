@@ -41,6 +41,7 @@ import { expectAccessible, expectInOrder, toastOf, tooltip } from '../../tests/w
 import type { Reply, StandInShell } from '../../tests/window/shell';
 import { refusal } from '../../tests/window/sign_in';
 import { reduceMotion } from '../../tests/window/system';
+import type { UserFile } from '../contract';
 
 /** The list of the report and the logo, whose person asks to delete the report, and whose deletions answer `replies`, in turn. */
 async function deletingTheReport(...replies: Reply[]): Promise<StandInShell> {
@@ -48,6 +49,11 @@ async function deletingTheReport(...replies: Reply[]): Promise<StandInShell> {
   shell.replies(DELETE_OWN, ...replies);
   await askToDelete(OWN_REPORT);
   return shell;
+}
+
+/** The button that opens the menu of `file`, also while a dialog hides it from a screen reader, or `null` where its row has none. */
+function hiddenMenuButton({ name }: UserFile): HTMLElement | null {
+  return screen.queryByRole('button', { name: `Actions for ${name}`, hidden: true });
 }
 
 /** The list whose person confirmed the deletion of the report, which waits, and whose confirmation went as they may delete no file any more. */
@@ -191,6 +197,21 @@ test('file_list_021_once_the_row_has_gone_focus_is_on_the_search_field', async (
   }
 });
 
+test('file_list_021_once_a_public_files_row_has_gone_whose_menu_stood_until_then_focus_is_on_the_search_field', async () => {
+  const shell = await filesOfTwo();
+  shell.replies(DELETE_OWN, { kind: 'waits' });
+  await askToDelete(OWN_LOGO);
+  await confirmTheDeletion();
+
+  // The confirmation has faded out before the row has.
+  const endTheFade = await closedFading(() => act(async () => shell.answerWaiting(DELETE_OWN, DELETED)));
+  await endTheFade();
+
+  expect(menuButtonOf(OWN_LOGO)).not.toBeNull();
+  await waitFor(() => expect(rowOf(OWN_LOGO)).toBeUndefined());
+  expect(document.activeElement).toBe(field());
+});
+
 test('file_list_021_where_the_api_says_that_the_file_is_gone_its_row_goes_with_no_frame_and_focus_is_on_the_search_field', async () => {
   await deletingTheReport(NO_SUCH_FILE);
   reduceMotion();
@@ -286,6 +307,9 @@ test('file_list_022_with_no_answer_the_toast_of_no_connection_shows_and_the_conf
   await waitFor(() => expect(toastOf('No connection')).toBeDefined());
   expect(confirmation()).not.toBeNull();
   expectNoWaitLine();
+  expectWorking(confirmationsButton('Delete file'), false);
+  await userEvent.click(confirmationsButton('Cancel'));
+  await waitFor(() => expect(document.activeElement).toBe(menuButtonOf(OWN_REPORT)));
 });
 
 test('file_list_022_a_refusal_that_comes_once_the_page_has_gone_is_said_by_a_toast', async () => {
@@ -318,6 +342,7 @@ test('file_list_019_a_file_whose_deletion_is_under_way_offers_none_again_until_i
   // The refusal of another file's deletion says nothing of this one's.
   shell.replies(DELETE_OWN, INTERNAL_ERROR);
   await askToDelete(OWN_LOGO);
+  expect(hiddenMenuButton(OWN_REPORT)).toBeNull();
   await confirmTheDeletion();
   await within(confirmation() as HTMLElement).findByRole('alert');
   await userEvent.click(confirmationsButton('Cancel'));
@@ -409,6 +434,7 @@ test('file_list_011_a_file_whose_id_the_api_gave_in_capitals_goes_once_the_perso
   await confirmTheDeletion();
 
   expectWorking(confirmationsButton('Delete file'), true);
+  expect(hiddenMenuButton(OWN_REPORT)).not.toBeNull();
   await act(async () => shell.answerWaiting(DELETE_OWN, DELETED));
   await waitFor(() => expect(filesNow()).toEqual(['logo.png']));
 });

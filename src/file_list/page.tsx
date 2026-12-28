@@ -237,10 +237,6 @@ export function FilesPage<F extends ListedFile>({
   const deletion = useDeletion(does.deleteFile, {
     privateLine: words.whatIsLost,
     onDeleted: (file) => {
-      if (field.current !== null) {
-        // The row whose menu opened the confirmation goes, so its button may not take focus back.
-        rowFocus.lose(field.current);
-      }
       files.deleted(idOf(file.id));
       toastDone(say.fileDeleted);
     },

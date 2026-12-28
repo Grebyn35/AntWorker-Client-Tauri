@@ -123,7 +123,7 @@ function FilesTable({
 /** What the menu of a file takes. */
 interface ActionsProps {
   readonly file: ListedFile;
-  /** What `Delete` does, which takes the menu's button, or `null` where the person may not. */
+  /** What `Delete` does, which takes the menu's button, or `null` where the row offers no deletion. */
   readonly onDelete: ((button: Element | null) => void) | null;
   /** Gives focus to the list's first control, as the row goes while the menu is open. */
   readonly giveFocus: () => void;
@@ -226,7 +226,7 @@ interface RowsProps<F extends ListedFile> {
   /** The file of the row that a page of the list added, where one did, with the ref of that row. */
   readonly added: F | null;
   readonly addedRow: (row: HTMLElement | null) => void;
-  /** What asks to delete a file, by the menu that a button opened, or `null` where the person may not. */
+  /** What asks to delete a file, by the menu that a button opened, or `null` where its row offers no deletion. */
   readonly deleteOf: Deletion['askOf'];
   /** Gives focus to the list's first control, as the row of an open menu goes. */
   readonly giveFocus: () => void;
