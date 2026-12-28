@@ -8,6 +8,7 @@ import { BUDGET } from '../../tests/window/uploads';
 import { HeldTransfers, type SendFailure, Toasts, useUploads } from './index';
 
 const UPLOAD = 'PUT /v1/users/me/avatar';
+const UPLOAD_FILE = 'POST /v1/users/me/files';
 
 /** The failures that the area of the test was given to say, in the order in which they came. */
 let failures: SendFailure[] = [];
@@ -19,10 +20,15 @@ function Photo() {
     faults: { refused: { 'request.payload_too_large': 'Too large a photo.' }, unreadable: 'No such photo.' },
     fails: (failure: SendFailure) => failures.push(failure),
   };
+  const uploadsFile = () =>
+    begin({ operation: UPLOAD_FILE, query: { visibility: 'private' } }, BUDGET, () => undefined, own);
   return (
     <main>
       <button type="button" onClick={() => begin({ operation: UPLOAD }, BUDGET, () => undefined, own)}>
         Upload
+      </button>
+      <button type="button" onClick={uploadsFile}>
+        Upload a file
       </button>
       <ul aria-label="Refused">
         {refused.map(({ transfer, why }) => (
@@ -75,6 +81,16 @@ test('shell_141_the_area_is_given_each_other_failure_and_no_toast_shows', async 
   expect(failures.map(({ kind }) => kind)).toEqual(['refusal', 'no_answer', 'undocumented']);
   expect(lines()).toEqual([]);
   expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+test('shell_141_a_refusal_that_shell_has_a_line_for_and_the_area_doesnt_is_given_to_the_area_too', async () => {
+  const shell = await uploads();
+  shell.replies(UPLOAD_FILE, { kind: 'refusal', status: 400, code: 'files.empty' });
+
+  await userEvent.click(screen.getByRole('button', { name: 'Upload a file' }));
+
+  await waitFor(() => expect(failures).toMatchObject([{ kind: 'refusal', code: 'files.empty' }]));
+  expect(lines()).toEqual([]);
 });
 
 test('shell_141_an_upload_that_was_stopped_gives_the_area_nothing', async () => {

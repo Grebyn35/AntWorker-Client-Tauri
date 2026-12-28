@@ -117,6 +117,9 @@ test('profile_005_the_answer_of_a_read_that_a_change_s_answer_overtook_changes_n
   await readsSent(shell, 2);
   await renamed(shell, 'Olivia Smith');
   await waitFor(() => expect(screen.getByText('Name changed')).toBeDefined());
+  await settled();
+  // The read that follows the change waits for the end of the one that is under way (PROFILE-003).
+  expect(shell.requestsOf(ACCOUNT)).toHaveLength(2);
 
   await act(async () => shell.answerWaiting(ACCOUNT, versionOf(1, { avatar_url: AVATAR_PATH })));
 

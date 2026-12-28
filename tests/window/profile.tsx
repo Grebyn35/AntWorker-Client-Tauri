@@ -213,8 +213,8 @@ export const FACE: ChosenFile = { file: 6, name: 'face.png', size: 90_000 };
 export const TYPED = 'Olivia@NewMail.example';
 export const NEW_EMAIL = 'olivia@newmail.example';
 
-/** A code that a person types, of the form that the copy's `ChangeCode` describes. */
-export const TYPED_CODE = 'K7QM 2XHD 9T4R NV3W';
+/** A code as a person types one, in letters of either case, with a space after it, as the copy's `ChangeCode` takes it. */
+export const TYPED_CODE = 'k7qm 2XHD 9T4R nv3w ';
 
 /** The answer of 202 to the request that sends a code to {@link NEW_EMAIL}. */
 export const CODE_SENT: Success = { kind: 'success', status: 202, body: { email: NEW_EMAIL } };

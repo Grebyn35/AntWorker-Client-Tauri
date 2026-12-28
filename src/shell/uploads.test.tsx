@@ -4,6 +4,7 @@ import { act, useRef } from 'react';
 import { expect, test } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { type Drawn, draw, settled, undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { deferred } from '../../tests/window/page';
 import { type Reply, type StandInShell, shellTakingLines } from '../../tests/window/shell';
 import { USER } from '../../tests/window/start';
 import { expectStoppedWithNoLine } from '../../tests/window/told';
@@ -41,9 +42,12 @@ const UPLOADED: Reply = {
 /** What the uploads of a test ended with, in the order in which each came. */
 let ended: AnswerTo<typeof UPLOAD>[] = [];
 
+/** The file that the person of a test chooses only once the test has them do so. */
+let chosenLater = deferred<ChosenFile>();
+
 /**
  * A page of the files of the place `place`, as an area draws one: a search field, a button that uploads
- * each file that a test picks, the notices of those that were refused, and those that are under way.
+ * each file that a test picks, one that uploads a file once it is chosen, the notices of those that were refused, and those that are under way.
  */
 function Files({ place }: { readonly place: string }) {
   const { underWay, refused, begin, dismiss } = useUploads(place);
@@ -60,6 +64,9 @@ function Files({ place }: { readonly place: string }) {
           Upload {chosen.name}
         </button>
       ))}
+      <button type="button" onClick={() => void chosenLater.promise.then((chosen) => uploads(chosen)())}>
+        Upload later
+      </button>
       <RefusedUploads refused={refused} onDismiss={dismiss} focus={focus} />
       <ul aria-label="Under way">
         {underWay.map((upload) => (
@@ -93,6 +100,7 @@ function drawing(place: string | null) {
 /** Draws the page of the files of `Acme`, on a stand-in for the shell that answers the uploads with `replies`, in turn. */
 function drawnFor(...replies: Reply[]): { readonly shell: StandInShell; readonly redraw: Drawn['redraw'] } {
   ended = [];
+  chosenLater = deferred();
   const shell = shellTakingLines();
   shell.answer('stop_transfer', () => null);
   shell.replies(UPLOAD, ...replies);
@@ -179,6 +187,19 @@ test('shell_117_once_the_windows_frame_goes_each_upload_is_stopped_and_nothing_i
   expect(new Set(stopped)).toEqual(new Set(numbers));
   expect(ended).toEqual([]);
   expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+test('shell_117_an_upload_that_an_area_begins_once_the_windows_frame_has_gone_sends_nothing', async () => {
+  const { shell } = drawnFor({ kind: 'waits' });
+  const upload = screen.getByRole('button', { name: 'Upload later' });
+  await userEvent.click(upload);
+  undraw();
+
+  await act(async () => chosenLater.resolve(BUDGET));
+  await settled();
+
+  expect(uploadsOf(shell)).toEqual([]);
+  expect(shell.inputsOf('stop_transfer')).toEqual([]);
 });
 
 test('shell_117_an_upload_that_the_shell_can_t_stop_is_a_line_of_the_log', async () => {

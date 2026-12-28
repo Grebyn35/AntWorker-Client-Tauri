@@ -6,8 +6,9 @@
 // STARTUP-027), and the capabilities
 // again, which a feature that is off, a session that owes the proof of an address that no email
 // goes to, and an area ask for (STARTUP-022, STARTUP-028, STARTUP-029). It holds the session, or
-// none, that an area's answer gave (STARTUP-024), and gives each area that asks for the frames of
-// a name each such frame that the window takes (STARTUP-030).
+// none, that an area's answer gave (STARTUP-024), tells each area that asks of the session's end
+// (STARTUP-035), and gives each that asks for the frames of a name each such frame that the window
+// takes (STARTUP-030).
 
 import type { Capabilities, Frame, Session } from '../contract';
 import { type SessionRead, send, session } from '../shell';
@@ -68,6 +69,8 @@ export class Reads {
    * next read of the session that begins takes (STARTUP-027).
    */
   private asks: ((end: ReadAgainEnd) => void)[] = [];
+  /** What the areas have called as the session that the window holds ends (STARTUP-035). */
+  private ends: (() => void)[] = [];
 
   constructor(private readonly show: (read: Read) => void) {}
 
@@ -137,6 +140,11 @@ export class Reads {
       this.asks.push(ended);
     }
     this.readSessionAgain();
+  };
+
+  /** Has `end` be called, once, as the session that the window holds has ended, or is given up (STARTUP-035). */
+  readonly untilSessionEnds = (end: () => void): void => {
+    this.ends.push(end);
   };
 
   /** The handlers of the areas that asked for frames, by the name of the frames (STARTUP-030). */
@@ -213,6 +221,13 @@ export class Reads {
   private hold(read: Read): void {
     this.read = read;
     this.show(read);
+    if (read.kind === 'read' && read.session.kind !== 'signed_in') {
+      const { ends } = this;
+      this.ends = [];
+      for (const end of ends) {
+        end();
+      }
+    }
   }
 
   private readCapabilities(): void {

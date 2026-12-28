@@ -48,9 +48,12 @@ class HeldReads {
     this.again();
   };
 
-  /** Reads and holds nothing any more, as `HeldAccount` goes. */
+  /** Reads and holds nothing any more, as `HeldAccount` goes, and tells what waits for the next read, which doesn't begin. */
   readonly goes = (): void => {
     this.drawn = false;
+    for (const tell of this.waiting) {
+      tell(null);
+    }
   };
 
   /** The account that the area holds now, as a handler reads it between drawings, or `null` where it holds none. */
@@ -71,8 +74,8 @@ class HeldReads {
 
   /**
    * Reads the account again, and resolves once a read that began after this was called has ended:
-   * with `null` where it was answered, and otherwise with its failure. Once `HeldAccount` has gone, it
-   * reads nothing, and resolves with `null`.
+   * with `null` where the area holds what it answered, and otherwise with its failure. Once `HeldAccount`
+   * has gone, also where that read had not begun by then, it reads nothing, and resolves with `null`.
    */
   readonly readAgain = (): Promise<SendFailure | null> =>
     new Promise((told) => {
@@ -113,9 +116,13 @@ class HeldReads {
     this.waiting = [];
     send({ operation: 'GET /v1/users/me' }).then(
       ({ body, etag }) => {
-        if (changes === this.changes) {
-          this.show({ state: 'read', account: body, etag });
+        if (changes !== this.changes && this.drawn) {
+          // The answer to a change overtook this one, so what waits for the account waits for the read after it.
+          this.waiting.push(...waiting);
+          this.ended([], null);
+          return;
         }
+        this.show({ state: 'read', account: body, etag });
         this.ended(waiting, null);
       },
       (failure: SendFailure) => {
@@ -146,8 +153,11 @@ class HeldReads {
   }
 }
 
-/** A change of the account that a control of the page Profile sends, of which one of each kind is under way at a time. */
-type Change = 'name' | 'removal';
+/**
+ * What a control of the page Profile begins, of which one of each kind is under way at a time: a change of
+ * the name, the removal of the photo, or the choice of a file for one in the system's file picker.
+ */
+type Change = 'name' | 'removal' | 'choice';
 
 /** What `HeldAccount` gives what it draws, beside what it holds. */
 interface Does {
@@ -155,10 +165,10 @@ interface Does {
   readonly now: HeldReads['now'];
   readonly hold: HeldReads['hold'];
   readonly readAgain: HeldReads['readAgain'];
-  /** The changes that are under way, also where the page that sent one has gone since. */
+  /** The changes that are under way, also where the page that began one has gone since. */
   readonly changing: ReadonlySet<Change>;
-  /** Has `change` be under way until what `sends` gives has ended. */
-  readonly change: (change: Change, sends: () => Promise<void>) => void;
+  /** Has `change` be under way until what `begins` gives has ended. */
+  readonly change: (change: Change, begins: () => Promise<void>) => void;
 }
 
 /** The account that `HeldAccount` holds, with what reads and changes it. */
@@ -181,9 +191,9 @@ export function HeldAccount({ children }: { readonly children: ReactNode }) {
     reads.comes();
     return reads.goes;
   }, [reads]);
-  const change = useCallback((change: Change, sends: () => Promise<void>): void => {
+  const change = useCallback((change: Change, begins: () => Promise<void>): void => {
     setChanging((before) => new Set(before).add(change));
-    void sends().finally(() =>
+    void begins().finally(() =>
       setChanging((before) => new Set([...before].filter((underWay) => underWay !== change))),
     );
   }, []);

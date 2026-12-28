@@ -38,7 +38,13 @@ const RENAMED_ELSEWHERE =
   'Your name was changed on another device while you were typing. The latest is shown.';
 
 /** The line under the field, which a screen reader hears as an alert, or `null` where none shows. */
-const line = (): string | null => within(section('Name')).queryByRole('alert')?.textContent ?? null;
+const line = (): string | null => {
+  const shown = within(section('Name')).queryByRole('alert');
+  if (shown !== null) {
+    expectRightUnder(shown, nameField());
+  }
+  return shown?.textContent ?? null;
+};
 
 /** Whether the field says that what it holds is invalid. */
 const invalid = (): boolean => nameField().getAttribute('aria-invalid') === 'true';
@@ -342,6 +348,16 @@ test('profile_017_after_too_many_requests_save_waits_with_its_line_under_the_fie
   expectNoWaitLine();
 });
 
+test('profile_017_the_wait_goes_with_the_page', async () => {
+  await saves([TOO_MANY]);
+  await waitFor(() => expectWaiting(button('Save'), true));
+
+  await leaves(true);
+
+  expectWaiting(button('Save'), false);
+  expectNoWaitLine();
+});
+
 test('profile_017_where_the_window_s_frame_has_gone_a_toast_says_the_refusal_and_the_account_is_read_no_more', async () => {
   const shell = await saves([{ kind: 'waits' }]);
   await frameGoes();
@@ -370,4 +386,54 @@ test('profile_017_where_the_page_has_gone_a_toast_says_each_failure', async () =
     await userEvent.click(button('Close'));
     undrawAndRemoveStandInShell();
   }
+});
+
+/** Shows the page of a person with a photo, who removes it, and saves a name that `shell` refuses since another change came first, whose read of the account waits. */
+async function refusedWhileThePhotoGoes(): Promise<StandInShell> {
+  const shell = await profileShown([WITH_PHOTO, { kind: 'waits' }]);
+  shell.replies(REMOVE_AVATAR, { kind: 'waits' });
+  shell.replies(RENAME, OUTDATED);
+  await userEvent.click(button('Remove'));
+  await typesName('Olivia Smith');
+  await userEvent.click(button('Save'));
+  await waitFor(() => expect(shell.requestsOf(ACCOUNT)).toHaveLength(2));
+  await act(async () => shell.answerWaiting(REMOVE_AVATAR, { kind: 'success', status: 204, body: null }));
+  return shell;
+}
+
+test('profile_016_where_the_answer_to_another_change_overtakes_that_read_the_next_read_says_whether_the_name_changed', async () => {
+  const shell = await refusedWhileThePhotoGoes();
+  const renamed = versionOf(3, { name: 'Olivia Jones' });
+
+  await act(async () => shell.answerWaiting(ACCOUNT, renamed));
+  await settled();
+
+  expect(line()).toBeNull();
+  expectWorking(button('Save'), true);
+  await act(async () => shell.answerWaiting(ACCOUNT, renamed));
+  await waitFor(() => expect(line()).toBe(RENAMED_ELSEWHERE));
+  expect(nameField().value).toBe('Olivia Jones');
+});
+
+test('profile_017_where_the_window_s_frame_goes_before_that_read_began_a_toast_says_the_refusal_too', async () => {
+  const shell = await profileShown([versionOf(1), { kind: 'waits' }]);
+  shell.replies(RENAME, OUTDATED);
+  await act(() => shell.frame(userUpdated));
+  await userEvent.click(button('Save'));
+  await waitFor(() => expect(renames(shell)).toHaveLength(1));
+  await settled();
+
+  await frameGoes();
+
+  expect(within(await waitFor(() => toastOf(TITLE))).getByText(NOTHING_CHANGED)).toBeDefined();
+});
+
+test('profile_017_where_the_window_s_frame_goes_once_another_change_overtook_that_read_a_toast_says_the_refusal_too', async () => {
+  const shell = await refusedWhileThePhotoGoes();
+  await frameGoes();
+
+  await act(async () => shell.answerWaiting(ACCOUNT, versionOf(3)));
+
+  expect(within(await waitFor(() => toastOf(TITLE))).getByText(NOTHING_CHANGED)).toBeDefined();
+  expect(shell.requestsOf(ACCOUNT)).toHaveLength(2);
 });

@@ -10,7 +10,7 @@ import {
   expectWorking,
   focusComesBackTo,
 } from '../../tests/window/controls';
-import { settled } from '../../tests/window/draw';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, toastOf } from '../../tests/window/page';
 import {
   addressTyped,
@@ -117,6 +117,23 @@ test('profile_020_send_code_and_enter_in_the_field_each_send_the_address_as_it_w
   }
 });
 
+test('profile_020_what_is_no_address_is_sent_too', async () => {
+  for (const typed of ['', 'not an address']) {
+    const shell = await profileShown();
+    shell.replies(SEND_CODE, { kind: 'waits' });
+    await userEvent.click(button('Change'));
+    await waitFor(() => expect(document.activeElement).toBe(newEmailField()));
+    if (typed !== '') {
+      await userEvent.keyboard(typed);
+    }
+
+    await userEvent.click(dialogs('button', 'Send code'));
+
+    expect(shell.requestsOf(SEND_CODE)).toEqual([{ operation: SEND_CODE, body: { email: typed } }]);
+    undrawAndRemoveStandInShell();
+  }
+});
+
 test('profile_020_after_the_answer_the_second_step_names_its_address_with_focus_on_the_field_of_the_code', async () => {
   const shell = await profileShown();
   shell.replies(SEND_CODE, CODE_SENT);
@@ -158,6 +175,12 @@ test('profile_020_confirm_its_you_opens_over_the_dialog_which_goes_on_once_the_p
   const shell = await askedForTheProof();
   const proof = screen.getByRole('dialog', { name: "Confirm it's you" });
   await waitFor(() => expect(document.activeElement).toBe(labeledInput('Password', proof)));
+  // A screen reader hears nothing of the dialog under it, which still works on its request.
+  expectWorking(screen.getByRole('button', { name: 'Send code', hidden: true }), true);
+  expectWaiting(screen.getByLabelText('New email address'), true);
+  const [cancel] = screen.getAllByRole('button', { name: 'Cancel', hidden: true });
+  expect(proof.contains(cancel as Element)).toBe(false);
+  expectDisabled(cancel as HTMLElement, true);
 
   await userEvent.keyboard('correct horse{Enter}');
 

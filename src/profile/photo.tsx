@@ -1,7 +1,7 @@
 // The section Photo of the page Profile: the person's photo, which they upload or remove
 // (`Acct-01-Profile.dc.html`, `Acct-02-Profile-states.dc.html`, PROFILE-008 to PROFILE-012).
 
-import { useRef, useState } from 'react';
+import { type RefObject, useRef, useState } from 'react';
 import { Button } from '../components';
 import {
   chooseFile,
@@ -10,6 +10,7 @@ import {
   type SendFailure,
   send,
   toastDone,
+  toastFailed,
   toastFailure,
   useLosesFocus,
   useLostFocus,
@@ -33,14 +34,11 @@ const FAULTS = {
   unreadable: say.cantBeRead,
 } as const;
 
-/** What a failure of a change of the photo has the section do, which `waitsOn` has a button wait where it asks for it. */
-function useFails(): (
-  title: string,
-  failure: SendFailure,
-  waitsOn: (failure: SendFailure) => boolean,
-) => void {
+/** What a failure of a change of the photo has the section do, while it is `drawn`, which `waitsOn` has a button wait where it asks for it. */
+function useFails(
+  drawn: RefObject<boolean>,
+): (title: string, failure: SendFailure, waitsOn: (failure: SendFailure) => boolean) => void {
   const { readAgain } = useAccount();
-  const drawn = useDrawn();
   return (title, failure, waitsOn) => {
     if (isOutdated(failure)) {
       void readAgain();
@@ -57,22 +55,17 @@ function useFails(): (
  * was refused.
  */
 export function Photo() {
-  const { account, now, hold, changing } = useAccount();
+  const { account, now, hold, changing, change } = useAccount();
   const { underWay, refused, begin, dismiss } = useUploads('profile_photo');
-  const [choosing, setChoosing] = useState(false);
   const [unreadable, setUnreadable] = useState(false);
   const [until, waitsOn] = useWait();
   const [removeUntil, removeWaitsOn] = useWait();
-  const fails = useFails();
+  const drawn = useDrawn();
+  const fails = useFails(drawn);
   const upload = useRef<HTMLButtonElement>(null);
   const focus = useLostFocus(() => upload.current?.focus());
-  const uploading = choosing || underWay.length > 0;
-  const press = async (): Promise<void> => {
-    setChoosing(true);
-    setUnreadable(false);
-    for (const { transfer } of refused) {
-      dismiss(transfer);
-    }
+  const uploading = changing.has('choice') || underWay.length > 0;
+  const choose = async (): Promise<void> => {
     try {
       const chosen = await chooseFile('picture', say.images);
       if (chosen !== null) {
@@ -88,10 +81,19 @@ export function Photo() {
       }
     } catch {
       // The shell's log has the line that says why.
-      setUnreadable(true);
-    } finally {
-      setChoosing(false);
+      if (drawn.current) {
+        setUnreadable(true);
+      } else {
+        toastFailed(say.couldntUploadPhoto, say.cantBeRead);
+      }
     }
+  };
+  const press = (): void => {
+    setUnreadable(false);
+    for (const { transfer } of refused) {
+      dismiss(transfer);
+    }
+    change('choice', choose);
   };
   const why = unreadable ? say.cantBeRead : refused[0]?.why;
   return (
@@ -106,7 +108,7 @@ export function Photo() {
           isPending={uploading}
           isWaiting={until !== null}
           isDisabled={changing.has('removal')}
-          onPress={() => void press()}
+          onPress={press}
         >
           {say.uploadPhoto}
         </Button>

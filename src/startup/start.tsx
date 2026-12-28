@@ -30,6 +30,9 @@ const Held = createContext<SessionRead | null>(null);
 /** What holds a session that an answer of the API gave, or none (STARTUP-024). */
 const Holder = createContext<((session: Session | null) => void) | null>(null);
 
+/** What has something of an area's called as the session ends (STARTUP-035). */
+const Ends = createContext<((end: () => void) => void) | null>(null);
+
 /** What reads the session again where an area asks for it (STARTUP-027). */
 const Reader = createContext<((ended?: (end: ReadAgainEnd) => void) => void) | null>(null);
 
@@ -99,6 +102,20 @@ export function useHoldSession(): (session: Session | null) => void {
     throw new Error('a session is held by what the start draws once it has read the session');
   }
   return hold;
+}
+
+/**
+ * What has the function that it is given called, once, as the session that the window holds ends, or
+ * is given up, as by a sign-out: what takes away a thing of the session's that nothing else takes
+ * with it, such as a toast that names the person's address (STARTUP-035), in what `Start` draws once
+ * it has read the session. Throws in what `Start` doesn't draw.
+ */
+export function useUntilSessionEnds(): (end: () => void) => void {
+  const untilSessionEnds = use(Ends);
+  if (untilSessionEnds === null) {
+    throw new Error('the end of the session is told by what the start draws once it has read the session');
+  }
+  return untilSessionEnds;
 }
 
 /**
@@ -226,13 +243,15 @@ export function Start({ children }: { readonly children: ReactNode }) {
         <HeldCapabilities value={read.capabilities}>
           <Held value={read.session}>
             <Holder value={reads.holdGiven}>
-              <Reader value={reads.readAgain}>
-                <CapabilitiesReader value={reads.askedForCapabilities}>
-                  <Frames value={reads.askForFrames}>
-                    <PanelsFocus value={focus}>{children}</PanelsFocus>
-                  </Frames>
-                </CapabilitiesReader>
-              </Reader>
+              <Ends value={reads.untilSessionEnds}>
+                <Reader value={reads.readAgain}>
+                  <CapabilitiesReader value={reads.askedForCapabilities}>
+                    <Frames value={reads.askForFrames}>
+                      <PanelsFocus value={focus}>{children}</PanelsFocus>
+                    </Frames>
+                  </CapabilitiesReader>
+                </Reader>
+              </Ends>
             </Holder>
           </Held>
         </HeldCapabilities>

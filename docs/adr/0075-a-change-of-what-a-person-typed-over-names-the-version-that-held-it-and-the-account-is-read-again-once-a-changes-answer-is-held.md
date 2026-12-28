@@ -16,7 +16,7 @@ The two don't fit where the stream works. The frame of the other device's change
 ## Decision
 
 - **A request that changes a value over which the person typed names the last version that held that value** (ARCH-13). The field keeps the value over which they began to type, with the `ETag` of the last answer that held it. Where a read gives the thing with the same value and a newer `ETag`, as after a new photo, the field takes that `ETag`. Where it gives another value, the field keeps the older one, so the API refuses the request, and the field then shows the latest, as the boards say. A request that no typing led to, such as the removal of a photo, names the version that the area holds as it is sent.
-- **What the person typed stays in the field** until they save it or leave the page, also where the value changes elsewhere meanwhile.
+- **What the person typed stays in the field** until they save it or leave the page, also where the value changes elsewhere meanwhile, but where the API refuses it since the value is a newer one, which the field then shows in its place.
 - **`profile` holds at once what the answer to a change of the account says, and then reads the account again.** The answer of a read that was under way as the change's came is dropped, since the API may have answered it before the change (PROFILE-005).
 - **Where the refusal's read gives the same value as before, the person presses again.** The toast says that the change failed, and the next press names the new version.
 
@@ -25,7 +25,7 @@ The other designs:
 - **The request names the version that the window holds,** as ARCH-13 had it. It writes over a newer name wherever the frame came first, which is nearly always.
 - **The window compares the two names itself at `Save`,** and refuses without a request. The API would still refuse where the frame hasn't come, or the stream is down, so the field would have two ways to one end.
 - **The field takes the newer name as the frame comes.** What the person is typing would vanish under their hands, for a change that they may never have collided with.
-- **The window sends the refused request again by itself where the value is the same.** It happens only where another thing of the record changed and the area hasn't read it yet, within the second that a frame takes, or while the stream is down. A second request, with a bound on how often, would stand in the code for a case that a second press ends.
+- **The window sends the refused request again by itself where the value is the same.** It happens only where another thing of the record changed and the area hasn't read it yet: within the second that a frame takes, until the read ends that follows a change of the window's own whose answer carries no `ETag`, and, until the next read, where a read again failed or the stream is down. A second request, with a bound on how often, would stand in the code for a case that a second press ends.
 - **`profile` holds the answer alone, and leaves the rest to the frame.** Two of its four answers carry no `ETag` of the account, the stream may be down, and a read that began before the change would put the old value back.
 - **`profile` only reads the account again.** The window would show the old value until then, and for good where that read fails, beside a toast that says it changed.
 

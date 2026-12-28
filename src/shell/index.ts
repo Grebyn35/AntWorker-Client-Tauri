@@ -7,7 +7,7 @@
 // show a failure, an action that is done, and something that happened to the person, that UI-05
 // gives a toast, the line of a failure in a dialog, the button that copies a value, and the note of
 // what a screen couldn't read; the reading of a list's pages, with the parts that every list draws
-// alike, how its rows come and go, and the picture of a person whom a row names; the focus of a button that goes from the page, which goes on to another element; what the
+// alike, how its rows come and go, and the picture of a person; the focus of a button that goes from the page, which goes on to another element; what the
 // shell holds and tells the window of by a message, as the window's code reads it; the update that
 // is ready and the restart that installs it, which the window holds for every screen, with the
 // toast where that fails; the column and the panel of the screens before the app, with the line

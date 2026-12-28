@@ -85,7 +85,7 @@ function faultOf(failure: UploadFailure, faults: Faults): string | null {
 /** The uploads that the window holds, by the place that each goes to, which `draw` draws at each change. */
 export class HeldUploads implements Transfers {
   private places: ReadonlyMap<string, Uploads> = new Map();
-  /** Whether the window's frame is drawn, after which an upload that ends says nothing. */
+  /** Whether the window's frame is drawn, after which none begins, and one that ends says nothing. */
   private drawn = false;
 
   constructor(
@@ -121,7 +121,8 @@ export class HeldUploads implements Transfers {
   /**
    * Sends `request` with the file `chosen` to `place`, gives the upload's number, and calls `done`
    * with the answer, as the upload goes from those under way. Where it fails, it is held as refused where its file is at
-   * fault, and otherwise the toast of an action that failed says so, or `own` does, where it is given.
+   * fault, and otherwise the toast of an action that failed says so, or `own` does, where it is given. Once
+   * the window's frame has gone, as while the person chose the file, it sends nothing.
    */
   readonly begin = <R extends UploadRequest>(
     place: string,
@@ -131,6 +132,9 @@ export class HeldUploads implements Transfers {
     own?: OwnWords,
   ): number => {
     const transfer = this.nextNumber();
+    if (!this.drawn) {
+      return transfer;
+    }
     this.change(place, ({ underWay, refused }) => ({
       underWay: [{ transfer, name, size, percent: 0 }, ...underWay],
       refused,

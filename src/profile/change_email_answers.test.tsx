@@ -13,7 +13,7 @@ import {
   waitLine,
 } from '../../tests/window/controls';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectInOrder, toastOf } from '../../tests/window/page';
+import { expectInOrder, expectRightUnder, toastOf } from '../../tests/window/page';
 import {
   addressTyped,
   button,
@@ -46,8 +46,23 @@ const COULDNT_SEND = "Couldn't send the code";
 const COULDNT_CHANGE = "Couldn't change the email address";
 const USED = 'An account already uses this address.';
 
-/** The line of the dialog that a screen reader hears as an alert, or `null` where none shows. */
-const line = (): string | null => within(dialog()).queryByRole('alert')?.textContent ?? null;
+/** The line of the dialog that a screen reader hears as an alert, over its buttons, or `null` where none shows. */
+const line = (): string | null => {
+  const shown = within(dialog()).queryByRole('alert');
+  if (shown !== null) {
+    expectInOrder(shown, dialogs('button', 'Cancel'));
+  }
+  return shown?.textContent ?? null;
+};
+
+/** The line of a field that the API refused, which stands right under `field`, or `null` where none shows. */
+const lineUnder = (field: HTMLInputElement): string | null => {
+  const shown = within(dialog()).queryByRole('alert');
+  if (shown !== null) {
+    expectRightUnder(shown, field);
+  }
+  return shown?.textContent ?? null;
+};
 
 const invalid = (field: HTMLInputElement): boolean => field.getAttribute('aria-invalid') === 'true';
 
@@ -71,7 +86,7 @@ async function confirms(...replies: Reply[]): Promise<StandInShell> {
 
 /** Waits until the first step shows the address as it was typed, marked, with `why` under it, and focus on it. */
 async function expectAddressRefused(why: string): Promise<void> {
-  await waitFor(() => expect(line()).toBe(why));
+  await waitFor(() => expect(lineUnder(newEmailField())).toBe(why));
   expect(newEmailField().value).toBe(TYPED);
   expect(invalid(newEmailField())).toBe(true);
   await waitFor(() => expect(document.activeElement).toBe(newEmailField()));
@@ -134,7 +149,7 @@ test('profile_024_a_code_that_the_api_refuses_stays_marked_with_its_line_until_t
   ] as const) {
     const shell = await confirms(reply, { kind: 'waits' });
 
-    await waitFor(() => expect(line()).toBe(why));
+    await waitFor(() => expect(lineUnder(codeField())).toBe(why));
     expect(codeField().value).toBe(TYPED_CODE);
     expect(invalid(codeField())).toBe(true);
     expect(document.activeElement).toBe(codeField());
@@ -222,10 +237,10 @@ test('profile_025_after_too_many_codes_send_another_code_waits_and_a_different_a
   await waitFor(() => expect(shell.requestsOf(SEND_CODE)).toHaveLength(3));
 });
 
-test('profile_025_after_too_many_tries_of_a_code_change_email_waits_and_the_links_take_a_press', async () => {
+test('profile_025_after_too_many_tries_of_a_code_change_email_waits_with_its_line_until_then', async () => {
   const person = personWithClock();
   const shell = await profileShown();
-  shell.replies(SEND_CODE, CODE_SENT, { kind: 'waits' });
+  shell.replies(SEND_CODE, CODE_SENT);
   shell.replies(CONFIRM_CHANGE, TOO_MANY);
   await person.click(button('Change'));
   await person.click(newEmailField());
@@ -243,11 +258,24 @@ test('profile_025_after_too_many_tries_of_a_code_change_email_waits_and_the_link
   await person.click(codeField());
   await person.keyboard('{Enter}');
   expect(shell.requestsOf(CONFIRM_CHANGE)).toHaveLength(1);
-  moveClock(720_000);
+  moveClock(719_000);
+  expectWaiting(change(), true);
+  moveClock(1_000);
   expectWaiting(change(), false);
   expectNoWaitLine();
-  await person.click(dialogs('link', 'Send another code'));
+});
+
+test('profile_025_while_change_email_waits_the_links_take_a_press', async () => {
+  const shell = await confirms(TOO_MANY);
+  await waitFor(() => expectWaiting(dialogs('button', 'Change email'), true));
+
+  await userEvent.click(dialogs('link', 'Send another code'));
   expect(shell.requestsOf(SEND_CODE)).toHaveLength(2);
+  await act(async () => shell.answerWaiting(SEND_CODE, CODE_SENT));
+  expectWaiting(dialogs('button', 'Change email'), true);
+  await userEvent.click(dialogs('link', 'Use a different address'));
+
+  await waitFor(() => expect(newEmailField()).toBeDefined());
 });
 
 test('profile_026_where_the_deployment_turned_email_off_the_dialog_closes_and_a_toast_says_so', async () => {
@@ -350,4 +378,20 @@ test('profile_027_where_the_dialog_has_gone_a_toast_says_each_failure', async ()
       undrawAndRemoveStandInShell();
     }
   }
+});
+
+test('profile_025_the_wait_of_another_code_stays_with_the_address_as_it_was_typed', async () => {
+  const shell = await profileShown();
+  await codeTyped(shell, TOO_MANY);
+  await userEvent.click(dialogs('link', 'Send another code'));
+  await waitFor(() => expect(waitLine().textContent).toBe(TOO_MANY_CODES));
+
+  await userEvent.click(dialogs('link', 'Use a different address'));
+
+  await waitFor(() => expect(document.activeElement).toBe(newEmailField()));
+  expect(newEmailField().value).toBe(TYPED);
+  expect(waitLine().textContent).toBe(TOO_MANY_CODES);
+  expectWaiting(dialogs('button', 'Send code'), true);
+  await userEvent.keyboard('{Enter}');
+  expect(shell.requestsOf(SEND_CODE)).toHaveLength(2);
 });

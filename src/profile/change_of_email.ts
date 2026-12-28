@@ -10,7 +10,7 @@ import {
   toastFailure,
   useWait,
 } from '../shell';
-import { useHoldSession } from '../startup';
+import { useHoldSession, useUntilSessionEnds } from '../startup';
 import { useDrawn } from './drawn';
 import { say } from './words';
 
@@ -146,17 +146,18 @@ interface Takes {
 /** The change of the address by the dialog that `isOpen`, which `onClose` closes, and which gives `onChanged` the new address. */
 export function useChange({ isOpen, onClose, onChanged }: Takes): Change {
   const holdSession = useHoldSession();
+  const untilSessionEnds = useUntilSessionEnds();
   const { working, failed, sends, forget } = useRequests(isOpen, onClose);
   const [step, setStep] = useState<Step>('address');
   const [sentTo, setSentTo] = useState('');
   const address = useField();
   const code = useField();
-  // An address takes no more codes for a while, and another does.
+  // An address takes no more codes for a while, and another does. It is told by what the person typed, which
+  // the first step's field holds at the second step too: the API answers the address in a form of its own.
   const [until, sendWaitsOn] = useWait();
   const [waitsFor, setWaitsFor] = useState('');
   const [confirmUntil, confirmWaitsOn] = useWait();
-  const to = step === 'address' ? address.typed : sentTo;
-  const sendUntil = waitsFor === to ? until : null;
+  const sendUntil = waitsFor === address.typed ? until : null;
 
   /** Shows that the API refused the address, on the step of its field, where it did. */
   const showsAddress = (failure: SendFailure): boolean => {
@@ -168,6 +169,7 @@ export function useChange({ isOpen, onClose, onChanged }: Takes): Change {
     return why !== null;
   };
   const askForCode = async (): Promise<void> => {
+    const to = step === 'address' ? address.typed : sentTo;
     const { body } = await sendRequest({ operation: 'POST /v1/users/me/email/change', body: { email: to } });
     setSentTo(body.email);
     code.type('');
@@ -184,7 +186,7 @@ export function useChange({ isOpen, onClose, onChanged }: Takes): Change {
     address.clear();
     const shows = (failure: SendFailure): boolean => {
       if (sendWaitsOn(failure)) {
-        setWaitsFor(to);
+        setWaitsFor(address.typed);
         return true;
       }
       return showsAddress(failure);
@@ -194,7 +196,8 @@ export function useChange({ isOpen, onClose, onChanged }: Takes): Change {
   const change = async (): Promise<void> => {
     const body = { email: sentTo, code: code.typed };
     const answer = await sendRequest({ operation: 'POST /v1/users/me/email/change/confirm', body });
-    toastDone(say.emailChanged, say.nowSignInWith(sentTo));
+    // The toast names the address, so it goes with the session, which it may outlast (ARCH-13).
+    untilSessionEnds(toastDone(say.emailChanged, say.nowSignInWith(sentTo)));
     onClose();
     onChanged?.(sentTo);
     holdSession(answer.body);
