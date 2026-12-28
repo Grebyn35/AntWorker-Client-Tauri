@@ -17,17 +17,20 @@ import {
   ACCOUNT,
   button,
   expectToastOf,
+  frameGoes,
   leaves,
   nameField,
   OUTDATED,
   profileShown,
+  REMOVE_AVATAR,
   RENAME,
   section,
   typesName,
   versionOf,
+  WITH_PHOTO,
 } from '../../tests/window/profile';
 import type { Reply, StandInShell } from '../../tests/window/shell';
-import { fieldErrors, NOTHING_CHANGED } from '../../tests/window/sign_in';
+import { fieldErrors, fieldErrorsOfAnotherCode, NOTHING_CHANGED } from '../../tests/window/sign_in';
 import { userUpdated } from '../../tests/window/window_frame_reads';
 
 const TITLE = "Couldn't save your name";
@@ -190,6 +193,17 @@ test('profile_014_save_works_on_once_the_page_shows_again_and_takes_no_press', a
   expectWaiting(nameField(), false);
 });
 
+test('profile_014_save_works_until_its_own_request_has_ended_whatever_else_of_the_account_changes', async () => {
+  const shell = await saves([{ kind: 'waits' }], [WITH_PHOTO, { kind: 'waits' }]);
+  shell.replies(REMOVE_AVATAR, { kind: 'success', status: 204, body: null });
+
+  await userEvent.click(button('Remove'));
+
+  await waitFor(() => expect(toastOf('Photo removed')).toBeDefined());
+  expectWorking(button('Save'), true);
+  expectWaiting(nameField(), true);
+});
+
 test('profile_015_a_name_that_the_api_refuses_is_marked_with_its_line_until_the_next_press', async () => {
   const shell = await saves([fieldErrors('/name'), { kind: 'waits' }]);
 
@@ -205,13 +219,22 @@ test('profile_015_a_name_that_the_api_refuses_is_marked_with_its_line_until_the_
   expect(invalid()).toBe(false);
 });
 
-test('profile_015_a_field_error_of_another_field_is_a_failure_with_nothing_to_fix', async () => {
-  await saves([fieldErrors('/nickname')]);
+test('profile_015_the_field_error_of_the_name_counts_among_others_too', async () => {
+  await saves([fieldErrors('/nickname', '/name')]);
 
-  await expectToastOf(fieldErrors('/nickname'), TITLE);
+  await waitFor(() => expect(line()).toBe('Enter a name of 1 to 100 characters.'));
+});
 
-  expect(line()).toBeNull();
-  expect(invalid()).toBe(false);
+test('profile_015_a_field_error_of_another_field_or_of_another_code_is_a_failure_with_nothing_to_fix', async () => {
+  for (const refused of [fieldErrors('/nickname'), fieldErrorsOfAnotherCode('/name')]) {
+    await saves([refused]);
+
+    await expectToastOf(refused, TITLE);
+
+    expect(line()).toBeNull();
+    expect(invalid()).toBe(false);
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('profile_016_where_the_name_was_changed_elsewhere_the_field_shows_the_latest_and_says_why', async () => {
@@ -286,10 +309,11 @@ test('profile_016_where_the_account_cant_be_read_again_the_toast_shows_that_fail
 
 test('profile_017_any_other_failure_shows_the_toast_and_the_field_keeps_what_was_typed', async () => {
   for (const failure of failuresOfEachKind('request.email_unverified')) {
-    await saves([failure]);
+    const shell = await saves([failure]);
 
     await expectToastOf(failure, TITLE);
 
+    expect(shell.requestsOf(ACCOUNT)).toHaveLength(1);
     expect(line()).toBeNull();
     expect(nameField().value).toBe('Olivia Smith');
     expectWorking(button('Save'), false);
@@ -316,6 +340,16 @@ test('profile_017_after_too_many_requests_save_waits_with_its_line_under_the_fie
   moveClock(1_000);
   expectWaiting(button('Save'), false);
   expectNoWaitLine();
+});
+
+test('profile_017_where_the_window_s_frame_has_gone_a_toast_says_the_refusal_and_the_account_is_read_no_more', async () => {
+  const shell = await saves([{ kind: 'waits' }]);
+  await frameGoes();
+
+  await act(async () => shell.answerWaiting(RENAME, OUTDATED));
+
+  expect(within(await waitFor(() => toastOf(TITLE))).getByText(NOTHING_CHANGED)).toBeDefined();
+  expect(shell.requestsOf(ACCOUNT)).toHaveLength(1);
 });
 
 test('profile_017_where_the_page_has_gone_a_toast_says_each_failure', async () => {

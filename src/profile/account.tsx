@@ -96,11 +96,11 @@ class HeldReads {
     }
   };
 
-  /** Reads the account again, once the read that is under way has ended, where one is. */
+  /** Reads the account again, once the read that is under way has ended, where one is, while `HeldAccount` is drawn. */
   private follow(): void {
     if (this.reading) {
       this.more = true;
-    } else if (this.held.state === 'read') {
+    } else if (this.drawn && this.held.state === 'read') {
       this.read(false);
     }
   }
@@ -130,7 +130,7 @@ class HeldReads {
   /** Tells `waiting` how the read ended, and reads the account again, where that was asked for meanwhile. */
   private ended(waiting: readonly Told[], failure: SendFailure | null): void {
     this.reading = false;
-    if (this.more && this.drawn) {
+    if (this.more) {
       this.follow();
     }
     for (const tell of waiting) {

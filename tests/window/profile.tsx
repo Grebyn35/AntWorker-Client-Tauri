@@ -84,6 +84,33 @@ function PageOnceRead() {
   );
 }
 
+/** The window's frame, as far as the page needs it, beside a button that has it go, as where the account comes to owe a step. */
+function Frame() {
+  const [isDrawn, setDrawn] = useState(true);
+  return (
+    <>
+      <button type="button" onClick={() => setDrawn(false)}>
+        Owe a step
+      </button>
+      {isDrawn ? (
+        <HeldPictures>
+          <HeldTransfers>
+            <HeldAccount>
+              <PageOnceRead />
+            </HeldAccount>
+          </HeldTransfers>
+        </HeldPictures>
+      ) : null}
+    </>
+  );
+}
+
+/** Has the window's frame go, with the account that it holds, as where the account comes to owe a step. */
+export async function frameGoes(): Promise<void> {
+  await userEvent.click(screen.getByRole('button', { name: 'Owe a step' }));
+  expect(screen.queryByRole('heading', { name: 'Profile' })).toBeNull();
+}
+
 /** Opens another page, and, where `back` holds, the page Profile again. */
 export async function leaves(back = false): Promise<void> {
   await userEvent.click(screen.getByRole('button', { name: 'To another page' }));
@@ -113,13 +140,7 @@ export async function profileShown(
     (offered.length === 0 ? [WITH_BOTH] : offered).map((each) => read(each)),
     [signedIn],
     <>
-      <HeldPictures>
-        <HeldTransfers>
-          <HeldAccount>
-            <PageOnceRead />
-          </HeldAccount>
-        </HeldTransfers>
-      </HeldPictures>
+      <Frame />
       <ConfirmItsYou />
       <Toasts />
     </>,

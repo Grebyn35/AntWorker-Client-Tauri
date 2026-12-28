@@ -114,6 +114,17 @@ test('profile_001_a_read_that_ends_with_a_failure_of_any_kind_holds_the_failure_
   }
 });
 
+test('profile_001_a_read_that_is_sent_again_after_a_failure_is_under_way_until_it_ends', async () => {
+  const shell = accountDrawn({ kind: 'no_answer' }, { kind: 'waits' });
+  await screen.findByText('failed');
+
+  await userEvent.click(screen.getByRole('button', { name: 'Again' }));
+
+  expect(screen.getByText('reading')).toBeDefined();
+  await act(async () => shell.answerWaiting('GET /v1/users/me', accountRead));
+  expect(screen.getByText('read')).toBeDefined();
+});
+
 test('profile_002_a_frame_user_updated_has_the_area_read_the_account_again_and_hold_its_answer', async () => {
   const shell = await readAgainSent({ kind: 'waits' });
 

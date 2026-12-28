@@ -11,10 +11,12 @@ import {
   codeTyped,
   EMAIL_CHANGED,
   FACE,
+  frameGoes,
   leaves,
   NEW_AVATAR_PATH,
   NEW_EMAIL,
   nameField,
+  OUTDATED,
   profileShown,
   REMOVE_AVATAR,
   RENAME,
@@ -84,9 +86,15 @@ test('profile_005_after_the_photo_was_removed_the_area_holds_none_and_the_versio
   await waitFor(() => expect(pictureShownIn(section('Photo'))).toBeUndefined());
   expect(nameField().value).toBe('Olivia Owner');
   await readsSent(shell, 2);
+  // Until that read has ended, the version is the one before.
+  shell.replies(RENAME, OUTDATED);
+  await userEvent.click(button('Save'));
+  await act(async () => shell.answerWaiting(ACCOUNT, versionOf(7)));
+  await readsSent(shell, 3);
   await act(async () => shell.answerWaiting(ACCOUNT, versionOf(7)));
   await renamed(shell, 'Olivia Smith');
   expect(shell.requestsOf(RENAME)).toEqual([
+    { operation: RENAME, body: { name: 'Olivia Owner' }, if_match: '"1"' },
     { operation: RENAME, body: { name: 'Olivia Smith' }, if_match: '"7"' },
   ]);
 });
@@ -119,6 +127,18 @@ test('profile_005_the_answer_of_a_read_that_a_change_s_answer_overtook_changes_n
   await waitFor(() => expect(nameField().value).toBe('Olivia Jones'));
   await settled();
   expect(shell.requestsOf(ACCOUNT)).toHaveLength(3);
+});
+
+test('profile_005_once_the_window_s_frame_has_gone_the_answer_of_a_change_has_nothing_read', async () => {
+  const shell = await profileShown();
+  shell.replies(RENAME, { kind: 'waits' });
+  await userEvent.click(button('Save'));
+  await frameGoes();
+
+  await act(async () => shell.answerWaiting(RENAME, versionOf(2)));
+  await settled();
+
+  expect(shell.requestsOf(ACCOUNT)).toHaveLength(1);
 });
 
 test('profile_005_a_change_that_is_answered_while_another_page_shows_is_held_too', async () => {

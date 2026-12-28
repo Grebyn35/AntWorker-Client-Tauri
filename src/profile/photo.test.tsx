@@ -303,6 +303,7 @@ test('profile_012_any_other_failure_shows_the_toast_that_names_what_was_tried_an
       await userEvent.click(button(name));
 
       await expectToastOf(failure, title);
+      expect(shell.requestsOf(ACCOUNT)).toHaveLength(1);
       expect(fault()).toBeNull();
       expectWorking(button(name), false);
       undrawAndRemoveStandInShell();

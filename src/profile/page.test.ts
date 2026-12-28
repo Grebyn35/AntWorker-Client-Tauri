@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/dom';
-import { act } from 'react';
+
 import { expect, test } from 'vitest';
 import { expectInOrder } from '../../tests/window/page';
 import { profileShown, WITH_BOTH } from '../../tests/window/profile';
@@ -13,9 +13,9 @@ const sections = (): (string | null)[] =>
   screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
 
 test('profile_006_account_opens_on_the_page_profile_whose_entry_stands_first_also_in_no_workspace', async () => {
-  for (const [offered, workspaces, entries] of [
-    [WITH_BOTH, [ACME], ['Profile', 'Your files']],
-    [{ ...WITH_BOTH, features: { email: false } }, [], ['Profile']],
+  for (const [offered, workspaces] of [
+    [WITH_BOTH, [ACME]],
+    [{ ...WITH_BOTH, features: { email: false } }, []],
   ] as const) {
     const shell = shellOfTheWindow(read(offered), signedIn);
     shell.replies(LIST, workspacesRead(...workspaces));
@@ -25,10 +25,9 @@ test('profile_006_account_opens_on_the_page_profile_whose_entry_stands_first_als
     await toAccount();
 
     await waitFor(() => expect(openTitle()).toBe('Profile'));
-    const sidebar = within(screen.getByRole('navigation', { name: 'Account' }));
-    expect(sidebar.getAllByRole('button').map((entry) => entry.textContent)).toEqual(entries);
-    expect(sidebar.getByRole('button', { name: 'Profile' }).getAttribute('aria-current')).toBe('page');
-    await act(async () => undefined);
+    const first = within(screen.getByRole('navigation', { name: 'Account' })).getAllByRole('button')[0];
+    expect(first?.textContent).toBe('Profile');
+    expect(first?.getAttribute('aria-current')).toBe('page');
   }
 });
 

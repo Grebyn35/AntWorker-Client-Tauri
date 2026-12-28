@@ -35,7 +35,7 @@ import {
 } from '../../tests/window/profile';
 import { REFERENCE } from '../../tests/window/reference';
 import type { Reply, StandInShell } from '../../tests/window/shell';
-import { fieldErrors, NOTHING_CHANGED, refusal } from '../../tests/window/sign_in';
+import { fieldErrors, fieldErrorsOfAnotherCode, NOTHING_CHANGED, refusal } from '../../tests/window/sign_in';
 
 const IN_USE = refusal(409, 'auth.email_in_use');
 const WRONG_CODE = refusal(422, 'auth.wrong_code');
@@ -95,6 +95,16 @@ test('profile_023_an_address_that_the_api_refuses_is_marked_with_its_line_until_
   }
 });
 
+test('profile_023_focus_goes_to_the_field_of_a_refused_address_after_a_press_of_the_button_too', async () => {
+  const shell = await profileShown();
+  shell.replies(SEND_CODE, IN_USE);
+  await addressTyped();
+
+  await userEvent.click(dialogs('button', 'Send code'));
+
+  await expectAddressRefused(USED);
+});
+
 test('profile_023_an_address_that_the_change_with_a_code_refuses_brings_the_first_step_back', async () => {
   for (const [reply, why] of [
     [IN_USE, USED],
@@ -119,7 +129,7 @@ test('profile_023_an_address_that_the_request_of_another_code_refuses_brings_the
 test('profile_024_a_code_that_the_api_refuses_stays_marked_with_its_line_until_the_next_press', async () => {
   for (const [reply, why] of [
     [WRONG_CODE, 'That code is not right. Check it and try again.'],
-    [fieldErrors('/code'), 'That code is not right. Check it and try again.'],
+    [fieldErrors('/device', '/code'), 'That code is not right. Check it and try again.'],
     [EXPIRED, 'That code has run out. Send another one.'],
   ] as const) {
     const shell = await confirms(reply, { kind: 'waits' });
@@ -171,6 +181,7 @@ test('profile_025_after_too_many_codes_a_line_says_when_and_send_code_waits_whil
   const send = () => dialogs('button', 'Send code');
 
   await waitFor(() => expect(waitLine().textContent).toBe(TOO_MANY_CODES));
+  expect(line()).toBeNull();
   expectInOrder(newEmailField(), waitLine(), dialogs('button', 'Cancel'));
   expectWaiting(send(), true);
   await expectNoPressTaken(person, send(), () => shell.requestsOf(SEND_CODE).length, 1);
@@ -225,6 +236,7 @@ test('profile_025_after_too_many_tries_of_a_code_change_email_waits_and_the_link
   await person.click(change());
 
   await waitFor(() => expect(waitLine().textContent).toBe('Too many tries. Try again in 12 minutes.'));
+  expect(line()).toBeNull();
   expectInOrder(codeField(), waitLine(), dialogs('button', 'Cancel'));
   expectWaiting(change(), true);
   await expectNoPressTaken(person, change(), () => shell.requestsOf(CONFIRM_CHANGE).length, 1);
@@ -255,10 +267,10 @@ test('profile_026_where_the_deployment_turned_email_off_the_dialog_closes_and_a_
   }
 });
 
-/** The two steps, each with what brings the dialog to its request, the title of a failure, the button that sent it, and its operation, with a refusal of what was typed. */
+/** The two steps, each with what brings the dialog to its request, the title of a failure, the button that sent it, and its operation, with a refusal of what was typed, and the field of that in its request. */
 const STEPS = [
-  [sends, COULDNT_SEND, 'Send code', SEND_CODE, IN_USE],
-  [confirms, COULDNT_CHANGE, 'Change email', CONFIRM_CHANGE, WRONG_CODE],
+  [sends, COULDNT_SEND, 'Send code', SEND_CODE, IN_USE, '/email'],
+  [confirms, COULDNT_CHANGE, 'Change email', CONFIRM_CHANGE, WRONG_CODE, '/code'],
 ] as const;
 
 test('profile_027_any_other_failure_shows_above_the_buttons_and_the_dialog_stays_with_what_was_typed', async () => {
@@ -286,6 +298,28 @@ test('profile_027_any_other_failure_shows_above_the_buttons_and_the_dialog_stays
       undrawAndRemoveStandInShell();
     }
   }
+});
+
+test('profile_027_the_field_errors_of_another_field_or_of_another_code_show_so_too', async () => {
+  for (const [shows, title, , , , field] of STEPS) {
+    for (const refused of [fieldErrors('/device'), fieldErrorsOfAnotherCode(field)]) {
+      await shows(refused);
+
+      await waitFor(() => expect(line()).toBe(`${title}. Try again, or quote reference ${REFERENCE}.`));
+      undrawAndRemoveStandInShell();
+    }
+  }
+});
+
+test('profile_027_the_button_that_was_pressed_keeps_the_focus_after_such_a_failure', async () => {
+  const shell = await profileShown();
+  await codeTyped(shell);
+  shell.replies(CONFIRM_CHANGE, INTERNAL_ERROR);
+
+  await userEvent.click(dialogs('button', 'Change email'));
+
+  await waitFor(() => expect(line()).toContain(COULDNT_CHANGE));
+  expect(document.activeElement).toBe(dialogs('button', 'Change email'));
 });
 
 test('profile_027_use_a_different_address_takes_the_line_of_a_failure_away', async () => {
