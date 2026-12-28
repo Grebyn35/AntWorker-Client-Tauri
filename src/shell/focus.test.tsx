@@ -5,7 +5,7 @@ import { expect, test, vi } from 'vitest';
 import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
 import { moveClock, personWithClock } from '../../tests/window/clock';
 import { aFrameDrawn, dialogOver, expectWaiting, pressByKey } from '../../tests/window/controls';
-import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { draw, undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   button,
   filterNames,
@@ -368,6 +368,37 @@ test('shell_102_once_another_element_held_focus_meanwhile_and_gave_it_up_the_nex
   show(REFUSED);
 
   expect(document.activeElement).toBe(document.body);
+});
+
+test('shell_102_of_a_note_in_a_dialog_the_next_try_again_takes_focus_where_another_over_it_closed_and_none_once_an_element_in_it_or_outside_every_dialog_held_it', async () => {
+  for (const [hasOver, held, taker] of [
+    [true, null, () => button('Try again')],
+    [true, 'Elsewhere', () => document.body],
+    [false, 'Outside', () => document.body],
+  ] as const) {
+    draw(
+      <>
+        <div role="dialog" aria-label="The terms">
+          <Page />
+        </div>
+        <button type="button">Outside</button>
+      </>,
+    );
+    await pressByKey(button('Try again'));
+    if (hasOver) {
+      dialogOver().remove();
+      await aFrameDrawn();
+    }
+    if (held !== null) {
+      act(() => button(held).focus());
+      act(() => button(held).blur());
+    }
+
+    show(REFUSED);
+
+    expect(document.activeElement, `${hasOver} ${held}`).toBe(taker());
+    undraw();
+  }
 });
 
 test('shell_103_where_the_list_shows_its_search_field_while_it_reads_the_field_takes_focus_at_the_press_of_try_again', async () => {

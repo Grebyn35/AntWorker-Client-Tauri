@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test, vi } from 'vitest';
 import { moveClock } from '../../tests/window/clock';
+import { pressByKey } from '../../tests/window/controls';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { FAILURES } from '../../tests/window/list';
 import {
@@ -15,6 +16,7 @@ import {
   memberRead,
   memberRows,
   membersAsked,
+  membersDrawn,
   membersDrawnFor,
   membersOf,
   membersOfThree,
@@ -426,4 +428,23 @@ test('members_017_the_ids_that_the_page_holds_in_capitals_are_those_of_the_frame
   expect(rowOf(ADAM)?.classList.contains('motion-row-out')).toBe(true);
   moveClock(400);
   expect(namesNow()).toEqual(['Mia MemberYou']);
+});
+
+test('members_017_what_the_frames_say_in_small_letters_while_a_page_is_read_holds_over_its_ids_in_capitals', async () => {
+  const [adam, mia] = [ADAM, MIA].map(inCapitals) as [Member, Member];
+  const shell = await membersDrawn({ kind: 'waits' });
+
+  await sends(shell, memberFrame('member.left', ADAM), roleChanged(MIA, 'admin'));
+  await act(async () => shell.answerWaiting(MEMBERS, membersRead(mia, adam)));
+
+  expect(await namesAndRoles(1)).toEqual([['Mia Member', 'Admin']]);
+});
+
+test('members_017_a_member_whom_the_next_page_holds_again_in_capitals_isnt_the_first_that_it_added', async () => {
+  await membersWithNextPage([MIA], membersRead(inCapitals(MIA), ADAM));
+
+  await pressByKey(screen.getByRole('button', { name: 'Load more' }));
+
+  expect(await namesShown(2)).toEqual(['Mia Member', 'Adam Admin']);
+  expect(document.activeElement).toBe(rowOf(ADAM));
 });

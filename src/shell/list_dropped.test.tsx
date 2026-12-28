@@ -5,7 +5,7 @@ import { expect, test, vi } from 'vitest';
 import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
 import { moveClock } from '../../tests/window/clock';
 import { expectWorking } from '../../tests/window/controls';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   button,
   expectBarsUntilAnswered,
@@ -372,4 +372,19 @@ test('shell_095_a_read_of_a_frame_or_of_a_search_that_a_press_of_try_again_follo
       undrawAndRemoveStandInShell();
     }
   }
+});
+
+test('shell_093_a_press_of_load_more_as_a_read_answers_the_last_page_before_the_list_shows_it_reads_nothing', async () => {
+  const shell = await namesWithNextPage([ACME], { kind: 'waits' });
+  await namesFollow(shell);
+  const loadMore = button('Load more');
+
+  await act(async () => {
+    shell.answerWaiting(LIST, workspacesRead(ACME, SIDE_PROJECT));
+    await settled();
+    loadMore.click();
+  });
+
+  expect(await namesShown(2)).toEqual(['Acme', 'Side Project']);
+  expect(shell.requestsOf(LIST)).toHaveLength(2);
 });

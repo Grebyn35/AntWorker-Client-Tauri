@@ -358,3 +358,17 @@ test('shell_134_with_no_connection_the_toast_says_so_and_a_download_that_broke_b
   await ends.failed(2, { kind: 'no_answer' });
   expect(button('Download notes.txt')).toBeDefined();
 });
+
+test('shell_133_a_press_of_stop_as_the_download_ends_with_nothing_said_before_the_page_shows_it_stops_nothing', async () => {
+  const { shell, ends } = await downloadingTheReport();
+  const stop = button('Stop downloading Q3 report.pdf');
+
+  await act(async () => {
+    await ends.failed(0, { kind: 'answered', code: 'request.unauthenticated' });
+    await settled();
+    stop.click();
+  });
+
+  expect(theReport()).toBe('Q3 report.pdf');
+  expect(shell.inputsOf('stop_transfer')).toEqual([]);
+});

@@ -147,7 +147,7 @@ test('shell_080_once_undrawn_it_stops_listening_for_the_message', async () => {
   await expectStoppedWithNoLine(shell, 'update_ready');
 });
 
-test('shell_080_undrawn_before_it_listens_it_stops_listening_once_it_does', async () => {
+test('shell_080_undrawn_before_it_listens_it_stops_listening_once_it_does_and_asks_nothing', async () => {
   const shell = updateShell(null);
   shell.holdListens();
   draw(screenBeforeTheApp());
@@ -156,6 +156,7 @@ test('shell_080_undrawn_before_it_listens_it_stops_listening_once_it_does', asyn
   shell.releaseListens();
 
   await expectStoppedWithNoLine(shell, 'update_ready');
+  expect(shell.inputsOf('update_status')).toEqual([]);
 });
 
 test('shell_080_where_the_stop_fails_the_log_says_so', async () => {

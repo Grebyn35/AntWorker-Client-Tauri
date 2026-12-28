@@ -323,13 +323,14 @@ test('startup_023_once_the_start_is_undrawn_it_stops_listening_for_each_message_
   await expectEachStoppedWithNoLine(shell);
 });
 
-test('startup_023_a_start_undrawn_before_its_listens_settle_stops_listening_for_each_message_once_they_settle', async () => {
+test('startup_023_a_start_undrawn_before_its_listens_settle_stops_listening_for_each_message_once_they_settle_and_reads_nothing', async () => {
   const { shell } = startedOnPrepared((stand) => stand.holdListens(), [read()]);
 
   undraw();
   shell.releaseListens();
 
   await expectEachStoppedWithNoLine(shell);
+  expect(shell.requestsOf('GET /v1/capabilities')).toEqual([]);
 });
 
 test('startup_023_a_message_that_the_start_can_t_stop_listening_for_once_it_is_undrawn_is_a_line_of_the_log', async () => {

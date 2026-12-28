@@ -204,10 +204,7 @@ export class Reads {
   readonly permissionDenied = (workspace: string, permission: Permission): Promise<boolean> =>
     this.ask(workspace).then(
       (ended) =>
-        ended.kind === 'gone' ||
-        (ended.kind === 'read' &&
-          sameWorkspace(ended.workspace.id, workspace) &&
-          !ended.workspace.permissions.includes(permission)),
+        ended.kind === 'gone' || (ended.kind === 'read' && !ended.workspace.permissions.includes(permission)),
     );
 
   /**

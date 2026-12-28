@@ -185,6 +185,29 @@ test('components_036_the_action_shows_no_badge_of_a_count_that_is_absent_empty_o
   expect(screen.getByRole('button', { name: /Members/ }).textContent).toBe('Members0');
 });
 
+test('components_036_an_item_and_an_action_that_a_screen_gives_no_icon_show_their_count_too_and_an_action_that_stands_in_no_footer', () => {
+  draw(
+    <Sidebar>
+      <Sidebar.Header>
+        <Sidebar.Action icon="Bell" aria-label="In the header" count={3} />
+      </Sidebar.Header>
+      <Sidebar.Section aria-label="Workspace">
+        <Sidebar.Item count={4}>Members</Sidebar.Item>
+      </Sidebar.Section>
+      <Sidebar.Footer>
+        <Sidebar.Action key="action" aria-label="With no icon" count={5} />
+      </Sidebar.Footer>
+    </Sidebar>,
+  );
+
+  const names = ['In the header', /Members/, 'With no icon'];
+  expect(names.map((name) => screen.getByRole('button', { name }).textContent)).toEqual([
+    '3',
+    'Members4',
+    '5',
+  ]);
+});
+
 test('components_038_the_workspace_s_tile_shows_the_first_letter_of_its_name_and_the_account_s_avatar_the_first_letters_of_the_first_two_words_of_the_person_s_name', () => {
   draw(
     <Sidebar>
@@ -227,6 +250,22 @@ test('components_038_a_letter_with_a_mark_an_emoji_and_a_letter_of_two_code_unit
     expect(screen.getByRole('button', { name: 'The account' }).textContent).toBe(`${initials}${name}`);
     undraw();
   }
+});
+
+test('components_038_of_a_name_of_whitespace_alone_the_tile_and_the_avatar_show_no_letter', () => {
+  draw(
+    <Sidebar>
+      <Sidebar.Header>
+        <Sidebar.Workspace name=" " aria-label="The workspace" />
+      </Sidebar.Header>
+      <Sidebar.Footer>
+        <Sidebar.Account key="account" name=" " aria-label="The account" />
+      </Sidebar.Footer>
+    </Sidebar>,
+  );
+
+  expect(screen.getByRole('button', { name: 'The workspace' }).textContent).toBe(' ');
+  expect(screen.getByRole('button', { name: 'The account' }).textContent).toBe(' ');
 });
 
 test('components_038_the_workspace_s_tile_and_the_account_s_avatar_show_the_letters_that_a_screen_gives_them', () => {
