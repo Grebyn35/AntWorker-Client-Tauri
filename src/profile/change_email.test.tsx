@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
+import { moveClock, personWithClock } from '../../tests/window/clock';
 import {
   closedFading,
   expectDisabled,
@@ -227,6 +228,7 @@ test('profile_021_send_another_code_sends_one_to_the_same_address_and_empties_th
   expectDisabled(dialogs('button', 'Cancel'), true);
   await expectNoPressTaken(userEvent.setup(), dialogs('link', 'Send another code'), () => sent().length, 2);
   await expectEscClosesNothing();
+  expect(codeField().value).toBe(TYPED_CODE);
   await act(async () => shell.answerWaiting(SEND_CODE, CODE_SENT));
   expect(codeField().value).toBe('');
   const toast = toastOf('A new code is on its way');
@@ -245,6 +247,31 @@ test('profile_021_use_a_different_address_shows_the_first_step_with_the_address_
   expect(within(dialog()).getByText(FIRST_LINE)).toBeDefined();
   await userEvent.keyboard('{Enter}');
   await waitFor(() => expect(codeField().value).toBe(''));
+  // Not the address in the form in which the API answered it.
+  expect(shell.requestsOf(SEND_CODE)[1]).toEqual({ operation: SEND_CODE, body: { email: TYPED } });
+});
+
+test('profile_021_the_toast_of_another_code_leaves_by_itself_as_that_of_the_new_address_does', async () => {
+  const person = personWithClock();
+  const shell = await profileShown([versionOf(1), versionOf(2, { email: NEW_EMAIL })]);
+  shell.replies(SEND_CODE, CODE_SENT);
+  shell.replies(CONFIRM_CHANGE, EMAIL_CHANGED);
+  await person.click(button('Change'));
+  await person.click(newEmailField());
+  await person.keyboard(`${TYPED}{Enter}`);
+  await waitFor(() => expect(codeField()).toBeDefined());
+
+  for (const [press, title] of [
+    [() => person.click(dialogs('link', 'Send another code')), 'A new code is on its way'],
+    [() => person.click(dialogs('button', 'Change email')), 'Email address changed'],
+  ] as const) {
+    await press();
+    await waitFor(() => expect(toastOf(title)).toBeDefined());
+
+    moveClock(5_000);
+
+    expect(screen.queryByText(title)).toBeNull();
+  }
 });
 
 test('profile_022_change_email_and_enter_each_send_the_code_as_it_was_typed_with_its_address', async () => {

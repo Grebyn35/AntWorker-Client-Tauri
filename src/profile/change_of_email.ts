@@ -46,7 +46,7 @@ export interface Change {
   readonly code: Field;
   /** The address that the last code was sent to. */
   readonly sentTo: string;
-  /** Until when the address, as the person typed it, takes no more code, or `null`. */
+  /** Until when the address that the field of the first step holds takes no more code, or `null`. */
   readonly sendUntil: Date | null;
   /** Until when no more code is tried, or `null`. */
   readonly confirmUntil: Date | null;
@@ -152,8 +152,8 @@ export function useChange({ isOpen, onClose, onChanged }: Takes): Change {
   const [sentTo, setSentTo] = useState('');
   const address = useField();
   const code = useField();
-  // An address takes no more codes for a while, and another does. It is told by what the person typed, which
-  // the first step's field holds at the second step too: the API answers the address in a form of its own.
+  // An address takes no more codes for a while, and another does. It is told by what the first step's field
+  // holds, at the second step too: the API answers the address in a form of its own.
   const [sendUntil, sendWaitsOn] = useWait(address.typed);
   const [confirmUntil, confirmWaitsOn] = useWait();
 

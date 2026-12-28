@@ -1,7 +1,7 @@
 // The section Photo of the page Profile: the person's photo, which they upload or remove
 // (`Acct-01-Profile.dc.html`, `Acct-02-Profile-states.dc.html`, PROFILE-008 to PROFILE-012).
 
-import { type RefObject, useRef, useState } from 'react';
+import { useRef } from 'react';
 import { Button } from '../components';
 import {
   chooseFile,
@@ -10,7 +10,6 @@ import {
   type SendFailure,
   send,
   toastDone,
-  toastFailed,
   toastFailure,
   useLosesFocus,
   useLostFocus,
@@ -34,11 +33,18 @@ const FAULTS = {
   unreadable: say.cantBeRead,
 } as const;
 
-/** What a failure of a change of the photo has the section do, while it is `drawn`, which `waitsOn` has a button wait where it asks for it. */
-function useFails(
-  drawn: RefObject<boolean>,
-): (title: string, failure: SendFailure, waitsOn: (failure: SendFailure) => boolean) => void {
+/**
+ * What a failure of a change of the photo does: it has the account be read again where that is newer, and,
+ * while the section is drawn, the button wait, by `waitsOn`, where it asks for that. A toast says any other,
+ * and each once the section has gone.
+ */
+function useFails(): (
+  title: string,
+  failure: SendFailure,
+  waitsOn: (failure: SendFailure) => boolean,
+) => void {
   const { readAgain } = useAccount();
+  const drawn = useDrawn();
   return (title, failure, waitsOn) => {
     if (isOutdated(failure)) {
       void readAgain();
@@ -55,13 +61,11 @@ function useFails(
  * was refused.
  */
 export function Photo() {
-  const { account, now, hold, changing, change } = useAccount();
+  const { account, now, hold, changing, change, unreadable, setUnreadable } = useAccount();
   const { underWay, refused, begin, dismiss } = useUploads('profile_photo');
-  const [unreadable, setUnreadable] = useState(false);
   const [until, waitsOn] = useWait();
   const [removeUntil, removeWaitsOn] = useWait();
-  const drawn = useDrawn();
-  const fails = useFails(drawn);
+  const fails = useFails();
   const upload = useRef<HTMLButtonElement>(null);
   const focus = useLostFocus(() => upload.current?.focus());
   const uploading = changing.has('choice') || underWay.length > 0;
@@ -81,11 +85,7 @@ export function Photo() {
       }
     } catch {
       // The shell's log has the line that says why.
-      if (drawn.current) {
-        setUnreadable(true);
-      } else {
-        toastFailed(say.couldntUploadPhoto, say.cantBeRead);
-      }
+      setUnreadable(true);
     }
   };
   const press = (): void => {
@@ -137,7 +137,7 @@ export function Photo() {
 interface RemoveProps {
   /** What holds the focus that the button takes with it, as it goes with the photo. */
   readonly focus: LostFocus;
-  /** Whether an upload of a photo is under way. */
+  /** Whether the system's file picker is open for a photo, or an upload of one is under way. */
   readonly isDisabled: boolean;
   /** Until when it waits, or `null`. */
   readonly until: Date | null;

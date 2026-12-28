@@ -111,12 +111,12 @@ export async function frameGoes(): Promise<void> {
   expect(screen.queryByRole('heading', { name: 'Profile' })).toBeNull();
 }
 
-/** Has `person` open another page, and, where `back` holds, the page Profile again. */
-export async function leaves(back = false, person = userEvent.setup()): Promise<void> {
-  await person.click(screen.getByRole('button', { name: 'To another page' }));
+/** Opens another page, and, where `back` holds, the page Profile again. */
+export async function leaves(back = false): Promise<void> {
+  await userEvent.click(screen.getByRole('button', { name: 'To another page' }));
   expect(screen.queryByRole('heading', { name: 'Profile' })).toBeNull();
   if (back) {
-    await person.click(screen.getByRole('button', { name: 'Back to Profile' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Back to Profile' }));
   }
 }
 

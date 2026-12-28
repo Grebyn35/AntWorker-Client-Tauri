@@ -28,8 +28,8 @@ export function waitAfter(failure: SendFailure): Date | null {
 /**
  * The time until which the button that sent a request waits, after a refusal of
  * `request.rate_limited` that gave a `Retry-After`, or `null` while it waits for none, and what
- * takes such a refusal: it answers whether `failure` is one. Where the API counts by a thing that the
- * person gives, such as an address, `of` names the one that they give now, and each has a wait of its
+ * takes such a refusal: it answers whether `failure` is one. Where the screen names, as `of`, what the
+ * API counts by, such as the address that the person gives now, each such thing has a wait of its
  * own. The screen gives the button
  * `isWaiting` until then (COMPONENTS-040), and draws itself again each second meanwhile, so that
  * the line of the wait, `WaitLine`, says how far off the time is where the screen draws it, and

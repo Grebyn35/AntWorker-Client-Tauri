@@ -22,8 +22,8 @@ type AccountState =
   | ({ readonly state: 'read' } & Account);
 
 /**
- * Takes the end of what waits for a read of the account: the failure of that read, or `null` where the area
- * holds its answer, or where `HeldAccount` has gone, so that the area holds and reads nothing.
+ * Takes the end of what waits for a read of the account: the failure of that read, or `null` where it was
+ * answered, or never began, since `HeldAccount` had gone.
  */
 type Told = (failure: SendFailure | null) => void;
 
@@ -77,8 +77,9 @@ class HeldReads {
 
   /**
    * Reads the account again, and resolves once a read that began after this was called has ended:
-   * with `null` where the area holds what it answered, and otherwise with its failure. Once `HeldAccount`
-   * has gone, also where that read had not begun by then, it reads nothing, and resolves with `null`.
+   * with its failure where it failed, and otherwise with `null`, once the area holds what it answered,
+   * while `HeldAccount` is drawn. Where that has gone before the read began, it reads nothing, and
+   * resolves with `null` too.
    */
   readonly readAgain = (): Promise<SendFailure | null> =>
     new Promise((told) => {
@@ -170,6 +171,9 @@ interface Does {
   readonly readAgain: HeldReads['readAgain'];
   /** The changes that are under way, also where the page that began one has gone since. */
   readonly changing: ReadonlySet<Change>;
+  /** Whether the shell couldn't read the file that the person chose last for a photo, also where the page that had them choose it has gone since. */
+  readonly unreadable: boolean;
+  readonly setUnreadable: (unreadable: boolean) => void;
   /** Has `change` be under way until what `begins` gives has ended. */
   readonly change: (change: Change, begins: () => Promise<void>) => void;
 }
@@ -190,6 +194,7 @@ export function HeldAccount({ children }: { readonly children: ReactNode }) {
   const [held, draw] = useState<AccountState>({ state: 'reading' });
   const [reads] = useState(() => new HeldReads(draw));
   const [changing, setChanging] = useState<ReadonlySet<Change>>(new Set());
+  const [unreadable, setUnreadable] = useState(false);
   useFrames('user.updated', reads.told);
   useFrames('stream.opened', reads.told);
   useEffect(() => {
@@ -211,8 +216,10 @@ export function HeldAccount({ children }: { readonly children: ReactNode }) {
       readAgain: reads.readAgain,
       changing,
       change,
+      unreadable,
+      setUnreadable,
     }),
-    [held, reads, changing, change],
+    [held, reads, changing, change, unreadable],
   );
   return <Held value={given}>{children}</Held>;
 }

@@ -116,14 +116,18 @@ test('profile_014_save_and_enter_in_the_field_each_send_the_words_as_they_were_t
   }
 });
 
-test('profile_014_an_empty_name_is_sent_too', async () => {
-  const shell = await profileShown();
-  shell.replies(RENAME, { kind: 'waits' });
-  await userEvent.clear(nameField());
+test('profile_014_a_name_that_the_api_takes_none_of_is_sent_too', async () => {
+  for (const name of ['', 'x'.repeat(101)]) {
+    const shell = await profileShown();
+    shell.replies(RENAME, { kind: 'waits' });
+    await userEvent.clear(nameField());
+    await userEvent.paste(name);
 
-  await userEvent.click(button('Save'));
+    await userEvent.click(button('Save'));
 
-  expect(renames(shell)).toEqual([{ operation: RENAME, body: { name: '' }, if_match: '"1"' }]);
+    expect(renames(shell)).toEqual([{ operation: RENAME, body: { name }, if_match: '"1"' }]);
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('profile_014_the_toast_of_a_new_name_leaves_by_itself', async () => {
@@ -170,6 +174,9 @@ test('profile_015_a_name_that_the_api_refuses_is_marked_with_its_line_until_the_
   expect(nameField().value).toBe('Olivia Smith');
   expect(document.activeElement).toBe(nameField());
   expect(screen.queryByRole('alertdialog')).toBeNull();
+  await userEvent.keyboard('e');
+  expect(line()).toBe('Enter a name of 1 to 100 characters.');
+  expect(invalid()).toBe(true);
   await userEvent.keyboard('{Enter}');
 
   await waitFor(() => expect(renames(shell)).toHaveLength(2));
@@ -207,7 +214,10 @@ test('profile_016_where_the_name_was_changed_elsewhere_the_field_shows_the_lates
   expect(document.activeElement).toBe(nameField());
   expect(shell.requestsOf(ACCOUNT)).toHaveLength(2);
   expect(screen.queryByRole('alertdialog')).toBeNull();
-  await userEvent.type(nameField(), '-Smith{Enter}');
+  await userEvent.type(nameField(), '-Smith');
+  expect(line()).toBe(RENAMED_ELSEWHERE);
+  expect(invalid()).toBe(true);
+  await userEvent.keyboard('{Enter}');
 
   await waitFor(() => expect(renames(shell)).toHaveLength(2));
   expect(renames(shell)[1]).toEqual({
