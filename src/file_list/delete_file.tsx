@@ -130,7 +130,7 @@ interface ConfirmationProps {
  * may do.
  */
 function Confirmation({ isOpen, onClose, ...question }: ConfirmationProps) {
-  // Read as a button is pressed, and as the API answers.
+  // Read as the API answers.
   const open = useRef(false);
   useLayoutEffect(() => {
     open.current = isOpen;
@@ -187,10 +187,6 @@ function Question({ file, privateLine, deleteFile, working, open, ...says }: Que
     }
   };
   const press = (): void => {
-    if (!open.current) {
-      // The confirmation fades out, closed by the person or gone with what they may do.
-      return;
-    }
     says.onSent();
     setFailure(null);
     deleteFile(file.id).then(deleted, failed);

@@ -2,9 +2,18 @@
 // the person's name and address, `Account`, the theme, `Sign out` and the version that runs
 // (`Nav-04-Menus.dc.html`, `Desk-04-Update.dc.html`, ADR-0049).
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button, Icons, Popover, SegmentedControl, Sidebar, Tooltip } from '../components';
-import { type SendFailure, type Theme, usePicture, useWait, version, WaitLine, write } from '../shell';
+import {
+  type SendFailure,
+  type Theme,
+  toastFailure,
+  usePicture,
+  useWait,
+  version,
+  WaitLine,
+  write,
+} from '../shell';
 import { heldChoices, makeChoice } from './chosen';
 import { say } from './words';
 
@@ -60,13 +69,19 @@ interface AccountMenuProps {
  * shows the theme that the person chooses, which the window holds and asks the shell to keep
  * (NAVIGATION-007, SHELL-074), `Sign out` is
  * working until the sign-out that it asks for has ended, and takes no press, with a line under it,
- * until the time that a refusal of the sign-out with a `Retry-After` names (NAVIGATION-008), and
+ * until the time that a refusal of the sign-out with a `Retry-After` names, which a toast says too
+ * where the menu has closed by then (NAVIGATION-008), and
  * the version that runs is the last
  * row, where the shell answered it, of which the log gets the line `version.unanswered`, at
  * `error`, where it didn't.
  */
 export function AccountMenu({ account, folded, onAccount, signOut, beside }: AccountMenuProps) {
   const [open, setOpen] = useState(false);
+  // Read as the sign-out ends: the person may have closed the menu meanwhile.
+  const shows = useRef(open);
+  useLayoutEffect(() => {
+    shows.current = open;
+  }, [open]);
   const [theme, setTheme] = useState<Theme>(() => heldChoices().theme);
   const [signingOut, setSigningOut] = useState(false);
   const [waitsUntil, waitOn] = useWait();
@@ -99,6 +114,9 @@ export function AccountMenu({ account, folded, onAccount, signOut, beside }: Acc
         setSigningOut(false);
         if (failure !== null) {
           waitOn(failure);
+          if (!shows.current) {
+            toastFailure(say.couldntSignOut, failure);
+          }
         }
       },
       () => setSigningOut(false),

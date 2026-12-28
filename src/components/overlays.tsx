@@ -3,7 +3,8 @@
 // (`Desk-02-Keyboard.dc.html`), and shows the area's spinner while a toast waits, and whose words
 // are a status (UI-10), the toasts and the two dialogs, whose close buttons are named in the
 // area's words (UI-03, ADR-0029) and carry a tooltip (UI-10), and the menu, whose focus starts on
-// its first row (`Desk-02-Keyboard.dc.html`), with the line between its rows. The other overlays are HeroUI's parts as they are,
+// its first row (`Desk-02-Keyboard.dc.html`), with the line between its rows. The dialogs, the menu and
+// the popover take no press while they fade out (COMPONENTS-052). The tooltip is HeroUI's part as it is,
 // which the area's index file gives.
 
 import {
@@ -11,6 +12,7 @@ import {
   AlertDialog as HeroAlertDialog,
   Dropdown as HeroDropdown,
   Modal as HeroModal,
+  Popover as HeroPopover,
   Toast as HeroToast,
   type ModalCloseTriggerProps,
   Separator,
@@ -132,6 +134,42 @@ Toast.Queue = HeroToast.Queue;
 Toast.toast = HeroToast.toast;
 
 /**
+ * The events by which a control takes a press, which also send a form: of a mouse, a list of choices takes
+ * one as the pointer goes down, and a menu of choices as it goes up, also where it went down elsewhere.
+ */
+const PRESSES = ['pointerdown', 'pointerup', 'click', 'keydown'] as const;
+
+/** The keys with which a person presses the control that has focus, or sends the form of a field. */
+const PRESS_KEYS: readonly string[] = ['Enter', ' '];
+
+/**
+ * Has the overlay of the component that calls this take no press while it fades out, by a pointer or by a
+ * key, and send no form (COMPONENTS-052): it is closed for the person then, though its controls still
+ * stand in the page. The window takes the press before React Aria or React hears it, where it is in an
+ * overlay with the attribute that React Aria gives one meanwhile.
+ */
+function useNoPressWhileFading(): void {
+  useEffect(() => {
+    const take = (event: Event): void => {
+      const { target } = event;
+      const isPress = !(event instanceof KeyboardEvent) || PRESS_KEYS.includes(event.key);
+      if (isPress && target instanceof Element && target.closest('[data-exiting]') !== null) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    for (const press of PRESSES) {
+      window.addEventListener(press, take, { capture: true });
+    }
+    return () => {
+      for (const press of PRESSES) {
+        window.removeEventListener(press, take, { capture: true });
+      }
+    };
+  }, []);
+}
+
+/**
  * The name of a dialog's close button: the area's `Close`, where a screen names the button by no
  * element of its own, as HeroUI's close button is named `Close` then (COMPONENTS-025).
  */
@@ -161,13 +199,19 @@ function ModalCloseTrigger({ title, ...props }: ModalCloseTriggerProps & CloseNa
   );
 }
 
-/** A dialog in the window, as HeroUI's parts draw it, with `ModalCloseTrigger`. */
+/** What a dialog stands on, over the window, which takes no press while it fades out ({@link useNoPressWhileFading}). */
+function ModalBackdrop(props: Parameters<typeof HeroModal.Backdrop>[0]) {
+  useNoPressWhileFading();
+  return <HeroModal.Backdrop {...props} />;
+}
+
+/** A dialog in the window, as HeroUI's parts draw it, with `ModalCloseTrigger` and `ModalBackdrop`. */
 export function Modal(props: Parameters<typeof HeroModal>[0]) {
   return <HeroModal {...props} />;
 }
 Modal.Root = Modal;
 Modal.Trigger = HeroModal.Trigger;
-Modal.Backdrop = HeroModal.Backdrop;
+Modal.Backdrop = ModalBackdrop;
 Modal.Container = HeroModal.Container;
 Modal.Dialog = HeroModal.Dialog;
 Modal.Header = HeroModal.Header;
@@ -190,13 +234,19 @@ function AlertDialogCloseTrigger({ title, ...props }: AlertDialogCloseTriggerPro
   );
 }
 
-/** A confirmation, as HeroUI's parts draw it, with `AlertDialogCloseTrigger`. */
+/** What a confirmation stands on, over the window, which takes no press while it fades out ({@link useNoPressWhileFading}). */
+function AlertDialogBackdrop(props: Parameters<typeof HeroAlertDialog.Backdrop>[0]) {
+  useNoPressWhileFading();
+  return <HeroAlertDialog.Backdrop {...props} />;
+}
+
+/** A confirmation, as HeroUI's parts draw it, with `AlertDialogCloseTrigger` and `AlertDialogBackdrop`. */
 export function AlertDialog(props: Parameters<typeof HeroAlertDialog>[0]) {
   return <HeroAlertDialog {...props} />;
 }
 AlertDialog.Root = AlertDialog;
 AlertDialog.Trigger = HeroAlertDialog.Trigger;
-AlertDialog.Backdrop = HeroAlertDialog.Backdrop;
+AlertDialog.Backdrop = AlertDialogBackdrop;
 AlertDialog.Container = HeroAlertDialog.Container;
 AlertDialog.Dialog = HeroAlertDialog.Dialog;
 AlertDialog.Header = HeroAlertDialog.Header;
@@ -214,6 +264,12 @@ function DropdownMenu(props: Parameters<typeof HeroDropdown.Menu>[0]) {
   return <HeroDropdown.Menu autoFocus="first" {...props} />;
 }
 
+/** What a menu stands in, which takes no press while it fades out ({@link useNoPressWhileFading}). */
+function DropdownPopover(props: Parameters<typeof HeroDropdown.Popover>[0]) {
+  useNoPressWhileFading();
+  return <HeroDropdown.Popover {...props} />;
+}
+
 /**
  * A menu that its control opens, whose rows each run an action (COMPONENTS-013, COMPONENTS-015):
  * HeroUI's `Dropdown` and its parts, with HeroUI's properties, but for its rows, which are
@@ -226,7 +282,7 @@ export function Dropdown(props: Parameters<typeof HeroDropdown>[0]) {
 }
 Dropdown.Root = Dropdown;
 Dropdown.Trigger = HeroDropdown.Trigger;
-Dropdown.Popover = HeroDropdown.Popover;
+Dropdown.Popover = DropdownPopover;
 Dropdown.Menu = DropdownMenu;
 Dropdown.Section = HeroDropdown.Section;
 Dropdown.Separator = Separator;
@@ -234,3 +290,23 @@ Dropdown.Item = HeroDropdown.Item;
 Dropdown.ItemIndicator = HeroDropdown.ItemIndicator;
 Dropdown.SubmenuIndicator = HeroDropdown.SubmenuIndicator;
 Dropdown.SubmenuTrigger = HeroDropdown.SubmenuTrigger;
+
+/** What a popover holds, which takes no press while it fades out ({@link useNoPressWhileFading}). */
+function PopoverContent(props: Parameters<typeof HeroPopover.Content>[0]) {
+  useNoPressWhileFading();
+  return <HeroPopover.Content {...props} />;
+}
+
+/**
+ * What opens over the page beside the control that opens it (COMPONENTS-013): HeroUI's `Popover` and its
+ * parts, with HeroUI's properties, but for what it holds, which is {@link PopoverContent}.
+ */
+export function Popover(props: Parameters<typeof HeroPopover>[0]) {
+  return <HeroPopover {...props} />;
+}
+Popover.Root = Popover;
+Popover.Trigger = HeroPopover.Trigger;
+Popover.Content = PopoverContent;
+Popover.Dialog = HeroPopover.Dialog;
+Popover.Arrow = HeroPopover.Arrow;
+Popover.Heading = HeroPopover.Heading;

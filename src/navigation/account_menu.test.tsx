@@ -19,6 +19,7 @@ import {
   expectInOrder,
   expectRightUnder,
   shownTheme,
+  toastOf,
   tooltip,
 } from '../../tests/window/page';
 import { REFUSED } from '../../tests/window/shell';
@@ -41,7 +42,7 @@ import {
   windowFrameOf,
   windowFrameShell,
 } from '../../tests/window/window_frame';
-import type { SendFailure } from '../shell';
+import { type SendFailure, Toasts } from '../shell';
 import { showChosen } from './chosen';
 
 beforeEach(startWindowFrameTest);
@@ -317,6 +318,29 @@ test('navigation_008_after_a_sign_out_that_asks_to_wait_sign_out_waits_until_the
   await userEvent.click(button);
   expect(signOut).toHaveBeenCalledTimes(2);
   await act(async () => end(null));
+  await userEvent.keyboard('{Escape}');
+  await focusComesBackTo(accountControl);
+});
+
+test('navigation_008_where_the_menu_closed_meanwhile_a_toast_says_too_that_the_sign_out_waits', async () => {
+  windowFrameShell();
+  const { signOut, end } = heldSignOut();
+  draw(
+    <>
+      {windowFrameOf({ signOut })}
+      <Toasts />
+    </>,
+  );
+  await userEvent.click(await menuSignOut());
+  await userEvent.keyboard('{Escape}');
+  await focusComesBackTo(accountControl);
+
+  await act(async () => end({ ...REFUSED, ...TOO_MANY }));
+
+  const toast = within(toastOf("Couldn't sign out"));
+  expect(toast.getByText('Too many tries. You can try again in 12 minutes.')).toBeDefined();
+  const button = await menuSignOut();
+  expectWaiting(button, true);
   await userEvent.keyboard('{Escape}');
   await focusComesBackTo(accountControl);
 });

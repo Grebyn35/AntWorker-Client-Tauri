@@ -17,7 +17,6 @@ import {
   InputGroup as HeroUiInputGroup,
   Label as HeroUiLabel,
   ListBox as HeroUiListBox,
-  Popover as HeroUiPopover,
   Radio as HeroUiRadio,
   Skeleton as HeroUiSkeleton,
   toast as HeroUiToast,
@@ -73,11 +72,6 @@ export const Label = HeroUiLabel;
  */
 export const ListBox = HeroUiListBox;
 /**
- * What opens over the page beside the control that opens it (COMPONENTS-013): HeroUI's `Popover`
- * and its parts, with HeroUI's properties.
- */
-export const Popover = HeroUiPopover;
-/**
  * One choice of a group of radios, which `RadioGroup` holds (COMPONENTS-010): HeroUI's `Radio` and
  * its parts, with HeroUI's properties.
  */
@@ -107,7 +101,7 @@ export { Kbd, type KbdProps } from './kbd';
 export { language, words } from './language';
 export { Link } from './link';
 export { WindowLocale } from './locale';
-export { AlertDialog, Dropdown, Modal, Toast } from './overlays';
+export { AlertDialog, Dropdown, Modal, Popover, Toast } from './overlays';
 export { QrCode } from './qr-code';
 export { SearchField } from './search-field';
 export { SegmentedControl, type SegmentedControlProps } from './segmented-control';

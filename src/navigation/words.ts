@@ -1,7 +1,7 @@
 // The `navigation` area's words (UI-03): those of `Nav-03-Sidebar.dc.html`, `Nav-04-Menus.dc.html`
 // and `Desk-04-Update.dc.html`, as the spec's Boards say, `Back`, which the spec's Design says is
 // the owner's, and the line of `Sign out`'s wait, in the words of the shell's toast of the same
-// refusal (NAVIGATION-008, SHELL-064).
+// refusal, with that toast's title (NAVIGATION-008, SHELL-064).
 
 import { words } from '../components';
 
@@ -23,6 +23,7 @@ export const say = words({
     light: 'Light',
     dark: 'Dark',
     signOut: 'Sign out',
+    couldntSignOut: "Couldn't sign out",
     tooManyTries: (until: string) => `Too many tries. You can try again ${until}.`,
     version: (version: string) => `Version ${version}`,
     updateReady: 'Update ready',
