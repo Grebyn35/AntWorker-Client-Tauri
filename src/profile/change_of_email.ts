@@ -46,7 +46,7 @@ export interface Change {
   readonly code: Field;
   /** The address that the last code was sent to. */
   readonly sentTo: string;
-  /** Until when the address that the step names takes no more code, or `null`. */
+  /** Until when the address, as the person typed it, takes no more code, or `null`. */
   readonly sendUntil: Date | null;
   /** Until when no more code is tried, or `null`. */
   readonly confirmUntil: Date | null;
@@ -154,10 +154,8 @@ export function useChange({ isOpen, onClose, onChanged }: Takes): Change {
   const code = useField();
   // An address takes no more codes for a while, and another does. It is told by what the person typed, which
   // the first step's field holds at the second step too: the API answers the address in a form of its own.
-  const [until, sendWaitsOn] = useWait();
-  const [waitsFor, setWaitsFor] = useState('');
+  const [sendUntil, sendWaitsOn] = useWait(address.typed);
   const [confirmUntil, confirmWaitsOn] = useWait();
-  const sendUntil = waitsFor === address.typed ? until : null;
 
   /** Shows that the API refused the address, on the step of its field, where it did. */
   const showsAddress = (failure: SendFailure): boolean => {
@@ -184,13 +182,7 @@ export function useChange({ isOpen, onClose, onChanged }: Takes): Change {
       return;
     }
     address.clear();
-    const shows = (failure: SendFailure): boolean => {
-      if (sendWaitsOn(failure)) {
-        setWaitsFor(address.typed);
-        return true;
-      }
-      return showsAddress(failure);
-    };
+    const shows = (failure: SendFailure): boolean => sendWaitsOn(failure) || showsAddress(failure);
     sends({ as: 'send', title: say.couldntSendCode, send: askForCode, shows });
   };
   const change = async (): Promise<void> => {

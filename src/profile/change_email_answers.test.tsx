@@ -186,13 +186,28 @@ test('profile_024_another_code_takes_the_mark_and_the_line_away', async () => {
 
 const TOO_MANY_CODES = 'Too many codes were sent to this address. Try again in 12 minutes.';
 
-test('profile_025_after_too_many_codes_a_line_says_when_and_send_code_waits_while_the_field_holds_that_address', async () => {
+/** As {@link sends} of the one `reply`, by a person whose clock the test moves, whom it gives with the stand-in. */
+async function sendsWithClock(reply: Reply) {
   const person = personWithClock();
   const shell = await profileShown();
-  shell.replies(SEND_CODE, TOO_MANY);
+  shell.replies(SEND_CODE, reply);
   await person.click(button('Change'));
   await person.click(newEmailField());
   await person.keyboard(`${TYPED}{Enter}`);
+  return { person, shell };
+}
+
+/** Fails unless the first step waits with {@link TYPED} in its field, so that Enter has `shell` get no third request for a code. */
+async function expectWaitOfTyped(shell: StandInShell): Promise<void> {
+  expect(newEmailField().value).toBe(TYPED);
+  expect(waitLine().textContent).toBe(TOO_MANY_CODES);
+  expectWaiting(dialogs('button', 'Send code'), true);
+  await userEvent.keyboard('{Enter}');
+  expect(shell.requestsOf(SEND_CODE)).toHaveLength(2);
+}
+
+test('profile_025_after_too_many_codes_a_line_says_when_and_send_code_waits_while_the_field_holds_that_address', async () => {
+  const { person, shell } = await sendsWithClock(TOO_MANY);
   const send = () => dialogs('button', 'Send code');
 
   await waitFor(() => expect(waitLine().textContent).toBe(TOO_MANY_CODES));
@@ -237,14 +252,21 @@ test('profile_025_after_too_many_codes_send_another_code_waits_and_a_different_a
   await waitFor(() => expect(shell.requestsOf(SEND_CODE)).toHaveLength(3));
 });
 
-test('profile_025_after_too_many_tries_of_a_code_change_email_waits_with_its_line_until_then', async () => {
-  const person = personWithClock();
+test('profile_025_the_wait_of_another_code_stays_with_the_address_as_it_was_typed', async () => {
   const shell = await profileShown();
-  shell.replies(SEND_CODE, CODE_SENT);
+  await codeTyped(shell, TOO_MANY);
+  await userEvent.click(dialogs('link', 'Send another code'));
+  await waitFor(() => expect(waitLine().textContent).toBe(TOO_MANY_CODES));
+
+  await userEvent.click(dialogs('link', 'Use a different address'));
+
+  await waitFor(() => expect(document.activeElement).toBe(newEmailField()));
+  await expectWaitOfTyped(shell);
+});
+
+test('profile_025_after_too_many_tries_of_a_code_change_email_waits_with_its_line_until_then', async () => {
+  const { person, shell } = await sendsWithClock(CODE_SENT);
   shell.replies(CONFIRM_CHANGE, TOO_MANY);
-  await person.click(button('Change'));
-  await person.click(newEmailField());
-  await person.keyboard(`${TYPED}{Enter}`);
   await waitFor(() => expect(codeField()).toBeDefined());
   const change = () => dialogs('button', 'Change email');
 
@@ -263,6 +285,41 @@ test('profile_025_after_too_many_tries_of_a_code_change_email_waits_with_its_lin
   moveClock(1_000);
   expectWaiting(change(), false);
   expectNoWaitLine();
+});
+
+test('profile_025_each_address_that_takes_no_more_codes_has_a_wait_of_its_own_which_goes_with_the_dialog', async () => {
+  const shell = await sends(TOO_MANY);
+  await waitFor(() => expectWaiting(dialogs('button', 'Send code'), true));
+  await userEvent.type(newEmailField(), 's{Enter}');
+  await waitFor(() => expect(shell.requestsOf(SEND_CODE)).toHaveLength(2));
+  await waitFor(() => expectWaiting(dialogs('button', 'Send code'), true));
+
+  await userEvent.type(newEmailField(), '{Backspace}');
+
+  await expectWaitOfTyped(shell);
+  await userEvent.click(dialogs('button', 'Cancel'));
+  await focusComesBackTo(() => button('Change'));
+  await addressTyped();
+  expectWaiting(dialogs('button', 'Send code'), false);
+  expectNoWaitLine();
+});
+
+test('profile_025_the_end_of_the_wait_of_one_address_leaves_that_of_another', async () => {
+  const { person, shell } = await sendsWithClock(TOO_MANY);
+  await waitFor(() => expectWaiting(dialogs('button', 'Send code'), true));
+  moveClock(60_000);
+  await person.click(newEmailField());
+  await person.keyboard('s{Enter}');
+  await waitFor(() => expect(shell.requestsOf(SEND_CODE)).toHaveLength(2));
+  await waitFor(() => expectWaiting(dialogs('button', 'Send code'), true));
+  await person.click(newEmailField());
+  await person.keyboard('{Backspace}');
+
+  moveClock(660_000);
+  expectWaiting(dialogs('button', 'Send code'), false);
+
+  await person.keyboard('s');
+  expectWaiting(dialogs('button', 'Send code'), true);
 });
 
 test('profile_025_while_change_email_waits_the_links_take_a_press', async () => {
@@ -378,20 +435,4 @@ test('profile_027_where_the_dialog_has_gone_a_toast_says_each_failure', async ()
       undrawAndRemoveStandInShell();
     }
   }
-});
-
-test('profile_025_the_wait_of_another_code_stays_with_the_address_as_it_was_typed', async () => {
-  const shell = await profileShown();
-  await codeTyped(shell, TOO_MANY);
-  await userEvent.click(dialogs('link', 'Send another code'));
-  await waitFor(() => expect(waitLine().textContent).toBe(TOO_MANY_CODES));
-
-  await userEvent.click(dialogs('link', 'Use a different address'));
-
-  await waitFor(() => expect(document.activeElement).toBe(newEmailField()));
-  expect(newEmailField().value).toBe(TYPED);
-  expect(waitLine().textContent).toBe(TOO_MANY_CODES);
-  expectWaiting(dialogs('button', 'Send code'), true);
-  await userEvent.keyboard('{Enter}');
-  expect(shell.requestsOf(SEND_CODE)).toHaveLength(2);
 });

@@ -18,7 +18,7 @@ import { type Reply, type StandInShell, shellTakingLines } from './shell';
 import { labeledInput, NOTHING_CHANGED, refusal } from './sign_in';
 import { aSession, read, signedIn, startedOn } from './start';
 import { giveSystemTheme, reduceMotion } from './system';
-import { accountReadWith } from './window_frame_reads';
+import { accountReadWith, userUpdated } from './window_frame_reads';
 
 /** The operations of the area. */
 export const ACCOUNT = 'GET /v1/users/me';
@@ -111,12 +111,12 @@ export async function frameGoes(): Promise<void> {
   expect(screen.queryByRole('heading', { name: 'Profile' })).toBeNull();
 }
 
-/** Opens another page, and, where `back` holds, the page Profile again. */
-export async function leaves(back = false): Promise<void> {
-  await userEvent.click(screen.getByRole('button', { name: 'To another page' }));
+/** Has `person` open another page, and, where `back` holds, the page Profile again. */
+export async function leaves(back = false, person = userEvent.setup()): Promise<void> {
+  await person.click(screen.getByRole('button', { name: 'To another page' }));
   expect(screen.queryByRole('heading', { name: 'Profile' })).toBeNull();
   if (back) {
-    await userEvent.click(screen.getByRole('button', { name: 'Back to Profile' }));
+    await person.click(screen.getByRole('button', { name: 'Back to Profile' }));
   }
 }
 
@@ -173,6 +173,19 @@ export function nameField(): HTMLInputElement {
 export async function typesName(name: string): Promise<void> {
   await userEvent.clear(nameField());
   await userEvent.type(nameField(), name);
+}
+
+/** The renames that the window sent `shell`. */
+export const renames = (shell: StandInShell) => shell.requestsOf(RENAME);
+
+/** Shows the page, types the name `Olivia Smith`, and has the account be read again meanwhile, which gives `second`. */
+export async function typedWhile(second: Reply): Promise<StandInShell> {
+  const shell = await profileShown([versionOf(1), second]);
+  await typesName('Olivia Smith');
+  await act(() => shell.frame(userUpdated));
+  await waitFor(() => expect(shell.requestsOf(ACCOUNT)).toHaveLength(2));
+  await settled();
+  return shell;
 }
 
 /** What the toast of a failure of each kind says, whose title names what was tried where it is `null` here (SHELL-059, SHELL-060). */

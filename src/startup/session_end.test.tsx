@@ -8,17 +8,18 @@ import { Next, opened, owingTheSetup, read, signedIn, startedOn } from '../../te
 import type { Session } from '../contract';
 import { useHoldSession, useUntilSessionEnds } from './index';
 
-/** How many times the window called the function that the area of the test gave it. */
-let calls = 0;
+/** The functions that the areas of the test gave the window, by their number, in the order in which it called them. */
+let called: number[] = [];
 
-/** What an area draws that asks to be told of the session's end, and that gives the window a session, or none. */
+/** What an area draws that asks to be told of the session's end, twice, and that gives the window a session, or none. */
 function Asking({ given }: { readonly given: Session | null }) {
   const hold = useHoldSession();
   const untilSessionEnds = useUntilSessionEnds();
-  const ask = () =>
-    untilSessionEnds(() => {
-      calls += 1;
-    });
+  const ask = () => {
+    for (const number of [1, 2]) {
+      untilSessionEnds(() => called.push(number));
+    }
+  };
   return (
     <>
       <Next />
@@ -36,16 +37,16 @@ const presses = (name: string): Promise<void> => userEvent.click(screen.getByRol
 
 /** Draws the start of a window whose reads of the session give `reads`, in turn, of which an area asked to be told of its end. */
 async function asked(reads: SessionReply[], given: Session | null = null): Promise<StandInShell> {
-  calls = 0;
+  called = [];
   const { shell } = startedOn(shellTakingLines(), [read()], reads, <Asking given={given} />);
   await screen.findByRole('button', { name: 'Ask' });
   await presses('Ask');
   await settled();
-  expect(calls).toBe(0);
+  expect(called).toEqual([]);
   return shell;
 }
 
-test('startup_035_the_area_is_told_once_as_the_session_ends_or_is_given_up', async () => {
+test('startup_035_each_function_is_called_once_as_the_session_ends_or_is_given_up', async () => {
   for (const ends of [
     (shell: StandInShell) => act(async () => shell.send('session_ended', null)),
     () => presses('Give'),
@@ -59,20 +60,20 @@ test('startup_035_the_area_is_told_once_as_the_session_ends_or_is_given_up', asy
 
     await ends(shell);
 
-    expect(calls).toBe(1);
+    expect(called).toEqual([1, 2]);
     await presses('Give');
-    expect(calls).toBe(1);
+    expect(called).toEqual([1, 2]);
     undrawAndRemoveStandInShell();
   }
 });
 
-test('startup_035_a_session_that_takes_the_place_of_another_tells_the_area_nothing', async () => {
+test('startup_035_a_session_that_takes_the_place_of_another_has_the_window_call_none', async () => {
   const shell = await asked([signedIn], owingTheSetup.session);
 
   await presses('Give');
   await settled();
-  expect(calls).toBe(0);
+  expect(called).toEqual([]);
 
   await act(async () => shell.send('session_ended', null));
-  expect(calls).toBe(1);
+  expect(called).toEqual([1, 2]);
 });

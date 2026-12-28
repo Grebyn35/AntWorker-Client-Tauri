@@ -15,7 +15,7 @@ interface Draft {
   readonly words: string;
   /** The name over which they typed. */
   readonly over: string;
-  /** The `ETag` of the last account of that name that the area held. */
+  /** The `ETag` of the last account of that name that was drawn. */
   readonly etag: string | undefined;
 }
 
@@ -74,8 +74,11 @@ export function Name({ field }: { readonly field: RefObject<HTMLInputElement | n
       return;
     }
     setError(null);
+    // The area may hold a newer version than the one that is drawn.
+    const held = now();
+    const version = ifMatch(held?.account.name === typed.over ? held : typed);
     change('name', () =>
-      send({ operation: 'PATCH /v1/users/me', body: { name: typed.words }, ...ifMatch(typed) }).then(
+      send({ operation: 'PATCH /v1/users/me', body: { name: typed.words }, ...version }).then(
         ({ body, etag }) => {
           hold(() => body, etag);
           setDraft(null);

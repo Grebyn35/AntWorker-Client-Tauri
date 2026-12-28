@@ -135,12 +135,12 @@ function WindowFrameOnceRead(): ReactNode {
  * Sign in, while it holds no session or one that ended, and otherwise Set up authenticator, which
  * shows the setup while the account owes it and not the proof of its address, and its recovery
  * codes once they show, until their button moves on. Where it shows neither, it shows Verify your
- * email, where the account owes the proof of the address that it names and the capabilities have
- * the feature `email` on, with `profile`'s dialog that changes the address, Accept terms, where the account owes their acceptance and neither the
- * proof nor the setup, while the capabilities name terms of service, and the window's frame,
- * whose areas read what it shows as it is drawn, in the pictures, the uploads and the
- * downloads that the window holds while it is drawn (SHELL-091, SHELL-117, SHELL-132), where the
- * account owes none of the three.
+ * email, to which it gives `profile`'s dialog that changes the address, where the account owes the
+ * proof of the address that it names and the capabilities have the feature `email` on, Accept
+ * terms, where the account owes their acceptance and neither the proof nor the setup, while the
+ * capabilities name terms of service, and the window's frame, whose areas read what it shows as
+ * it is drawn, in the pictures, the uploads and the downloads that the window holds while it is
+ * drawn (SHELL-091, SHELL-117, SHELL-132), where the account owes none of the three.
  */
 function Screens(): ReactNode {
   const held = useSession();

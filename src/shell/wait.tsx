@@ -28,13 +28,16 @@ export function waitAfter(failure: SendFailure): Date | null {
 /**
  * The time until which the button that sent a request waits, after a refusal of
  * `request.rate_limited` that gave a `Retry-After`, or `null` while it waits for none, and what
- * takes such a refusal: it answers whether `failure` is one. The screen gives the button
+ * takes such a refusal: it answers whether `failure` is one. Where the API counts by a thing that the
+ * person gives, such as an address, `of` names the one that they give now, and each has a wait of its
+ * own. The screen gives the button
  * `isWaiting` until then (COMPONENTS-040), and draws itself again each second meanwhile, so that
  * the line of the wait, `WaitLine`, says how far off the time is where the screen draws it, and
  * once the time has come, the button waits no more (UI-06).
  */
-export function useWait(): readonly [Date | null, (failure: SendFailure) => boolean] {
-  const [until, setUntil] = useState<Date | null>(null);
+export function useWait(of = ''): readonly [Date | null, (failure: SendFailure) => boolean] {
+  const [waits, setWaits] = useState<ReadonlyMap<string, Date>>(new Map());
+  const until = waits.get(of) ?? null;
   const [, tick] = useState(0);
   useEffect(() => {
     if (until === null) {
@@ -42,7 +45,7 @@ export function useWait(): readonly [Date | null, (failure: SendFailure) => bool
     }
     const left = until.getTime() - Date.now();
     if (left <= 0) {
-      setUntil(null);
+      setWaits((before) => new Map([...before].filter(([each]) => each !== of)));
       return;
     }
     const next = setTimeout(() => tick((ticks) => ticks + 1), Math.min(left, 1_000));
@@ -53,7 +56,7 @@ export function useWait(): readonly [Date | null, (failure: SendFailure) => bool
     if (until === null) {
       return false;
     }
-    setUntil(until);
+    setWaits((before) => new Map(before).set(of, until));
     return true;
   };
   return [until, waitOn];

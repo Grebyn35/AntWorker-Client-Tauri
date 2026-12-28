@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
-import { settled } from '../../tests/window/draw';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { AVATAR_PATH, pictureShownIn } from '../../tests/window/pictures';
 import {
   ACCOUNT,
@@ -156,4 +156,27 @@ test('profile_005_a_change_that_is_answered_while_another_page_shows_is_held_too
   await readsSent(shell, 2);
   await userEvent.click(button('Back to Profile'));
   expect(nameField().value).toBe('Olivia Smith');
+});
+
+test('profile_005_a_new_photo_and_a_removal_that_are_answered_while_another_page_shows_are_held_too', async () => {
+  for (const [name, operation, answer, shown] of [
+    ['Upload photo', SET_AVATAR, versionOf(2, { avatar_url: NEW_AVATAR_PATH }), [NEW_AVATAR_PATH]],
+    ['Remove', REMOVE_AVATAR, { kind: 'success', status: 204, body: null }, []],
+  ] as const) {
+    const shell = await profileShown([WITH_PHOTO, { kind: 'waits' }]);
+    picks(shell, FACE);
+    shell.replies(operation, { kind: 'waits' });
+    await userEvent.click(button(name));
+    await settled();
+    await leaves();
+    const before = shell.inputsOf('picture').length;
+
+    await act(async () => shell.answerWaiting(operation, answer));
+    await userEvent.click(button('Back to Profile'));
+    await settled();
+
+    expect(shell.inputsOf('picture').slice(before)).toEqual(shown.map((path) => ({ path })));
+    expect(pictureShownIn(section('Photo')) === undefined).toBe(name === 'Remove');
+    undrawAndRemoveStandInShell();
+  }
 });

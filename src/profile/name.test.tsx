@@ -24,7 +24,9 @@ import {
   profileShown,
   REMOVE_AVATAR,
   RENAME,
+  renames,
   section,
+  typedWhile,
   typesName,
   versionOf,
   WITH_PHOTO,
@@ -49,9 +51,6 @@ const line = (): string | null => {
 /** Whether the field says that what it holds is invalid. */
 const invalid = (): boolean => nameField().getAttribute('aria-invalid') === 'true';
 
-/** The renames that the window sent `shell`. */
-const renames = (shell: StandInShell) => shell.requestsOf(RENAME);
-
 /**
  * Shows the page, whose reads of the account give `accounts`, in turn, types the name `Olivia Smith`, and
  * presses `Save`, whose requests `shell` answers with `replies`, in turn.
@@ -74,16 +73,6 @@ test('profile_013_the_field_holds_the_name_of_the_account_beside_save_and_follow
 
   await waitFor(() => expect(nameField().value).toBe('Olivia Jones'));
 });
-
-/** Shows the page, types the name `Olivia Smith`, and has the account be read again meanwhile, which gives `second`. */
-async function typedWhile(second: Reply): Promise<StandInShell> {
-  const shell = await profileShown([versionOf(1), second]);
-  await typesName('Olivia Smith');
-  await act(() => shell.frame(userUpdated));
-  await waitFor(() => expect(shell.requestsOf(ACCOUNT)).toHaveLength(2));
-  await settled();
-  return shell;
-}
 
 test('profile_013_the_field_keeps_what_the_person_typed_where_the_name_changes_elsewhere', async () => {
   await typedWhile(versionOf(2, { name: 'Olivia Jones' }));
@@ -135,43 +124,6 @@ test('profile_014_an_empty_name_is_sent_too', async () => {
   await userEvent.click(button('Save'));
 
   expect(renames(shell)).toEqual([{ operation: RENAME, body: { name: '' }, if_match: '"1"' }]);
-});
-
-test('profile_014_a_name_that_was_not_typed_over_is_sent_with_the_version_that_the_area_holds', async () => {
-  const shell = await profileShown([versionOf(1), versionOf(2, { name: 'Olivia Jones' })]);
-  shell.replies(RENAME, { kind: 'waits' });
-  await act(() => shell.frame(userUpdated));
-  await waitFor(() => expect(nameField().value).toBe('Olivia Jones'));
-
-  await userEvent.click(button('Save'));
-
-  expect(renames(shell)).toEqual([{ operation: RENAME, body: { name: 'Olivia Jones' }, if_match: '"2"' }]);
-});
-
-test('profile_014_the_rename_names_the_last_version_of_the_name_that_the_person_typed_over', async () => {
-  for (const [second, named] of [
-    // Another thing of the account changed, and the area has read it.
-    [versionOf(2, { email: 'olivia@example.com' }), '"2"'],
-    // The name itself changed, which the API is to refuse to write over.
-    [versionOf(2, { name: 'Olivia Jones' }), '"1"'],
-  ] as const) {
-    const shell = await typedWhile(second);
-    shell.replies(RENAME, { kind: 'waits' });
-
-    await userEvent.click(button('Save'));
-
-    expect(renames(shell)).toEqual([{ operation: RENAME, body: { name: 'Olivia Smith' }, if_match: named }]);
-    undrawAndRemoveStandInShell();
-  }
-});
-
-test('profile_014_an_account_whose_answer_had_no_version_is_renamed_without_one', async () => {
-  const shell = await profileShown([{ kind: 'success', status: 200, body: versionOf(1).body }]);
-  shell.replies(RENAME, { kind: 'waits' });
-
-  await userEvent.click(button('Save'));
-
-  expect(renames(shell)).toEqual([{ operation: RENAME, body: { name: 'Olivia Owner' } }]);
 });
 
 test('profile_014_the_toast_of_a_new_name_leaves_by_itself', async () => {
@@ -265,6 +217,16 @@ test('profile_016_where_the_name_was_changed_elsewhere_the_field_shows_the_lates
   });
   expect(line()).toBeNull();
   expect(invalid()).toBe(false);
+});
+
+test('profile_016_a_newer_name_that_the_area_read_before_the_press_shows_so_too', async () => {
+  const shell = await typedWhile(versionOf(2, { name: 'Olivia Jones' }));
+  shell.replies(RENAME, OUTDATED);
+
+  await userEvent.click(button('Save'));
+
+  await waitFor(() => expect(line()).toBe(RENAMED_ELSEWHERE));
+  expect(nameField().value).toBe('Olivia Jones');
 });
 
 test('profile_016_the_read_after_the_refusal_follows_one_that_was_under_way_which_may_be_older', async () => {

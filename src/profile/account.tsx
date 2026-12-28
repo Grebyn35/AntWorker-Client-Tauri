@@ -21,7 +21,10 @@ type AccountState =
   | { readonly state: 'failed' }
   | ({ readonly state: 'read' } & Account);
 
-/** Takes the end of a read of the account: `null` where it was answered, and otherwise its failure. */
+/**
+ * Takes the end of what waits for a read of the account: the failure of that read, or `null` where the area
+ * holds its answer, or where `HeldAccount` has gone, so that the area holds and reads nothing.
+ */
 type Told = (failure: SendFailure | null) => void;
 
 /**
@@ -176,10 +179,12 @@ const Held = createContext<(AccountState & Does) | null>(null);
 
 /**
  * Reads the account, `GET /v1/users/me`, as it is drawn, and holds what the read answers, or that
- * it failed, for what it draws, `children`, until it reads again (PROFILE-001). Where a frame
- * `user.updated` comes, or a frame `stream.opened` whose `truncated` is `true`, while it holds the
- * account, it reads the account again, and holds what that read answers, or keeps what it holds
- * where that read fails (PROFILE-002), one read at a time (PROFILE-003).
+ * it failed, for what it draws, `children` (PROFILE-001). Where a frame `user.updated` comes, or a frame
+ * `stream.opened` whose `truncated` is `true`, while it holds the account, and where the page asks for it,
+ * as after a refusal of a change that names an older version (PROFILE-012, PROFILE-016), it reads the
+ * account again, and holds what that read answers, or keeps what it holds where that read fails
+ * (PROFILE-002), one read at a time (PROFILE-003). What the answer to a change of the account says it holds
+ * at once, and then reads the account again (PROFILE-005).
  */
 export function HeldAccount({ children }: { readonly children: ReactNode }) {
   const [held, draw] = useState<AccountState>({ state: 'reading' });

@@ -190,17 +190,26 @@ test('profile_020_confirm_its_you_opens_over_the_dialog_which_goes_on_once_the_p
 });
 
 test('profile_020_where_the_person_gives_the_proof_up_the_dialog_stays_with_the_address_and_says_nothing', async () => {
-  const shell = await askedForTheProof();
+  for (const givesUp of [
+    () =>
+      userEvent.click(
+        within(screen.getByRole('dialog', { name: "Confirm it's you" })).getByRole('button', {
+          name: 'Cancel',
+        }),
+      ),
+    () => userEvent.keyboard('{Escape}'),
+  ]) {
+    const shell = await askedForTheProof();
 
-  await userEvent.click(
-    within(screen.getByRole('dialog', { name: "Confirm it's you" })).getByRole('button', { name: 'Cancel' }),
-  );
+    await givesUp();
 
-  await waitFor(() => expectWorking(dialogs('button', 'Send code'), false));
-  expect(newEmailField().value).toBe(TYPED);
-  expect(within(dialog()).queryByRole('alert')).toBeNull();
-  expect(screen.queryByRole('alertdialog')).toBeNull();
-  expect(shell.requestsOf(SEND_CODE)).toHaveLength(1);
+    await waitFor(() => expectWorking(dialogs('button', 'Send code'), false));
+    expect(newEmailField().value).toBe(TYPED);
+    expect(within(dialog()).queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(shell.requestsOf(SEND_CODE)).toHaveLength(1);
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('profile_021_send_another_code_sends_one_to_the_same_address_and_empties_the_field', async () => {

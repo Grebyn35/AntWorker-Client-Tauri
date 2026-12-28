@@ -110,18 +110,18 @@ test('profile_009_the_toast_of_a_new_photo_leaves_by_itself', async () => {
   expect(screen.queryByText('Photo changed')).toBeNull();
 });
 
-/** Shows the page of a person with a photo, whose reads of the account give `accounts`, in turn, on which the system's file picker is open, and gives what closes it. */
-async function picking(...accounts: Reply[]) {
+/** Shows the page of a person with a photo, whose reads of the account give `accounts`, in turn, on which `person` had the system's file picker open, and gives what closes it. */
+async function picking(accounts: Reply[] = [], person = userEvent.setup()) {
   const shell = await profileShown([WITH_PHOTO, ...accounts]);
   const chosen = deferred<typeof FACE | null>();
   shell.answer('choose_file', () => chosen.promise);
   shell.replies(SET_AVATAR, { kind: 'waits' });
-  await userEvent.click(button('Upload photo'));
+  await person.click(button('Upload photo'));
   return { shell, chosen };
 }
 
 test('profile_009_the_upload_names_the_version_that_the_area_holds_once_the_file_is_chosen', async () => {
-  const { shell, chosen } = await picking(versionOf(2));
+  const { shell, chosen } = await picking([versionOf(2)]);
   await act(() => shell.frame(userUpdated));
   await waitFor(() => expect(shell.requestsOf(ACCOUNT)).toHaveLength(2));
   await settled();
@@ -233,13 +233,15 @@ test('profile_010_a_file_that_the_shell_cant_read_has_its_line_as_it_is_chosen_a
   expect(screen.queryByRole('alertdialog')).toBeNull();
 });
 
-test('profile_010_where_the_page_has_gone_a_toast_says_that_the_file_that_was_chosen_cant_be_read', async () => {
-  const { chosen } = await picking();
-  await leaves(true);
+test('profile_010_where_the_page_has_gone_a_toast_that_stays_says_that_the_file_that_was_chosen_cant_be_read', async () => {
+  const person = personWithClock();
+  const { chosen } = await picking([], person);
+  await leaves(true, person);
 
   await act(async () => chosen.reject('unreadable'));
+  moveClock(60_000);
 
-  const toast = await waitFor(() => toastOf("Couldn't upload the photo"));
+  const toast = toastOf("Couldn't upload the photo");
   expect(within(toast).getByText("That file can't be read. Choose another.")).toBeDefined();
   expect(fault()).toBeNull();
 });
@@ -291,6 +293,18 @@ test('profile_011_remove_sends_the_removal_and_the_initials_then_stand_in_with_t
   expect(within(toastOf('Photo removed')).getByText('Your initials stand in.')).toBeDefined();
   expect(document.activeElement).toBe(button('Upload photo'));
   expectDisabled(button('Upload photo'), false);
+});
+
+test('profile_011_the_removal_names_the_version_that_the_area_holds_as_remove_is_pressed', async () => {
+  const shell = await profileShown([WITH_PHOTO, { ...WITH_PHOTO, etag: '"2"' }]);
+  shell.replies(REMOVE_AVATAR, { kind: 'waits' });
+  await act(() => shell.frame(userUpdated));
+  await waitFor(() => expect(shell.requestsOf(ACCOUNT)).toHaveLength(2));
+  await settled();
+
+  await userEvent.click(button('Remove'));
+
+  expect(shell.requestsOf(REMOVE_AVATAR)).toEqual([{ operation: REMOVE_AVATAR, if_match: '"2"' }]);
 });
 
 test('profile_011_the_toast_of_a_photo_that_was_removed_leaves_by_itself', async () => {
