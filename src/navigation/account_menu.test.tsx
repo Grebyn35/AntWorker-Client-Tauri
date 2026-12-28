@@ -290,7 +290,12 @@ test('navigation_008_after_a_sign_out_that_asks_to_wait_sign_out_waits_until_the
   windowFrameShell();
   const rateLimited: SendFailure = { ...REFUSED, ...TOO_MANY };
   const { signOut, end } = heldSignOut();
-  const { root } = draw(windowFrameOf({ signOut }));
+  const { root } = draw(
+    <>
+      {windowFrameOf({ signOut })}
+      <Toasts />
+    </>,
+  );
   const button = await menuSignOut();
   // The test moves the clock from here on: the focus of the menu, which has opened, waited for a
   // frame of animation, which that clock holds too.
@@ -302,6 +307,8 @@ test('navigation_008_after_a_sign_out_that_asks_to_wait_sign_out_waits_until_the
   const line = screen.getByText('Too many tries. You can try again in 12 minutes.');
   expectRightUnder(line, button);
   expectWaiting(button, true);
+  // The line says it, so no toast does.
+  expect(screen.queryByRole('alertdialog', { name: "Couldn't sign out" })).toBeNull();
   await expectAccessible(root.ownerDocument.body);
   const calls = () => signOut.mock.calls.length;
   await expectNoPressTaken(person, button, calls, 1);
