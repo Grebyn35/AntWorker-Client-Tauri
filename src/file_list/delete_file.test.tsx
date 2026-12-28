@@ -5,6 +5,7 @@ import { expect, test, vi } from 'vitest';
 import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
 import { moveClock } from '../../tests/window/clock';
 import {
+  aFrameDrawn,
   closedFading,
   expectNoWaitLine,
   expectWaiting,
@@ -210,6 +211,29 @@ test('file_list_021_once_a_public_files_row_has_gone_whose_menu_stood_until_then
   expect(menuButtonOf(OWN_LOGO)).not.toBeNull();
   await waitFor(() => expect(rowOf(OWN_LOGO)).toBeUndefined());
   expect(document.activeElement).toBe(field());
+});
+
+test('file_list_021_a_menu_that_the_person_opens_as_the_confirmation_has_just_gone_stays_open', async () => {
+  const shell = await deletingTheReport({ kind: 'waits' });
+  await confirmTheDeletion();
+  const endTheFade = await closedFading(() => act(async () => shell.answerWaiting(DELETE_OWN, DELETED)));
+  // The frame in which focus goes on comes once the person has opened the menu.
+  const frames: FrameRequestCallback[] = [];
+  const holding = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) => frames.push(frame));
+  await endTheFade();
+  holding.mockRestore();
+  expect(frames).not.toEqual([]);
+
+  const menu = await openMenuOf(OWN_LOGO);
+  act(() => {
+    for (const frame of frames) {
+      frame(performance.now());
+    }
+  });
+  await aFrameDrawn();
+
+  expect(screen.queryByRole('menu')).toBe(menu);
+  expect(menu.contains(document.activeElement)).toBe(true);
 });
 
 test('file_list_021_where_the_api_says_that_the_file_is_gone_its_row_goes_with_no_frame_and_focus_is_on_the_search_field', async () => {
