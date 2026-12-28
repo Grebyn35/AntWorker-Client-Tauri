@@ -16,7 +16,7 @@ const DISPLAY: &str = "--server-args=-screen 0 1280x800x24 -nolisten tcp -norese
 /// runs the command that follows it.
 const UNLOCKED: &str = r#"printf session | gnome-keyring-daemon --unlock --components=secrets > /dev/null && exec "$@""#;
 
-/// The browser's entry, and the list that makes it, and [`FOLDERS`]' program, the session's.
+/// The browser's entry, and the list that makes it, and the program of [`folders`]' entry, the session's.
 const BROWSER: &str = "[Desktop Entry]
 Type=Application
 Name=Browser
@@ -29,14 +29,20 @@ x-scheme-handler/https=browser.desktop
 inode/directory=folders.desktop
 ";
 
-/// The entry of the program for folders, which leaves a file named `shown` in the folder that it is
-/// given, where one shows the folder.
-const FOLDERS: &str = "[Desktop Entry]
+/// The entry of the program for folders, which leaves a copy of the empty file `shown` in the folder that
+/// it is given, where one shows the folder. The `%f` stands alone, since `xdg-open` puts the folder in the
+/// place of no other.
+fn folders(shown: &Path) -> String {
+    format!(
+        "[Desktop Entry]
 Type=Application
 Name=Files
-Exec=touch %f/shown
+Exec=cp {} %f
 MimeType=inode/directory;
-";
+",
+        shown.display()
+    )
+}
 
 /// The name of the desktop by which `xdg-open` opens a page with the entry of the session's list,
 /// where the name of a desktop that it knows has it start that desktop's own launcher.
@@ -69,10 +75,12 @@ fn in_session(root: &Path, own: &Path, command: &[String]) -> Result<(), String>
         fs::create_dir_all(directory)
             .map_err(|error| format!("{}: {error}", directory.display()))?;
     }
+    let shown = own.join("shown");
     for (path, text) in [
         (applications.join("browser.desktop"), BROWSER),
-        (applications.join("folders.desktop"), FOLDERS),
+        (applications.join("folders.desktop"), &folders(&shown)),
         (config.join("mimeapps.list"), LIST),
+        (shown, ""),
     ] {
         fs::write(&path, text).map_err(|error| format!("{}: {error}", path.display()))?;
     }
