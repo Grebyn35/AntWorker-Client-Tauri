@@ -2,6 +2,8 @@
 // for every area that has one: a row that comes while the person watches moves in, and one that
 // goes fades, and then its gap closes (SHELL-109).
 
+import { reducesMotion } from '../components';
+
 /** How a row moves: it came while the person watched, it took the place of one that waited for it, or it goes. */
 type RowMove = 'in' | 'new' | 'out';
 
@@ -24,11 +26,6 @@ const CLASSES: Readonly<Record<RowMove, string>> = {
 /** The class of a row that moves as `move` says, or none where it is `undefined`. */
 export function rowMotion(move: RowMove | undefined): string {
   return move === undefined ? '' : CLASSES[move];
-}
-
-/** Whether the system's setting that reduces motion is on, while which a row goes at once (UI-09). */
-function reducesMotion(): boolean {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 /** The rows of one list that move, each by its ID, which `draw` draws at each change. */

@@ -51,7 +51,7 @@ pub fn write_at(path: &Path, bytes: &[u8]) {
 pub fn chosen_file(started: &Started, path: PathBuf) -> u64 {
     started.device.will_choose(path);
     let chosen = started
-        .command("choose_file", json!({ "words": "Files" }))
+        .command("choose_file", json!({ "wanted": "file", "words": "Files" }))
         .expect("the file is chosen");
     chosen["file"].as_u64().expect("the file has a number")
 }

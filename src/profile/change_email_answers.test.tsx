@@ -1,0 +1,319 @@
+import { screen, waitFor, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { act } from 'react';
+import { expect, test } from 'vitest';
+import { failuresOfEachKind, INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
+import { moveClock, personWithClock } from '../../tests/window/clock';
+import {
+  expectNoPressTaken,
+  expectNoWaitLine,
+  expectWaiting,
+  expectWorking,
+  focusComesBackTo,
+  waitLine,
+} from '../../tests/window/controls';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { expectInOrder, toastOf } from '../../tests/window/page';
+import {
+  addressTyped,
+  button,
+  CODE_SENT,
+  CONFIRM_CHANGE,
+  codeField,
+  codeTyped,
+  dialog,
+  dialogs,
+  emailTurnedOff,
+  expectToastOf,
+  NO_EMAIL,
+  newEmailField,
+  profileShown,
+  SEND_CODE,
+  TYPED,
+  TYPED_CODE,
+  WITH_BOTH,
+} from '../../tests/window/profile';
+import { REFERENCE } from '../../tests/window/reference';
+import type { Reply, StandInShell } from '../../tests/window/shell';
+import { fieldErrors, NOTHING_CHANGED, refusal } from '../../tests/window/sign_in';
+
+const IN_USE = refusal(409, 'auth.email_in_use');
+const WRONG_CODE = refusal(422, 'auth.wrong_code');
+const EXPIRED = refusal(422, 'auth.code_expired');
+const OFF = { kind: 'answered', code: 'request.feature_disabled' } as const;
+
+const COULDNT_SEND = "Couldn't send the code";
+const COULDNT_CHANGE = "Couldn't change the email address";
+const USED = 'An account already uses this address.';
+
+/** The line of the dialog that a screen reader hears as an alert, or `null` where none shows. */
+const line = (): string | null => within(dialog()).queryByRole('alert')?.textContent ?? null;
+
+const invalid = (field: HTMLInputElement): boolean => field.getAttribute('aria-invalid') === 'true';
+
+/** Shows the dialog, types {@link TYPED}, and presses Enter, whose requests for a code get `replies`, in turn. */
+async function sends(...replies: Reply[]): Promise<StandInShell> {
+  const shell = await profileShown(undefined, WITH_BOTH, NO_EMAIL);
+  shell.replies(SEND_CODE, ...replies);
+  await addressTyped();
+  await userEvent.keyboard('{Enter}');
+  return shell;
+}
+
+/** Shows the dialog at its second step, types {@link TYPED_CODE}, and presses Enter, whose requests of the change get `replies`, in turn. */
+async function confirms(...replies: Reply[]): Promise<StandInShell> {
+  const shell = await profileShown(undefined, WITH_BOTH, NO_EMAIL);
+  await codeTyped(shell, { kind: 'waits' });
+  shell.replies(CONFIRM_CHANGE, ...replies);
+  await userEvent.keyboard('{Enter}');
+  return shell;
+}
+
+/** Waits until the first step shows the address as it was typed, marked, with `why` under it, and focus on it. */
+async function expectAddressRefused(why: string): Promise<void> {
+  await waitFor(() => expect(line()).toBe(why));
+  expect(newEmailField().value).toBe(TYPED);
+  expect(invalid(newEmailField())).toBe(true);
+  await waitFor(() => expect(document.activeElement).toBe(newEmailField()));
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+}
+
+test('profile_023_an_address_that_the_api_refuses_is_marked_with_its_line_until_the_next_press', async () => {
+  for (const [reply, why] of [
+    [IN_USE, USED],
+    [fieldErrors('/email'), 'Enter a valid email address.'],
+  ] as const) {
+    const shell = await sends(reply, { kind: 'waits' });
+
+    await expectAddressRefused(why);
+    await userEvent.keyboard('{Enter}');
+
+    await waitFor(() => expect(shell.requestsOf(SEND_CODE)).toHaveLength(2));
+    expect(line()).toBeNull();
+    expect(invalid(newEmailField())).toBe(false);
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('profile_023_an_address_that_the_change_with_a_code_refuses_brings_the_first_step_back', async () => {
+  for (const [reply, why] of [
+    [IN_USE, USED],
+    [fieldErrors('/email'), 'Enter a valid email address.'],
+  ] as const) {
+    await confirms(reply);
+
+    await expectAddressRefused(why);
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('profile_023_an_address_that_the_request_of_another_code_refuses_brings_the_first_step_back', async () => {
+  const shell = await profileShown();
+  await codeTyped(shell, IN_USE);
+
+  await userEvent.click(dialogs('link', 'Send another code'));
+
+  await expectAddressRefused(USED);
+});
+
+test('profile_024_a_code_that_the_api_refuses_stays_marked_with_its_line_until_the_next_press', async () => {
+  for (const [reply, why] of [
+    [WRONG_CODE, 'That code is not right. Check it and try again.'],
+    [fieldErrors('/code'), 'That code is not right. Check it and try again.'],
+    [EXPIRED, 'That code has run out. Send another one.'],
+  ] as const) {
+    const shell = await confirms(reply, { kind: 'waits' });
+
+    await waitFor(() => expect(line()).toBe(why));
+    expect(codeField().value).toBe(TYPED_CODE);
+    expect(invalid(codeField())).toBe(true);
+    expect(document.activeElement).toBe(codeField());
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await userEvent.click(dialogs('button', 'Change email'));
+    await waitFor(() => expect(shell.requestsOf(CONFIRM_CHANGE)).toHaveLength(2));
+    expect(line()).toBeNull();
+    expect(invalid(codeField())).toBe(false);
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('profile_024_focus_goes_to_the_field_of_a_refused_code_after_a_press_of_the_button_too', async () => {
+  const shell = await profileShown();
+  await codeTyped(shell);
+  shell.replies(CONFIRM_CHANGE, WRONG_CODE);
+
+  await userEvent.click(dialogs('button', 'Change email'));
+
+  await waitFor(() => expect(document.activeElement).toBe(codeField()));
+});
+
+test('profile_024_another_code_takes_the_mark_and_the_line_away', async () => {
+  const shell = await confirms(EXPIRED);
+  await waitFor(() => expect(line()).toContain('has run out'));
+  await userEvent.click(dialogs('link', 'Send another code'));
+  expect(line()).toContain('has run out');
+
+  await act(async () => shell.answerWaiting(SEND_CODE, CODE_SENT));
+
+  expect(line()).toBeNull();
+  expect(invalid(codeField())).toBe(false);
+});
+
+const TOO_MANY_CODES = 'Too many codes were sent to this address. Try again in 12 minutes.';
+
+test('profile_025_after_too_many_codes_a_line_says_when_and_send_code_waits_while_the_field_holds_that_address', async () => {
+  const person = personWithClock();
+  const shell = await profileShown();
+  shell.replies(SEND_CODE, TOO_MANY);
+  await person.click(button('Change'));
+  await person.click(newEmailField());
+  await person.keyboard(`${TYPED}{Enter}`);
+  const send = () => dialogs('button', 'Send code');
+
+  await waitFor(() => expect(waitLine().textContent).toBe(TOO_MANY_CODES));
+  expectInOrder(newEmailField(), waitLine(), dialogs('button', 'Cancel'));
+  expectWaiting(send(), true);
+  await expectNoPressTaken(person, send(), () => shell.requestsOf(SEND_CODE).length, 1);
+  await person.click(newEmailField());
+  await person.keyboard('{Enter}s');
+  expect(shell.requestsOf(SEND_CODE)).toHaveLength(1);
+  expectNoWaitLine();
+  expectWaiting(send(), false);
+  await person.keyboard('{Backspace}');
+  expectWaiting(send(), true);
+  moveClock(719_000);
+  expectWaiting(send(), true);
+  moveClock(1_000);
+  expectWaiting(send(), false);
+  expectNoWaitLine();
+});
+
+test('profile_025_after_too_many_codes_send_another_code_waits_and_a_different_address_takes_one', async () => {
+  const shell = await profileShown();
+  await codeTyped(shell, TOO_MANY, CODE_SENT);
+
+  await userEvent.click(dialogs('link', 'Send another code'));
+
+  await waitFor(() => expect(waitLine().textContent).toBe(TOO_MANY_CODES));
+  expectWaiting(dialogs('link', 'Send another code'), true);
+  await expectNoPressTaken(
+    userEvent.setup(),
+    dialogs('link', 'Send another code'),
+    () => shell.requestsOf(SEND_CODE).length,
+    2,
+  );
+  expectWaiting(dialogs('button', 'Change email'), false);
+  expectWaiting(codeField(), false);
+  await userEvent.click(dialogs('link', 'Use a different address'));
+  await waitFor(() => expect(document.activeElement).toBe(newEmailField()));
+  await userEvent.clear(newEmailField());
+  await userEvent.type(newEmailField(), 'o@example.com{Enter}');
+  await waitFor(() => expect(shell.requestsOf(SEND_CODE)).toHaveLength(3));
+});
+
+test('profile_025_after_too_many_tries_of_a_code_change_email_waits_and_the_links_take_a_press', async () => {
+  const person = personWithClock();
+  const shell = await profileShown();
+  shell.replies(SEND_CODE, CODE_SENT, { kind: 'waits' });
+  shell.replies(CONFIRM_CHANGE, TOO_MANY);
+  await person.click(button('Change'));
+  await person.click(newEmailField());
+  await person.keyboard(`${TYPED}{Enter}`);
+  await waitFor(() => expect(codeField()).toBeDefined());
+  const change = () => dialogs('button', 'Change email');
+
+  await person.click(change());
+
+  await waitFor(() => expect(waitLine().textContent).toBe('Too many tries. Try again in 12 minutes.'));
+  expectInOrder(codeField(), waitLine(), dialogs('button', 'Cancel'));
+  expectWaiting(change(), true);
+  await expectNoPressTaken(person, change(), () => shell.requestsOf(CONFIRM_CHANGE).length, 1);
+  await person.click(codeField());
+  await person.keyboard('{Enter}');
+  expect(shell.requestsOf(CONFIRM_CHANGE)).toHaveLength(1);
+  moveClock(720_000);
+  expectWaiting(change(), false);
+  expectNoWaitLine();
+  await person.click(dialogs('link', 'Send another code'));
+  expect(shell.requestsOf(SEND_CODE)).toHaveLength(2);
+});
+
+test('profile_026_where_the_deployment_turned_email_off_the_dialog_closes_and_a_toast_says_so', async () => {
+  for (const [shows, title] of [
+    [() => sends(OFF), COULDNT_SEND],
+    [() => confirms(OFF), COULDNT_CHANGE],
+  ] as const) {
+    await shows();
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(
+      within(toastOf(title)).getByText('Nothing was changed. This is no longer available.'),
+    ).toBeDefined();
+    await focusComesBackTo(() => button('Change'));
+    await userEvent.click(button('Close'));
+    undrawAndRemoveStandInShell();
+  }
+});
+
+/** The two steps, each with what brings the dialog to its request, the title of a failure, the button that sent it, and its operation, with a refusal of what was typed. */
+const STEPS = [
+  [sends, COULDNT_SEND, 'Send code', SEND_CODE, IN_USE],
+  [confirms, COULDNT_CHANGE, 'Change email', CONFIRM_CHANGE, WRONG_CODE],
+] as const;
+
+test('profile_027_any_other_failure_shows_above_the_buttons_and_the_dialog_stays_with_what_was_typed', async () => {
+  for (const [shows, title, name] of STEPS) {
+    for (const failure of failuresOfEachKind('request.unauthenticated')) {
+      await shows(failure, { kind: 'waits' });
+
+      if (failure.kind === 'no_answer') {
+        await expectToastOf(failure, title);
+      } else {
+        await waitFor(() => expectWorking(dialogs('button', name), false));
+        await settled();
+      }
+
+      const said = {
+        refusal: `${title}. Try again, or quote reference ${REFERENCE}.`,
+        undocumented: `${title}. Try again.`,
+      };
+      expect(line()).toBe(said[failure.kind as keyof typeof said] ?? null);
+      expect(name === 'Send code' ? newEmailField().value : codeField().value).toBe(
+        name === 'Send code' ? TYPED : TYPED_CODE,
+      );
+      await userEvent.click(dialogs('button', name));
+      expect(line()).toBeNull();
+      undrawAndRemoveStandInShell();
+    }
+  }
+});
+
+test('profile_027_use_a_different_address_takes_the_line_of_a_failure_away', async () => {
+  await confirms(INTERNAL_ERROR);
+  await waitFor(() => expect(line()).toContain(COULDNT_CHANGE));
+
+  await userEvent.click(dialogs('link', 'Use a different address'));
+
+  await waitFor(() => expect(newEmailField()).toBeDefined());
+  expect(line()).toBeNull();
+});
+
+test('profile_027_where_the_dialog_has_gone_a_toast_says_each_failure', async () => {
+  for (const [shows, title, , operation, refused] of STEPS) {
+    for (const [failure, words] of [
+      [refused, NOTHING_CHANGED],
+      [TOO_MANY, 'Too many tries. You can try again in 12 minutes.'],
+      [INTERNAL_ERROR, NOTHING_CHANGED],
+    ] as const) {
+      const shell = await shows({ kind: 'waits' });
+      await emailTurnedOff(shell);
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+      await act(async () => shell.answerWaiting(operation, failure));
+
+      expect(within(toastOf(title)).getByText(words)).toBeDefined();
+      await userEvent.click(button('Close'));
+      undrawAndRemoveStandInShell();
+    }
+  }
+});

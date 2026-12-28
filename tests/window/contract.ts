@@ -125,6 +125,18 @@ export function checkSuccess(operation: string, status: number, body: Json): voi
   conforms(schema, body, `${operation} ${status}`);
 }
 
+/** Whether the copy documents the header `name`, in small letters, of `answer`. */
+function namesHeader(answer: JsonObject, name: string): boolean {
+  return Object.keys(objectOf(answer.headers) ?? {}).some((header) => header.toLowerCase() === name);
+}
+
+/** Throws where the copy documents no header `ETag` of the answer `status` of `operation`. */
+export function checkEtag(operation: string, status: number): void {
+  if (!namesHeader(documented(operation, status), 'etag')) {
+    throw new Error(`${operation} ${status}: the copy documents no \`ETag\` of the answer`);
+  }
+}
+
 /** What a refusal gives the window beside its status, its code and its trace ID, where it gives it (SHELL-022). */
 interface RefusalFields {
   /** The seconds that the answer's `Retry-After` asks to wait. */
@@ -161,8 +173,7 @@ export function checkRefusal(
   const at = `${operation} ${status}`;
   const wait = given.retry_after;
   if (wait !== undefined) {
-    const headers = Object.keys(objectOf(answer.headers) ?? {});
-    if (!headers.some((name) => name.toLowerCase() === 'retry-after')) {
+    if (!namesHeader(answer, 'retry-after')) {
       throw new Error(`${at}: the copy documents no \`Retry-After\` of the answer`);
     }
     if (!Number.isSafeInteger(wait) || wait < 0) {

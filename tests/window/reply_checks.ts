@@ -3,7 +3,7 @@
 // the person's workspaces or of their own files, or of a workspace's members or files, is one that the
 // request it answers can get.
 
-import { checkAnswered, checkRefusal, checkSuccess } from './contract';
+import { checkAnswered, checkEtag, checkRefusal, checkSuccess } from './contract';
 import type { Reply, SessionReply } from './shell';
 import { FILES, LIST, MEMBERS } from './workspaces';
 
@@ -22,6 +22,9 @@ type Body = Parameters<typeof checkSuccess>[2];
 export function checkReply(operation: string, reply: Reply): void {
   if (reply.kind === 'success' && reply.checked !== false) {
     checkSuccess(operation, reply.status, reply.body as Body);
+    if (reply.etag !== undefined) {
+      checkEtag(operation, reply.status);
+    }
   } else if (reply.kind === 'refusal' && reply.checked !== false) {
     checkRefusal(operation, reply.status, reply.code, {
       ...(reply.retry_after === undefined ? {} : { retry_after: reply.retry_after }),

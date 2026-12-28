@@ -20,6 +20,7 @@ import {
   expectRightUnder,
   toastOf,
 } from '../../tests/window/page';
+import { changeEmailLink } from '../../tests/window/profile';
 import type { Reply, SessionReply } from '../../tests/window/shell';
 import {
   CODE,
@@ -102,6 +103,7 @@ test('sign_in_015_verify_your_email_shows_its_line_its_boxes_its_buttons_and_sig
   await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
   expect(verifyButton()).toBeDefined();
   expect(sendButton()).toBeDefined();
+  expect(changeEmailLink()).toBeDefined();
   expect(signOutLink()).toBeDefined();
   expect(shell.requestsOf(SEND)).toEqual([]);
   expect(shell.requestsOf(CONFIRM)).toEqual([]);
@@ -137,6 +139,7 @@ test('sign_in_016_while_verify_is_under_way_it_works_the_boxes_wait_and_the_othe
   expectWorking(verifyButton(), true);
   expectWaiting(codeBoxes(), true);
   expectDisabled(sendButton(), true);
+  expectDisabled(changeEmailLink(), true);
   expectDisabled(signOutLink(), true);
   expect(shell.requestsOf(CONFIRM)).toHaveLength(1);
   expect(shell.requestsOf(SEND)).toEqual([]);
@@ -228,6 +231,7 @@ test('sign_in_018_send_a_new_code_asks_for_one_and_says_where_it_went_with_a_toa
   expectWorking(sendButton(), true);
   await expectNoPressTaken(person, sendButton(), () => shell.requestsOf(SEND), [{ operation: SEND }]);
   expectDisabled(verifyButton(), true);
+  expectDisabled(changeEmailLink(), true);
   expectDisabled(signOutLink(), true);
   expectWaiting(codeBoxes(), true);
   await expectAccessible(root);
@@ -443,6 +447,7 @@ test('sign_in_022_while_sign_out_is_under_way_nothing_else_is_sent', async () =>
   await expectNoPressTaken(userEvent.setup(), signOutLink(), () => shell.requestsOf(SIGN_OUT).length, 1);
   expectDisabled(verifyButton(), true);
   expectDisabled(sendButton(), true);
+  expectDisabled(changeEmailLink(), true);
   expectWaiting(codeBoxes(), true);
   expect(shell.requestsOf(CONFIRM)).toEqual([]);
   expect(shell.requestsOf(SEND)).toEqual([]);

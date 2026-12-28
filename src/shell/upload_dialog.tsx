@@ -128,7 +128,7 @@ function TheFile({
     setChoosing(true);
     setUnreadable(false);
     try {
-      const file = await chooseFile(say.files);
+      const file = await chooseFile('file', say.files);
       if (file !== null) {
         onChosen(file);
       }

@@ -30,6 +30,7 @@ export { BeforeTheApp, FailedPanel, Panel } from './before_the_app';
 export type { Choice, Chosen, ChosenFile, DownloadFailure, SendFailure, SessionRead, Theme } from './bridge';
 export {
   choose,
+  chooseFile,
   chosen,
   onFeatureDisabled,
   onFrame,

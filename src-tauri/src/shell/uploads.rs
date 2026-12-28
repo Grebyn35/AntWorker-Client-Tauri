@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 
 use super::device::{Device, Kinds};
@@ -17,11 +17,30 @@ use super::transfers::{Latest, OwnFailure, dialog, tells, under_way};
 use crate::contract::FromObject;
 use crate::contract::requests::UploadRequest;
 
-/// The extensions of the kinds of file that the API takes: of each media type under which the copy
-/// documents the download of a file, in the order of their names.
-const EXTENSIONS: [&str; 12] = [
-    "pdf", "pptx", "xlsx", "docx", "gif", "jpg", "jpeg", "png", "webp", "csv", "md", "txt",
-];
+/// What the person chooses in the system's file picker, by which it offers the kinds of file.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Wanted {
+    /// A file of a workspace or of the person's own.
+    File,
+    /// A picture, such as the person's avatar.
+    Picture,
+}
+
+impl Wanted {
+    /// The extensions of the kinds of file that the API takes: of each media type under which the
+    /// copy documents the download of a file, or of an avatar for a picture, in the order of their
+    /// names.
+    fn extensions(self) -> Vec<&'static str> {
+        match self {
+            Self::File => vec![
+                "pdf", "pptx", "xlsx", "docx", "gif", "jpg", "jpeg", "png", "webp", "csv", "md",
+                "txt",
+            ],
+            Self::Picture => vec!["gif", "jpg", "jpeg", "png", "webp"],
+        }
+    }
+}
 
 /// The file that the person chose last, until an upload takes it. A thread that panicked while it held
 /// the lock left it whole, since each change of it is one step.
@@ -56,8 +75,8 @@ pub enum UploadFailure {
 }
 
 /// Opens the system's file picker over the window, which offers the kinds of file that the API
-/// takes ([`EXTENSIONS`]) under the window's words `words`, and gives the window the file that the
-/// person chose, or `null` where they chose none. It is the file that the next upload sends, in the
+/// takes of what is `wanted` ([`Wanted`]) under the window's words `words`, and gives the window the
+/// file that the person chose, or `null` where they chose none. It is the file that the next upload sends, in the
 /// place of the one that they chose before.
 ///
 /// # Errors
@@ -68,11 +87,12 @@ pub enum UploadFailure {
 pub async fn choose_file<R: Runtime>(
     app: AppHandle<R>,
     window: WebviewWindow<R>,
+    wanted: Wanted,
     words: String,
 ) -> Result<Option<ChosenFile>, ChooseFailure> {
     let kinds = Kinds {
         words,
-        extensions: EXTENSIONS.to_vec(),
+        extensions: wanted.extensions(),
     };
     let Some(path) = dialog(&app, move |device| device.choose_file(&window, kinds)).await else {
         return Ok(None);

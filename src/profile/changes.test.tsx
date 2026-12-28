@@ -1,0 +1,136 @@
+import { screen, waitFor } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { act } from 'react';
+import { expect, test } from 'vitest';
+import { settled } from '../../tests/window/draw';
+import { AVATAR_PATH, pictureShownIn } from '../../tests/window/pictures';
+import {
+  ACCOUNT,
+  button,
+  CONFIRM_CHANGE,
+  codeTyped,
+  EMAIL_CHANGED,
+  FACE,
+  leaves,
+  NEW_AVATAR_PATH,
+  NEW_EMAIL,
+  nameField,
+  profileShown,
+  REMOVE_AVATAR,
+  RENAME,
+  SET_AVATAR,
+  section,
+  typesName,
+  versionOf,
+  WITH_PHOTO,
+} from '../../tests/window/profile';
+import type { StandInShell } from '../../tests/window/shell';
+import { picks, uploadsOf } from '../../tests/window/uploads';
+import { userUpdated } from '../../tests/window/window_frame_reads';
+
+/** Waits until the window has sent `shell` `count` reads of the account in all. */
+async function readsSent(shell: StandInShell, count: number): Promise<void> {
+  await waitFor(() => expect(shell.requestsOf(ACCOUNT)).toHaveLength(count));
+}
+
+/** Renames the person to `name` by the page, whose request `shell` answers with that name and the version 2. */
+async function renamed(shell: StandInShell, name: string): Promise<void> {
+  shell.replies(RENAME, versionOf(2, { name }));
+  await typesName(name);
+  await userEvent.click(button('Save'));
+}
+
+test('profile_005_after_a_new_name_the_area_holds_the_account_of_the_answer_and_reads_the_account_again', async () => {
+  const shell = await profileShown([versionOf(1), { kind: 'waits' }]);
+
+  await renamed(shell, 'Olivia Smith');
+
+  await waitFor(() => expect(nameField().value).toBe('Olivia Smith'));
+  await readsSent(shell, 2);
+  // The next change names the version of the answer.
+  await userEvent.click(button('Save'));
+  await waitFor(() =>
+    expect(shell.requestsOf(RENAME)).toEqual([
+      { operation: RENAME, body: { name: 'Olivia Smith' }, if_match: '"1"' },
+      { operation: RENAME, body: { name: 'Olivia Smith' }, if_match: '"2"' },
+    ]),
+  );
+});
+
+test('profile_005_after_a_new_photo_the_area_holds_the_account_of_the_answer_and_reads_the_account_again', async () => {
+  const shell = await profileShown([versionOf(1), { kind: 'waits' }]);
+  picks(shell, FACE);
+  shell.replies(SET_AVATAR, versionOf(2, { avatar_url: NEW_AVATAR_PATH }));
+
+  await userEvent.click(button('Upload photo'));
+
+  await waitFor(() => expect(pictureShownIn(section('Photo'))).toMatch(/^blob:/));
+  expect(shell.inputsOf('picture')).toEqual([{ path: NEW_AVATAR_PATH }]);
+  await readsSent(shell, 2);
+  await userEvent.click(button('Upload photo'));
+  await waitFor(() => expect(uploadsOf(shell)).toHaveLength(2));
+  expect(uploadsOf(shell).map(({ request }) => request)).toEqual([
+    { operation: SET_AVATAR, if_match: '"1"' },
+    { operation: SET_AVATAR, if_match: '"2"' },
+  ]);
+});
+
+test('profile_005_after_the_photo_was_removed_the_area_holds_none_and_the_version_that_its_read_gives', async () => {
+  const shell = await profileShown([WITH_PHOTO, { kind: 'waits' }]);
+  shell.replies(REMOVE_AVATAR, { kind: 'success', status: 204, body: null });
+
+  await userEvent.click(button('Remove'));
+
+  await waitFor(() => expect(pictureShownIn(section('Photo'))).toBeUndefined());
+  expect(nameField().value).toBe('Olivia Owner');
+  await readsSent(shell, 2);
+  await act(async () => shell.answerWaiting(ACCOUNT, versionOf(7)));
+  await renamed(shell, 'Olivia Smith');
+  expect(shell.requestsOf(RENAME)).toEqual([
+    { operation: RENAME, body: { name: 'Olivia Smith' }, if_match: '"7"' },
+  ]);
+});
+
+test('profile_005_after_a_new_address_the_area_holds_it_and_reads_the_account_again', async () => {
+  const shell = await profileShown([versionOf(1), { kind: 'waits' }]);
+  await codeTyped(shell);
+  shell.replies(CONFIRM_CHANGE, EMAIL_CHANGED);
+
+  await userEvent.keyboard('{Enter}');
+
+  await waitFor(() => expect(section('Email').textContent).toContain(NEW_EMAIL));
+  expect(nameField().value).toBe('Olivia Owner');
+  await readsSent(shell, 2);
+});
+
+test('profile_005_the_answer_of_a_read_that_a_change_s_answer_overtook_changes_nothing', async () => {
+  const shell = await profileShown([versionOf(1), { kind: 'waits' }]);
+  await act(() => shell.frame(userUpdated));
+  await readsSent(shell, 2);
+  await renamed(shell, 'Olivia Smith');
+  await waitFor(() => expect(screen.getByText('Name changed')).toBeDefined());
+
+  await act(async () => shell.answerWaiting(ACCOUNT, versionOf(1, { avatar_url: AVATAR_PATH })));
+
+  await readsSent(shell, 3);
+  expect(nameField().value).toBe('Olivia Smith');
+  expect(shell.inputsOf('picture')).toEqual([]);
+  await act(async () => shell.answerWaiting(ACCOUNT, versionOf(3, { name: 'Olivia Jones' })));
+  await waitFor(() => expect(nameField().value).toBe('Olivia Jones'));
+  await settled();
+  expect(shell.requestsOf(ACCOUNT)).toHaveLength(3);
+});
+
+test('profile_005_a_change_that_is_answered_while_another_page_shows_is_held_too', async () => {
+  const shell = await profileShown([versionOf(1), { kind: 'waits' }]);
+  shell.replies(RENAME, { kind: 'waits' });
+  await typesName('Olivia Smith');
+  await userEvent.click(button('Save'));
+  await leaves();
+
+  await act(async () => shell.answerWaiting(RENAME, versionOf(2, { name: 'Olivia Smith' })));
+
+  await readsSent(shell, 2);
+  await userEvent.click(button('Back to Profile'));
+  expect(nameField().value).toBe('Olivia Smith');
+});

@@ -23,6 +23,7 @@ import {
   toast,
 } from '@heroui/react';
 import { useEffect } from 'react';
+import { ModalSteps } from './modal-steps';
 import { Spinner } from './spinner';
 import { say } from './words';
 
@@ -205,7 +206,10 @@ function ModalBackdrop(props: Parameters<typeof HeroModal.Backdrop>[0]) {
   return <HeroModal.Backdrop {...props} />;
 }
 
-/** A dialog in the window, as HeroUI's parts draw it, with `ModalCloseTrigger` and `ModalBackdrop`. */
+/**
+ * A dialog in the window, as HeroUI's parts draw it, with `ModalCloseTrigger` and `ModalBackdrop`, and with
+ * `ModalSteps`, which HeroUI has no part for, of a dialog that moves from one step to the next.
+ */
 export function Modal(props: Parameters<typeof HeroModal>[0]) {
   return <HeroModal {...props} />;
 }
@@ -220,6 +224,7 @@ Modal.Heading = HeroModal.Heading;
 Modal.Body = HeroModal.Body;
 Modal.Footer = HeroModal.Footer;
 Modal.CloseTrigger = ModalCloseTrigger;
+Modal.Steps = ModalSteps;
 
 /**
  * The button that closes a confirmation, named in the area's words where a screen names it not,

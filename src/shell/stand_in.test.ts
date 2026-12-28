@@ -4,6 +4,7 @@ import { settled, thrownOnRemoval } from '../../tests/window/draw';
 import { checkFormat, pattern } from '../../tests/window/formats';
 import { AVATAR_PATH, pictureBytes, WORKSPACE_PICTURE_PATH } from '../../tests/window/pictures';
 import { StandInShell } from '../../tests/window/shell';
+import { accountRead } from '../../tests/window/window_frame_reads';
 import { picture } from './bridge';
 
 /** Whether `schema` holds of `value`, as the stand-in for the shell reads it. */
@@ -299,4 +300,15 @@ test('test_04_a_picture_s_answer_is_refused_where_its_path_is_of_neither_operati
   expect(await pictureChecked(AVATAR_PATH, () => Promise.reject(notFound))).toContain(
     'for 404 of GET /v1/public/avatars/{avatar_id}, and not request.not_found',
   );
+});
+
+test('test_04_an_etag_is_refused_where_the_copy_documents_none_of_the_answer', () => {
+  const shell = new StandInShell();
+  const answered = { kind: 'success', status: 204, body: null, etag: '"1"' } as const;
+
+  expect(() => shell.replies('GET /v1/users/me', { ...accountRead, etag: '"1"' })).not.toThrow();
+  expect(() => shell.replies('DELETE /v1/users/me/avatar', answered)).toThrow(
+    'DELETE /v1/users/me/avatar 204: the copy documents no `ETag` of the answer',
+  );
+  expect(() => shell.replies('DELETE /v1/users/me/avatar', { ...answered, checked: false })).not.toThrow();
 });

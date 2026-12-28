@@ -178,7 +178,7 @@ test('shell_122_the_dialog_shows_the_name_and_the_size_of_the_file_that_the_pers
   await within(uploadDialog()).findByText('setup.exe');
   expect(within(uploadDialog()).getByText('12 KB')).toBeDefined();
   expect(within(uploadDialog()).queryByText('budget.xlsx')).toBeNull();
-  expect(shell.inputsOf('choose_file')).toEqual(Array(4).fill({ words: 'Files' }));
+  expect(shell.inputsOf('choose_file')).toEqual(Array(4).fill({ wanted: 'file', words: 'Files' }));
 });
 
 test('shell_122_while_the_picker_is_open_the_button_works', async () => {

@@ -1,0 +1,32 @@
+/* What a dialog shows of its steps, one at a time, whose controls keep the room that the rings around
+   them take, as the kit gives a dialog's body. As the dialog moves from one to the next, the one fades,
+   and the next rises in, while the dialog's height goes from that of the one, `--modal-steps-from`, to
+   that of the other, `--modal-steps-to`, as `Motion-02-Moments.dc.html` has "A dialog moves to its next
+   step". */
+@layer components.look {
+  .modal__steps {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    margin: -4px;
+    padding: 4px;
+  }
+  .modal__steps[data-exiting] {
+    animation: bui-fade-out var(--motion-exit) ease-in both;
+  }
+  .modal__steps[data-next]:not([data-exiting]) {
+    animation:
+      bui-modal-steps var(--motion-open) var(--bui-ease),
+      bui-rise-in var(--motion-rise) var(--bui-ease) both;
+  }
+  @keyframes bui-modal-steps {
+    from {
+      height: var(--modal-steps-from);
+      overflow: hidden;
+    }
+    to {
+      height: var(--modal-steps-to);
+      overflow: hidden;
+    }
+  }
+}

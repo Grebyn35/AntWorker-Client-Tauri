@@ -1,11 +1,12 @@
-//! The upload of a file that a person chooses in the system's own file picker, and the download of one
+//! The upload of a file, and of a photo, that a person chooses in the system's own file picker, and the download of a file
 //! into the place that they choose in its save panel, on Linux, whose display is the tests' own to type
 //! on.
 
 use std::path::Path;
 
 use app_support::{
-    App, CONTENT, SignIn, UPLOAD, downloading, file, files_shown, four_files, identifier, uploading,
+    App, CONTENT, SignIn, UPLOAD, account, downloading, file, files_shown, four_files, identifier,
+    photo_chosen, profile_shown, uploading,
 };
 use test_support::Reply;
 
@@ -40,6 +41,22 @@ fn shell_111_the_systems_file_picker_opens_over_the_window_and_the_file_that_it_
         sent[0].query,
         [("visibility".to_owned(), "public".to_owned())]
     );
+}
+
+#[test]
+fn shell_140_the_systems_file_picker_gives_the_photo_that_the_person_chooses_for_the_api() {
+    let window = profile_shown(App::built(), false);
+
+    let _directory = photo_chosen(&window, b"a picture", account(true));
+
+    window
+        .driver
+        .wait_until("document.body.textContent.includes('Photo changed')");
+    let requests = window.api.requests();
+    let sent = requests.iter().find(|sent| sent.method == "PUT");
+    let sent = sent.expect("the photo is sent");
+    assert_eq!(sent.path, "/v1/users/me/avatar");
+    assert_eq!(sent.body, b"a picture");
 }
 
 /// The page Files of `app`, once the person downloads its first file, of twelve bytes, into `saved.pdf`,

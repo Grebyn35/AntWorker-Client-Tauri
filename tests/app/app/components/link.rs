@@ -8,11 +8,14 @@ use serde_json::{Value, json};
 /// The operation that Verify your email's link `Sign out` sends.
 const SIGN_OUT: &str = "DELETE /v1/users/me/sessions/current";
 
+/// What finds the link `Sign out`, the last of the two of Verify your email.
+const LINK: &str = "[role=link]:last-child";
+
 /// The words of the element that has focus, and whether it says that it takes no press, once the
-/// link of the page of `window` says that it takes no press, or doesn't, as `waits` says.
+/// link `Sign out` of the page of `window` says that it takes no press, or doesn't, as `waits` says.
 fn focused_once(window: &SignIn, waits: bool) -> Value {
     window.driver.focused_once(&format!(
-        "(document.querySelector('[role=link]').ariaDisabled === 'true') === {waits}"
+        "(document.querySelector('{LINK}').ariaDisabled === 'true') === {waits}"
     ))
 }
 
@@ -32,9 +35,9 @@ fn verify_your_email() -> SignIn {
 fn components_043_a_click_on_a_link_that_waits_leaves_it_the_focus_that_it_holds() {
     let window = verify_your_email();
 
-    window.driver.click("[role=link]");
+    window.driver.click(LINK);
     assert_eq!(focused_once(&window, true), json!(["Sign out", "true"]));
-    window.driver.click("[role=link]");
+    window.driver.click(LINK);
 
     assert_eq!(focused_once(&window, true), json!(["Sign out", "true"]));
     window.api.release();
@@ -45,8 +48,8 @@ fn components_043_a_click_on_a_link_that_waits_leaves_it_the_focus_that_it_holds
 fn components_043_a_link_keeps_its_focus_while_it_waits_and_once_its_wait_ends() {
     let window = verify_your_email();
 
-    // `Verify`, `Send a new code`, and then `Sign out`.
-    for key in [Key::Tab, Key::Tab, Key::Tab, Key::Enter] {
+    // `Verify`, `Send a new code`, `Change email address`, and then `Sign out`.
+    for key in [Key::Tab, Key::Tab, Key::Tab, Key::Tab, Key::Enter] {
         window.driver.press(key);
     }
 

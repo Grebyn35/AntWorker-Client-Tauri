@@ -3,7 +3,13 @@
 // (`App-06-Files-states.dc.html`, SHELL-117, SHELL-119, SHELL-120, SHELL-123).
 
 import type { AnswerTo, UploadRequest } from '../contract';
-import { type ChosenFile, type TransferProgress, type UploadFailure, upload } from './bridge';
+import {
+  type ChosenFile,
+  type SendFailure,
+  type TransferProgress,
+  type UploadFailure,
+  upload,
+} from './bridge';
 import type { Says } from './said';
 import { toastFailure } from './toasts';
 import type { Transfers } from './transfers';
@@ -37,22 +43,40 @@ export interface Uploads {
 /** No upload. */
 export const NO_UPLOADS: Uploads = { underWay: [], refused: [] };
 
-/** The lines of the refusals that the person can mend by another file, by their codes (`App-06-Files-states.dc.html`). */
-const FAULTS: Readonly<Record<string, string>> = {
-  'files.unsupported_type': say.typeNotAllowed,
-  'request.payload_too_large': say.tooLarge,
-  'files.empty': say.isEmpty,
-  'files.malware_detected': say.holdsMalware,
-  'files.invalid_name': say.nameNotAllowed,
+/** The lines that say what is wrong with the file of an upload, of which the person chooses another. */
+interface Faults {
+  /** That of each refusal that another file mends, by its code. */
+  readonly refused: Readonly<Record<string, string>>;
+  /** That of a file that the shell can't read. */
+  readonly unreadable: string;
+}
+
+/** The lines of a file of a list (`App-06-Files-states.dc.html`). */
+const FAULTS: Faults = {
+  refused: {
+    'files.unsupported_type': say.typeNotAllowed,
+    'request.payload_too_large': say.tooLarge,
+    'files.empty': say.isEmpty,
+    'files.malware_detected': say.holdsMalware,
+    'files.invalid_name': say.nameNotAllowed,
+  },
+  unreadable: say.cantBeRead,
 };
 
-/** The line that says what is wrong with the file whose upload ended with `failure`, or `null` where nothing is. */
-function faultOf(failure: UploadFailure): string | null {
+/** What an area says itself of an upload that is of no list of files, such as the person's photo (SHELL-141). */
+export interface OwnWords {
+  readonly faults: Faults;
+  /** Says a failure that no other file mends, in the place of the toast that names the file. */
+  readonly fails: (failure: SendFailure) => void;
+}
+
+/** The line of `faults` that says what is wrong with the file whose upload ended with `failure`, or `null` where nothing is. */
+function faultOf(failure: UploadFailure, faults: Faults): string | null {
   switch (failure.kind) {
     case 'unreadable':
-      return say.cantBeRead;
+      return faults.unreadable;
     case 'refusal':
-      return FAULTS[failure.code] ?? null;
+      return faults.refused[failure.code] ?? null;
     default:
       return null;
   }
@@ -97,13 +121,14 @@ export class HeldUploads implements Transfers {
   /**
    * Sends `request` with the file `chosen` to `place`, gives the upload's number, and calls `done`
    * with the answer, as the upload goes from those under way. Where it fails, it is held as refused where its file is at
-   * fault, and otherwise the toast of an action that failed says so.
+   * fault, and otherwise the toast of an action that failed says so, or `own` does, where it is given.
    */
   readonly begin = <R extends UploadRequest>(
     place: string,
     request: R,
     { file, name, size }: ChosenFile,
     done: (answer: AnswerTo<R['operation']>) => void,
+    own?: OwnWords,
   ): number => {
     const transfer = this.nextNumber();
     this.change(place, ({ underWay, refused }) => ({
@@ -120,14 +145,18 @@ export class HeldUploads implements Transfers {
         if (!this.ended(place, transfer) || failure.kind === 'stopped') {
           return;
         }
-        const why = faultOf(failure);
+        const why = faultOf(failure, own?.faults ?? FAULTS);
         if (why !== null) {
           this.change(place, ({ underWay, refused }) => ({
             underWay,
             refused: [{ transfer, name, why }, ...refused],
           }));
         } else if (failure.kind !== 'unreadable') {
-          this.says(() => toastFailure(say.couldntUpload(name), failure));
+          if (own === undefined) {
+            this.says(() => toastFailure(say.couldntUpload(name), failure));
+          } else {
+            own.fails(failure);
+          }
         }
       },
     );

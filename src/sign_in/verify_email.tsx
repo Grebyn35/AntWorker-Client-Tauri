@@ -1,8 +1,9 @@
 // `Screen-08-Verify-email.dc.html`: the proof of the account's email address with the 6-digit code
 // of an email to it, `POST /v1/users/me/email/verification/confirm`, a new code, which
-// `POST /v1/users/me/email/verification` sends, and the sign-out, `DELETE /v1/users/me/sessions/current`.
+// `POST /v1/users/me/email/verification` sends, the dialog that changes the address, which is
+// `profile`'s, and the sign-out, `DELETE /v1/users/me/sessions/current`.
 
-import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
+import { type ComponentType, type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { Button, Link } from '../components';
 import { Panel, type SendFailure, send, toastDone, toastFailure, useWait, WaitLine } from '../shell';
 import { useHoldSession, useReadSessionAgain } from '../startup';
@@ -74,13 +75,26 @@ function Buttons({ working, verifyUntil, sendUntil, onSend }: ButtonsProps) {
   );
 }
 
+/** What the dialog that changes the account's email address takes, which another area draws (ARCH-12). */
+interface ChangeEmailProps {
+  readonly isOpen: boolean;
+  readonly onClose: () => void;
+}
+
+/** What the screen takes: the session's `email_to_verify`, and the dialog that `Change email address` opens. */
+interface VerifyEmailProps {
+  readonly email: string;
+  readonly changeEmail: ComponentType<ChangeEmailProps>;
+}
+
 /**
  * Verify your email, of the account whose address is `email`, the session's `email_to_verify`:
  * its button `Verify` sends the code that the person typed, `Send a new code` asks for an email
- * with a new one, and `Sign out` ends the session, each showing what the API answered
- * (SIGN_IN-015 to SIGN_IN-022). The screen sends one request at a time.
+ * with a new one, `Change email address` opens the dialog `changeEmail`, and `Sign out` ends the
+ * session, each showing what the API answered (SIGN_IN-015 to SIGN_IN-022, SIGN_IN-057). The screen
+ * sends one request at a time.
  */
-export function VerifyEmail({ email }: { readonly email: string }) {
+export function VerifyEmail({ email, changeEmail: ChangeEmail }: VerifyEmailProps) {
   const hold = useHoldSession();
   const readAgain = useReadSessionAgain();
   const [code, setCode] = useState('');
@@ -90,6 +104,7 @@ export function VerifyEmail({ email }: { readonly email: string }) {
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [verifyUntil, verifyWaitsOn] = useWait();
   const [sendUntil, sendWaitsOn] = useWait();
+  const [changes, setChanges] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const lineId = useId();
   // Focus is on the code boxes when the screen shows, and after a refused code: a new object for
@@ -181,8 +196,10 @@ export function VerifyEmail({ email }: { readonly email: string }) {
         <Buttons working={working} verifyUntil={verifyUntil} sendUntil={sendUntil} onSend={sendCode} />
       </form>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+        <Link isDisabled={working !== null} onPress={() => setChanges(true)}>
+          {say.changeEmail}
+        </Link>
         <Link
-          className="ms-auto"
           isWaiting={working === 'sign_out'}
           isDisabled={working === 'verify' || working === 'send'}
           onPress={pressSignOut}
@@ -190,6 +207,7 @@ export function VerifyEmail({ email }: { readonly email: string }) {
           {say.signOut}
         </Link>
       </div>
+      <ChangeEmail isOpen={changes} onClose={() => setChanges(false)} />
     </Panel>
   );
 }

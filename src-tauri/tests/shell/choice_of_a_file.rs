@@ -1,4 +1,4 @@
-//! The choice of a file in the system's file picker (SHELL-111).
+//! The choice of a file, and of a picture, in the system's file picker (SHELL-111, SHELL-140).
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -15,7 +15,7 @@ const COPY: &str = include_str!(concat!(
 
 /// What the shell answers the window that asks it to open the file picker, under the words `Files`.
 fn asked(started: &Started) -> Result<Value, Value> {
-    started.command("choose_file", json!({ "words": "Files" }))
+    started.command("choose_file", json!({ "wanted": "file", "words": "Files" }))
 }
 
 #[test]
@@ -62,20 +62,19 @@ fn extensions_of(media: &str) -> &'static [&'static str] {
     }
 }
 
-#[test]
-fn shell_111_the_picker_offers_the_kinds_of_file_that_the_copy_documents_under_the_windows_words() {
+/// Asks the shell for what is `wanted`, and fails where the picker offers, under the window's words,
+/// other extensions than those of each media type that the copy documents for the download at `path`.
+fn assert_offers(wanted: &str, path: &str) {
     let started = started();
     let copy: Value = serde_json::from_str(COPY).expect("the copy is JSON");
-    let documented: BTreeSet<&str> =
-        copy["paths"]["/v1/workspaces/{workspace_id}/files/{file_id}/content"]["get"]["responses"]
-            ["200"]["content"]
-            .as_object()
-            .expect("the copy documents a body of 200")
-            .keys()
-            .map(String::as_str)
-            .collect();
+    let documented: BTreeSet<&str> = copy["paths"][path]["get"]["responses"]["200"]["content"]
+        .as_object()
+        .expect("the copy documents a body of 200")
+        .keys()
+        .map(String::as_str)
+        .collect();
 
-    let input = json!({ "words": "What the API takes" });
+    let input = json!({ "wanted": wanted, "words": "What the API takes" });
     assert_eq!(started.command("choose_file", input), Ok(Value::Null));
 
     let extensions: Vec<&str> = documented
@@ -85,6 +84,51 @@ fn shell_111_the_picker_offers_the_kinds_of_file_that_the_copy_documents_under_t
         .collect();
     let offered = [("What the API takes".to_owned(), extensions)];
     assert_eq!(started.device.offered(), offered);
+}
+
+#[test]
+fn shell_111_the_picker_offers_the_kinds_of_file_that_the_copy_documents_under_the_windows_words() {
+    assert_offers(
+        "file",
+        "/v1/workspaces/{workspace_id}/files/{file_id}/content",
+    );
+}
+
+#[test]
+fn shell_140_for_a_picture_the_picker_offers_the_kinds_that_the_copy_documents_of_an_avatar() {
+    assert_offers("picture", "/v1/public/avatars/{avatar_id}");
+}
+
+#[test]
+fn shell_140_the_window_gets_the_picture_as_it_gets_a_file() {
+    let started = started();
+    started
+        .device
+        .will_choose(file(&started, "me.png", b"a picture"));
+
+    let chosen = started.command(
+        "choose_file",
+        json!({ "wanted": "picture", "words": "Images" }),
+    );
+
+    assert_eq!(
+        chosen,
+        Ok(json!({ "file": 1, "name": "me.png", "size": 9 }))
+    );
+}
+
+#[test]
+fn shell_140_an_ask_that_names_neither_opens_no_picker() {
+    let started = started();
+
+    for input in [
+        json!({ "words": "Files" }),
+        json!({ "wanted": "folder", "words": "Files" }),
+    ] {
+        assert!(started.command("choose_file", input).is_err());
+    }
+
+    assert!(started.device.offered().is_empty());
 }
 
 #[test]

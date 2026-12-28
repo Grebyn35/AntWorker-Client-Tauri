@@ -9,7 +9,7 @@ import { followRegion, WindowLocale } from './components';
 import type { Profile, WorkspaceItem } from './contract';
 import { useMembersPage } from './members';
 import { type Page, type Pages, showChosen, WindowFrame } from './navigation';
-import { HeldAccount, useAccountRead } from './profile';
+import { ChangeEmail, HeldAccount, useAccountRead, useProfilePage } from './profile';
 import {
   answerWith,
   CaughtScreens,
@@ -92,7 +92,7 @@ function Drawn({
     own: pagesOf(),
     workspace: pagesOf(useMembersPage(), useWorkspaceFilesPage()),
     everyWorkspace: pagesOf(),
-    account: pagesOf(useYourFilesPage()),
+    account: pagesOf(useProfilePage(), useYourFilesPage()),
   };
   return createElement(WindowFrame, {
     pages: open === null ? { ...pages, own: [], workspace: [] } : pages,
@@ -136,7 +136,7 @@ function WindowFrameOnceRead(): ReactNode {
  * shows the setup while the account owes it and not the proof of its address, and its recovery
  * codes once they show, until their button moves on. Where it shows neither, it shows Verify your
  * email, where the account owes the proof of the address that it names and the capabilities have
- * the feature `email` on, Accept terms, where the account owes their acceptance and neither the
+ * the feature `email` on, with `profile`'s dialog that changes the address, Accept terms, where the account owes their acceptance and neither the
  * proof nor the setup, while the capabilities name terms of service, and the window's frame,
  * whose areas read what it shows as it is drawn, in the pictures, the uploads and the
  * downloads that the window holds while it is drawn (SHELL-091, SHELL-117, SHELL-132), where the
@@ -153,7 +153,7 @@ function Screens(): ReactNode {
   const due = held.session.terms_acceptance_due;
   let next: ReactNode = null;
   if (owed && email !== null && features.email) {
-    next = createElement(VerifyEmail, { email });
+    next = createElement(VerifyEmail, { email, changeEmail: ChangeEmail });
   } else if (due && !owed && !setup && terms !== null) {
     next = createElement(AcceptTerms, null);
   } else if (!owed && !setup && !due) {

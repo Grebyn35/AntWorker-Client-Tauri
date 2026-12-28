@@ -9,7 +9,7 @@ import { type DownloadableFile, type Downloads, HeldDownloads } from './download
 import { write } from './logger';
 import { SaidOfTransfers } from './said';
 import { listened } from './told';
-import { HeldUploads, NO_UPLOADS, type Uploads } from './uploads';
+import { HeldUploads, NO_UPLOADS, type OwnWords, type Uploads } from './uploads';
 
 /** What holds the uploads, and what holds the downloads. */
 export interface Transfers {
@@ -93,12 +93,16 @@ function useHeld() {
   return held;
 }
 
-/** The uploads to one place, with what begins one there, and gives its number, and what dismisses one that was refused. */
+/**
+ * The uploads to one place, with what begins one there, and gives its number, of whose failure the area
+ * says what it gives as `own`, where it gives any, and what dismisses one that was refused.
+ */
 interface UploadsThere extends Uploads {
   readonly begin: <R extends UploadRequest>(
     request: R,
     chosen: ChosenFile,
     done: (answer: AnswerTo<R['operation']>) => void,
+    own?: OwnWords,
   ) => number;
   readonly dismiss: (transfer: number) => void;
 }
@@ -108,7 +112,7 @@ export function useUploads(place: string): UploadsThere {
   const { uploads, heldUploads: held } = useHeld();
   return {
     ...(uploads.get(place) ?? NO_UPLOADS),
-    begin: (request, chosen, done) => held.begin(place, request, chosen, done),
+    begin: (request, chosen, done, own) => held.begin(place, request, chosen, done, own),
     dismiss: (transfer) => held.dismiss(place, transfer),
   };
 }

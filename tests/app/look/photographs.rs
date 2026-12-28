@@ -7,6 +7,7 @@
 //! smallest size at the zooms of [`ZOOMS`].
 
 mod members;
+mod profile;
 mod sign_in;
 mod workspace_files;
 mod workspaces;
@@ -19,11 +20,12 @@ use app_support::{App, Driver, SignIn, repository};
 use serde_json::json;
 
 /// The screens of each area.
-const AREAS: [&[Screen]; 5] = [
+const AREAS: [&[Screen]; 6] = [
     sign_in::SCREENS,
     workspaces::SCREENS,
     members::SCREENS,
     workspace_files::SCREENS,
+    profile::SCREENS,
     your_files::SCREENS,
 ];
 

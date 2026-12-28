@@ -41,6 +41,7 @@ export const say = words({
       `Send a 6-digit code to ${email}, then enter it here. A code lasts 10 minutes.`,
     codeSentTo: (email: string) => `A 6-digit code was sent to ${email}. It lasts 10 minutes.`,
     sendNewCode: 'Send a new code',
+    changeEmail: 'Change email address',
     signOut: 'Sign out',
     wrongEmailCode: 'That code is not right. Check the email and try again.',
     codeExpired: 'This code has expired. Send a new one.',

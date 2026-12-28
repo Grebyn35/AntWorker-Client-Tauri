@@ -2,7 +2,7 @@
 //! in `upload_tries.rs`.
 
 use serde_json::{Value, json};
-use test_support::Reply;
+use test_support::{Received, Reply};
 
 use crate::support::telemetry::{attributes, sending, sent_after_a_read, spans, text};
 use crate::support::{
@@ -34,24 +34,43 @@ fn shell_112_the_upload_sends_the_bytes_of_the_file_with_its_name_and_gives_the_
     );
 }
 
-#[test]
-fn shell_112_the_name_of_the_file_goes_only_where_the_operation_takes_it() {
+/// What the app sends the API for the upload of a picture whose request holds `more` beside its
+/// operation, which the API refuses.
+fn picture_sent(more: &Value) -> Received {
     const AVATAR: &str = "PUT /v1/users/me/avatar";
     let (started, number) = started_with_a_file("ada.png", BYTES);
     started
         .api
         .reply(AVATAR, refused(413, "request.payload_too_large"));
-    let input = json!({ "request": { "operation": AVATAR }, "file": number, "transfer": 7 });
+    let mut request = json!({ "operation": AVATAR });
+    if let (Some(request), Some(more)) = (request.as_object_mut(), more.as_object()) {
+        request.extend(more.clone());
+    }
+    let input = json!({ "request": request, "file": number, "transfer": 7 });
 
     let ended = started.command("upload", input);
 
     assert_eq!(ended, refusal(413, "request.payload_too_large", &json!({})));
-    let sent = started.api.requests().remove(0);
+    started.api.requests().remove(0)
+}
+
+#[test]
+fn shell_112_the_name_of_the_file_goes_only_where_the_operation_takes_it() {
+    let sent = picture_sent(&json!({}));
+
     assert_eq!(
         (sent.path.as_str(), sent.body.as_slice()),
         ("/v1/users/me/avatar", BYTES)
     );
     assert_eq!(sent.header("content-disposition"), None);
+    assert_eq!(sent.header("if-match"), None);
+}
+
+#[test]
+fn shell_112_the_upload_carries_the_if_match_that_its_request_gives() {
+    let sent = picture_sent(&json!({ "if_match": "\"7\"" }));
+
+    assert_eq!(sent.header("if-match"), Some("\"7\""));
 }
 
 #[test]

@@ -48,7 +48,7 @@ export const REFUSED: Extract<SendFailure, { kind: 'refusal' }> = {
 
 /**
  * What the stand-in gives the window for a request of an operation, in an API's place: a success,
- * with the status and the body that the copy of the contract documents for the operation, a
+ * with the status, the body and the `ETag` that the copy of the contract documents for the operation, a
  * refusal of a status and a code that the copy documents for it, with the wait and the field
  * errors that the test gives it, where the copy documents them for that answer, as `checkRefusal`
  * in `contract.ts` says, or a success or a refusal that it doesn't document, where a test of
@@ -61,6 +61,8 @@ export type Reply =
       readonly kind: 'success';
       readonly status: number;
       readonly body: unknown;
+      /** The answer's `ETag`, where it has one. */
+      readonly etag?: string;
       /** `false` where the copy need not document the answer: only a test of one of TEST-04's exceptions gives one, and says so. */
       readonly checked?: false;
     }
@@ -407,7 +409,8 @@ function sessionSettled(reply: Exclude<SessionReply, { kind: 'waits' }>): Promis
 /** What the bridge's `send` gets of `reply` to a request of `operation`: an answer, or a failure (ARCH-05). */
 function settled(operation: string, reply: Exclude<Reply, { kind: 'waits' }>): Promise<unknown> {
   if (reply.kind === 'success') {
-    return Promise.resolve({ operation, status: reply.status, body: reply.body });
+    const { status, body, etag } = reply;
+    return Promise.resolve({ operation, status, body, ...(etag === undefined ? {} : { etag }) });
   }
   return Promise.reject(failure(reply));
 }

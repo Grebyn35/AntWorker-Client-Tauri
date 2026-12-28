@@ -44,7 +44,7 @@ It adds the page to its place in `pages` of `src/main.ts`, links the spec from t
 5. **The changelog.** Add the line of what the area gives a person to `CHANGELOG.md` (DOC-11).
 6. **The checks.** `just fmt`, and then `just checks`, which names each rule that it finds broken.
 
-`members` is the area to read beside this guide: a page with a list, a search, a filter and rows that change as the API's stream says. `profile` is the smallest: one thing that the API gives, read and held.
+`members` is the area to read beside this guide: a page with a list, a search, a filter and rows that change as the API's stream says. `profile` is one with no list: one thing that the API gives, read and held, whose page changes it with a field, with a file and in a dialog of two steps.
 
 ## Where each piece goes
 

@@ -208,12 +208,12 @@ export interface ChosenFile {
 
 /**
  * Asks the shell to open the system's file picker, which offers the kinds of file that the API takes
- * under the words `words` (SHELL-111). Resolves with the file that the person chose, or `null` where
- * they chose none. Rejects with `unreadable` where the file can't be read, of which the shell's log
- * has a line.
+ * of what is `wanted`, a file or a picture, under the words `words` (SHELL-111, SHELL-140). Resolves
+ * with the file that the person chose, or `null` where they chose none. Rejects with `unreadable`
+ * where the file can't be read, of which the shell's log has a line.
  */
-export function chooseFile(words: string): Promise<ChosenFile | null> {
-  return invoke<ChosenFile | null>('plugin:shell|choose_file', { words });
+export function chooseFile(wanted: 'file' | 'picture', words: string): Promise<ChosenFile | null> {
+  return invoke<ChosenFile | null>('plugin:shell|choose_file', { wanted, words });
 }
 
 /**

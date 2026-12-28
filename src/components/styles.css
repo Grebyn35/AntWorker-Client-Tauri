@@ -46,6 +46,9 @@
 @import "./qr-code.css";
 @import "./motion.css";
 
+/* The steps of a dialog, a part that the template adds to the kit's. */
+@import "./modal-steps.css";
+
 /* The template's changes to the kit's look, which win over the kit's rules above. */
 @import "./css/changes.css";
 

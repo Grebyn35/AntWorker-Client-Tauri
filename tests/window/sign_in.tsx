@@ -13,6 +13,7 @@ import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect } from 'vitest';
 import type { OperationName } from '../../src/contract';
+import { ChangeEmail } from '../../src/profile';
 import { answerWith, Toasts } from '../../src/shell';
 import {
   AcceptTerms,
@@ -149,12 +150,11 @@ export const signOutAnswered: Extract<Reply, { kind: 'success' }> = {
 };
 
 /**
- * What the start draws once it has read, as the window's composition file draws it: Sign in, while
- * the window holds no session or one that ended, and otherwise Set up authenticator, with Verify
- * your email where the account owes the proof of the address that it names and the capabilities
- * have `email` on, and Accept terms where the account owes their acceptance and neither the proof
- * nor the setup while the capabilities name terms, beside what `Next` shows of the session but
- * where Verify your email is given.
+ * What the start draws once it has read, as the window's composition file draws it: Sign in, while the
+ * window holds no session or one that ended, and otherwise Set up authenticator, with Verify your email
+ * where the account owes the proof of the address that it names and the capabilities have `email` on, and
+ * Accept terms where it owes their acceptance and neither the proof nor the setup while the capabilities
+ * name terms, beside what `Next` shows of the session but where Verify your email is given.
  */
 function Screens() {
   const held = useSession();
@@ -165,7 +165,8 @@ function Screens() {
   const { email_to_verify: email, email_verification_required: owed } = held.session;
   const setup = held.session.second_factor_setup_required;
   const acceptance = held.session.terms_acceptance_due && !owed && !setup && terms !== null;
-  const proof = owed && email !== null && features.email ? <VerifyEmail email={email} /> : null;
+  const proof =
+    owed && email !== null && features.email ? <VerifyEmail email={email} changeEmail={ChangeEmail} /> : null;
   return (
     <>
       <SetUpAuthenticator owed={setup && !owed} next={proof ?? (acceptance ? <AcceptTerms /> : null)} />
