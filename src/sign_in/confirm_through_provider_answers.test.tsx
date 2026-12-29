@@ -31,6 +31,7 @@ import {
   PROVE_THROUGH,
   pageAsked,
   pageCame,
+  throughAsked,
   throughButton,
 } from '../../tests/window/provider_proof';
 import { answerOf, GOOGLE, withProviders } from '../../tests/window/providers';
@@ -45,7 +46,7 @@ const WRONG = refusal(403, 'auth.wrong_second_factor');
 /** The request of the proof with what GitHub's page gave, and `more`. */
 const requestOf = (more = {}) => ({ operation: PROVE_THROUGH, body: { ...answerOf('github'), ...more } });
 
-const ofDialog = (words: string) => within(dialog()).getByText(words);
+const ofDialog = (words: string | RegExp) => within(dialog()).getByText(words);
 const linkOf = (name: string) => within(dialog()).getByRole('link', { name });
 
 /** Shows the code boxes of an account that has an authenticator app, once GitHub's page has answered, whose proofs answer `proofs`. */
@@ -70,6 +71,21 @@ test('sign_in_090_the_code_goes_with_what_the_page_gave_in_one_request', async (
   await act(async () => shell.answerWaiting(PROVE_THROUGH, PROVED));
   await waitFor(() => expect(outcome.ended).toBe(true));
   expect(outcome.answer).toMatchObject({ status: 204 });
+});
+
+test('sign_in_090_the_lines_of_both_kinds_of_code_name_the_provider_whose_page_answered', async () => {
+  const { pages } = await throughAsked({
+    identities: identitiesOf(true, 'github', 'google'),
+    factors: factorsOf(true),
+  });
+  await userEvent.click(await throughButton('Google'));
+
+  await pages.came(answerOf('google'));
+
+  await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
+  expect(ofDialog(/^Google confirmed it's you\. Enter the 6-digit code/)).toBeDefined();
+  await userEvent.click(linkOf('Use a recovery code'));
+  expect(ofDialog(/^Google confirmed it's you\. Enter one of your recovery codes/)).toBeDefined();
 });
 
 test('sign_in_090_a_recovery_code_goes_in_the_place_of_the_app_s_and_the_link_leads_back', async () => {
@@ -122,7 +138,8 @@ test('sign_in_091_a_wrong_code_is_emptied_and_said_and_the_next_goes_with_the_sa
   expect(ofDialog(WRONG_CODE)).toBeDefined();
   await userEvent.keyboard('{Enter}');
   expect(within(dialog()).queryByRole('alert')).toBeNull();
-  expect(shell.requestsOf(PROVE_THROUGH)).toHaveLength(3);
+  const request = requestOf({ second_factor_code: CODE });
+  expect(shell.requestsOf(PROVE_THROUGH)).toEqual([request, request, request]);
 });
 
 test('sign_in_091_a_wrong_recovery_code_says_so_and_a_wrong_code_where_none_showed_shows_the_boxes_so', async () => {
@@ -306,6 +323,7 @@ test('sign_in_093_too_many_tries_with_a_code_have_continue_and_the_code_wait', a
   expectInOrder(codeBoxes(), waitLine(), continueButton());
   expectWaiting(continueButton(), true);
   expectWaiting(codeBoxes(), true);
+  expectDisabled(linkOf('Use a recovery code'), true);
   expect(codeBoxes().value).toBe(CODE);
   await expectNoPressTaken(person, continueButton(), () => shell.requestsOf(PROVE_THROUGH).length, 1);
 

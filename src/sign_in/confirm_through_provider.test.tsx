@@ -103,6 +103,17 @@ test('sign_in_086_where_the_identities_cant_be_read_the_password_and_the_provide
   }
 });
 
+test('sign_in_086_the_provider_of_the_session_shows_no_button_where_the_identities_that_were_read_lack_it', async () => {
+  await throughAsked({
+    identities: identitiesOf(true, 'github'),
+    session: { kind: 'signed_in', session: { ...aSession, provider: 'company' } },
+  });
+
+  await waitFor(() =>
+    expect(buttons()).toEqual(['Show password', 'Continue with GitHub', 'Cancel', 'Continue']),
+  );
+});
+
 test('sign_in_086_where_the_second_factors_cant_be_read_the_account_counts_as_one_with_no_app', async () => {
   const { shell } = await pageCame({ factors: INTERNAL_ERROR });
 

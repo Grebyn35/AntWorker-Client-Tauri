@@ -16,7 +16,7 @@ export interface ProviderLine {
 }
 
 /** The line of {@link ProviderLine}, as an alert where something went wrong, and as a status otherwise. */
-export function EndedLine({ words, isAlert }: ProviderLine) {
+function EndedLine({ words, isAlert }: ProviderLine) {
   return (
     <p
       role={isAlert ? 'alert' : 'status'}

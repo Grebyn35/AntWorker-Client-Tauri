@@ -9,7 +9,7 @@ import { FailureLine, InTheBrowser, OpenAgain, useLostFocus, WaitLine } from '..
 import { CodeField } from './code_field';
 import { useOnceShown } from './once_shown';
 import type { useProviderProof } from './provider_proof';
-import { EndedLine, ProviderButton, Providers } from './providers';
+import { ProviderButton, Providers } from './providers';
 import { say } from './words';
 
 /** What each part takes: the proof, whether its request is under way, and the line of a failure. */
@@ -46,66 +46,60 @@ export function ByProviderAlone({
   providers,
 }: Omit<ByProviderProps, 'working'> & { readonly providers: readonly SignInProvider[] }) {
   const { until, line, open } = proof;
-  const [only, ...others] = providers;
-  const isOneOfSeveral = others.length > 0;
+  const [first, ...others] = providers;
+  /** The one provider, whose button stands beside `Cancel`, or `null` where there are several or none. */
+  const only = first !== undefined && others.length === 0 ? first : null;
   /** The control where focus starts: the first provider's button, or `Cancel` where there is none. */
   const start = useRef<HTMLButtonElement>(null);
   // A provider's button can go while it holds focus, as once the capabilities list the provider no more.
   const focus = useLostFocus(() => start.current?.focus());
   useOnceShown(() => {
-    if (!isOneOfSeveral) {
+    if (others.length === 0) {
       start.current?.focus();
     }
   });
-  if (only === undefined || isOneOfSeveral) {
-    return (
-      <>
-        <Modal.Body className="flex flex-col gap-4">
-          <p className="type-body text-ink-2">
-            {only === undefined ? say.cantConfirmHere : say.confirmThroughOne}
-          </p>
-          <Providers
-            providers={providers}
-            until={until}
-            line={line}
-            focusOn={
-              providers.find(({ provider }) => provider === proof.focusOn)?.provider ?? only?.provider ?? null
-            }
-            onPress={open}
-            focus={focus}
-            firstRef={start}
-            isDisabled={false}
-            hasRule={false}
-          />
-          {failure}
-        </Modal.Body>
-        <Modal.Footer>
-          <Cancel {...(only === undefined ? { ref: start } : {})} />
-        </Modal.Footer>
-      </>
-    );
-  }
   return (
     <>
       <Modal.Body className="flex flex-col gap-4">
-        <p className="type-body text-ink-2">{say.confirmThrough(only.name)}</p>
-        {until === null ? null : <WaitLine until={until} words={say.tooManyTriesYouCan} />}
-        {line === null ? null : <EndedLine {...line} />}
+        <p className="type-body text-ink-2">
+          {only !== null
+            ? say.confirmThrough(only.name)
+            : first === undefined
+              ? say.cantConfirmHere
+              : say.confirmThroughOne}
+        </p>
+        {only === null || until === null ? null : <WaitLine until={until} words={say.tooManyTriesYouCan} />}
+        {/* Drawn whichever show, since it gives the button that was pressed focus as it is first drawn. */}
+        <Providers
+          providers={only === null ? providers : []}
+          until={until}
+          line={line}
+          focusOn={
+            providers.find(({ provider }) => provider === proof.focusOn)?.provider ?? first?.provider ?? null
+          }
+          onPress={open}
+          focus={focus}
+          firstRef={start}
+          isDisabled={false}
+          hasRule={false}
+        />
         {failure}
       </Modal.Body>
       <Modal.Footer>
-        <Cancel />
-        <ProviderButton
-          provider={only}
-          variant="primary"
-          drawn={(button) => {
-            start.current = button;
-          }}
-          focus={focus}
-          isDisabled={false}
-          isWaiting={until !== null}
-          onPress={() => open(only)}
-        />
+        <Cancel {...(first === undefined ? { ref: start } : {})} />
+        {only === null ? null : (
+          <ProviderButton
+            provider={only}
+            variant="primary"
+            drawn={(button) => {
+              start.current = button;
+            }}
+            focus={focus}
+            isDisabled={false}
+            isWaiting={until !== null}
+            onPress={() => open(only)}
+          />
+        )}
       </Modal.Footer>
     </>
   );

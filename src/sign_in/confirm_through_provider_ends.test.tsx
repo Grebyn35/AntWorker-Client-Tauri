@@ -12,8 +12,10 @@ import {
   codeBoxes,
   continueButton,
   dialog,
+  PROVE,
   PROVED,
   passwordOf,
+  proveWith,
   recoveryField,
 } from '../../tests/window/proof';
 import {
@@ -26,7 +28,7 @@ import {
   throughAsked,
   throughButton,
 } from '../../tests/window/provider_proof';
-import { COMPANY, GOOGLE, withProviders } from '../../tests/window/providers';
+import { COMPANY, GITHUB, GOOGLE, providerOf, withProviders } from '../../tests/window/providers';
 import type { Reply, StandInShell } from '../../tests/window/shell';
 import { CODE, fieldErrors, RECOVERY, refusal } from '../../tests/window/sign_in';
 import { read } from '../../tests/window/start';
@@ -170,6 +172,28 @@ test('sign_in_087_where_the_provider_whose_button_has_focus_goes_focus_is_where_
   }
 });
 
+test('sign_in_087_where_the_one_provider_goes_whose_button_has_focus_focus_is_where_it_starts', async () => {
+  for (const [left, starts] of [
+    [[], cancelButton],
+    [[GOOGLE], () => ofProvider('Google')],
+    [[GOOGLE, COMPANY], () => ofProvider('Google')],
+  ] as const) {
+    const { shell } = await throughAsked({
+      identities: identitiesOf(false, 'github', 'google', 'company'),
+      reads: [
+        read({ ...withProviders, sign_in_providers: [GITHUB] }),
+        read({ ...withProviders, sign_in_providers: [...left] }),
+      ],
+    });
+    await waitFor(async () => expect(document.activeElement).toBe(await throughButton()));
+
+    await goneOn(shell);
+
+    await waitFor(() => expect(document.activeElement).toBe(starts()));
+    undrawAndRemoveStandInShell();
+  }
+});
+
 test('sign_in_087_where_a_provider_goes_whose_button_has_no_focus_focus_stays', async () => {
   for (const [password, left, focused] of [
     [false, [], cancelButton],
@@ -183,6 +207,37 @@ test('sign_in_087_where_a_provider_goes_whose_button_has_no_focus_focus_stays', 
 
     await settled();
     expect(document.activeElement).toBe(focused());
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('sign_in_087_where_providers_come_focus_stays_where_it_is_and_goes_on_from_the_one_that_was_alone', async () => {
+  for (const [listed, focused, then] of [
+    [[GOOGLE], cancelButton, cancelButton],
+    [[GOOGLE], () => ofProvider('Google'), () => ofProvider('GitHub')],
+    [[], cancelButton, cancelButton],
+    [[COMPANY, GOOGLE], () => ofProvider('Google'), () => ofProvider('Google')],
+  ] as const) {
+    const { shell } = await throughAsked({
+      identities: identitiesOf(false, 'github', 'google', 'company'),
+      // One that the account isn't connected to has the dialog read what it is.
+      reads: [
+        read({ ...withProviders, sign_in_providers: [providerOf('gitlab', 'GitLab'), ...listed] }),
+        read(withProviders),
+      ],
+    });
+    await waitFor(() => expect(cancelButton()).toBeDefined());
+    await waitFor(() =>
+      expect(within(dialog()).queryByText(/^Confirm through|^Nothing that/)).not.toBeNull(),
+    );
+    await settled();
+    act(() => focused().focus());
+
+    await act(async () => shell.send('feature_disabled', null));
+    await throughButton();
+    await settled();
+
+    expect(document.activeElement).toBe(then());
     undrawAndRemoveStandInShell();
   }
 });
@@ -269,6 +324,19 @@ test('sign_in_092_the_line_of_a_provider_that_the_api_doesnt_know_shows_once_the
     expectInOrder(passwordOf(), await within(dialog()).findByText(REFUSED), cancelButton());
     undrawAndRemoveStandInShell();
   }
+});
+
+test('sign_in_028_the_providers_buttons_take_a_press_while_continue_waits_after_too_many_passwords', async () => {
+  const { shell } = await throughAsked();
+  shell.replies(PROVE, TOO_MANY);
+  await throughButton();
+  await proveWith();
+  await waitFor(() => expectWaiting(continueButton(), true));
+
+  expectWaiting(await throughButton(), false);
+  await userEvent.click(await throughButton());
+
+  expect(shell.inputsOf('continue_with')).toMatchObject([{ provider: 'github' }]);
 });
 
 test('sign_in_093_an_account_with_no_password_reads_a_failure_above_the_buttons', async () => {
