@@ -53,6 +53,9 @@ export const aSession: Session = {
   provider: null,
 };
 
+/** The session of {@link aSession}, but for its ID, which no session before it had, as a sign-in begins one. */
+export const newSession: Session = { ...aSession, id: '8c7b6a59-4837-4261-b5a4-938271605f4e' };
+
 /** A session that the API answered, as the shell answers it. */
 type SignedIn = Extract<SessionReply, { kind: 'signed_in' }>;
 

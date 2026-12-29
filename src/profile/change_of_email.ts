@@ -40,7 +40,7 @@ interface Failed {
 export interface Change {
   readonly step: Step;
   readonly working: Working;
-  /** The failure of the last request, where the line over the buttons says it. */
+  /** The failure of the last request, where neither a field's line, a wait nor a toast says it: the line over the buttons does, but of one that ended as `answered` (SHELL-066). */
   readonly failed: Failed | null;
   readonly address: Field;
   readonly code: Field;

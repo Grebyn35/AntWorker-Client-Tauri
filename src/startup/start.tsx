@@ -106,7 +106,7 @@ export function useHoldSession(): (session: Session | null) => void {
 
 /**
  * What has the function that it is given called, once, as the session that the window holds ends, or
- * is given up, as by a sign-out: what takes away a thing of the session's that nothing else takes
+ * is given up, as by a sign-out, and at once where the window holds none: what takes away a thing of the session's that nothing else takes
  * with it, such as a toast that names the person's address (STARTUP-035), in what `Start` draws once
  * it has read the session. Throws in what `Start` doesn't draw.
  */

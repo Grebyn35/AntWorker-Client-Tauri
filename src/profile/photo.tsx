@@ -35,8 +35,8 @@ const FAULTS = {
 
 /**
  * What a failure of a change of the photo does. Where the account is newer than the change's, it is read
- * again. Then a toast says the failure, whichever it is, but where it asks the button to wait, which
- * `waitsOn` has it do while the section is drawn.
+ * again. Then `toastFailure` takes the failure, but where it asks the button to wait, which `waitsOn` has it
+ * do while the section is drawn.
  */
 function useFails(): (
   title: string,

@@ -60,40 +60,49 @@ test('profile_014_the_rename_names_the_last_version_of_that_name_also_once_the_n
   expect(renames(shell)).toEqual([{ operation: RENAME, body: { name: 'Olivia Smith' }, if_match: '"2"' }]);
 });
 
+/**
+ * Has a person who typed `typed`, or nothing where it is `null`, press `Save` once the reads of the account
+ * that begin meanwhile gave `answers`, in turn, and before the window draws any of them, and gives the name
+ * and the version of the rename.
+ */
+async function savedBeforeDrawn(typed: string | null, ...answers: ReturnType<typeof versionOf>[]) {
+  const shell = await profileShown([versionOf(1), { kind: 'waits' }]);
+  shell.replies(RENAME, { kind: 'waits' });
+  if (typed !== null) {
+    await typesName(typed);
+  }
+  for (const _ of answers) {
+    await act(() => shell.frame(userUpdated));
+  }
+
+  await act(async () => {
+    for (const answer of answers) {
+      shell.answerWaiting(ACCOUNT, answer);
+      await settled();
+    }
+    button('Save').click();
+  });
+
+  const sent = renames(shell);
+  undrawAndRemoveStandInShell();
+  return sent;
+}
+
 test('profile_014_a_press_before_the_window_shows_a_newer_version_of_the_name_names_that_version', async () => {
   for (const typed of [null, 'Olivia Smith']) {
-    const shell = await profileShown([versionOf(1), { kind: 'waits' }]);
-    shell.replies(RENAME, { kind: 'waits' });
-    if (typed !== null) {
-      await typesName(typed);
+    // Where another name follows it, the version is the last of the name that was typed over still.
+    for (const answers of [[versionOf(2)], [versionOf(2), versionOf(3, { name: 'Olivia Jones' })]]) {
+      expect(await savedBeforeDrawn(typed, ...answers)).toEqual([
+        { operation: RENAME, body: { name: typed ?? 'Olivia Owner' }, if_match: '"2"' },
+      ]);
     }
-    await act(() => shell.frame(userUpdated));
-
-    await act(async () => {
-      shell.answerWaiting(ACCOUNT, versionOf(2));
-      await settled();
-      button('Save').click();
-    });
-
-    expect(renames(shell)).toEqual([
-      { operation: RENAME, body: { name: typed ?? 'Olivia Owner' }, if_match: '"2"' },
-    ]);
-    undrawAndRemoveStandInShell();
   }
 });
 
 test('profile_014_a_press_before_the_window_shows_a_newer_name_names_the_version_of_the_name_that_it_shows', async () => {
-  const shell = await profileShown([versionOf(1), { kind: 'waits' }]);
-  shell.replies(RENAME, { kind: 'waits' });
-  await act(() => shell.frame(userUpdated));
-
-  await act(async () => {
-    shell.answerWaiting(ACCOUNT, versionOf(2, { name: 'Olivia Jones' }));
-    await settled();
-    button('Save').click();
-  });
-
-  expect(renames(shell)).toEqual([{ operation: RENAME, body: { name: 'Olivia Owner' }, if_match: '"1"' }]);
+  expect(await savedBeforeDrawn(null, versionOf(2, { name: 'Olivia Jones' }))).toEqual([
+    { operation: RENAME, body: { name: 'Olivia Owner' }, if_match: '"1"' },
+  ]);
 });
 
 test('profile_014_an_account_whose_answer_had_no_version_is_renamed_without_one', async () => {

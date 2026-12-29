@@ -36,8 +36,8 @@ import {
 } from './page';
 import { type Reply, type SessionReply, type StandInShell, shellTakingLines } from './shell';
 import {
-  aSession,
   Next,
+  newSession,
   owingTheProof,
   owingTheSetup,
   owingTheTerms,
@@ -85,8 +85,8 @@ export const RECOVERY = 'K7QM-3XDT-9RHV-N2PC-6WZB-4YF8';
 /** The challenge of a sign-in that waits for its second factor. */
 export const CHALLENGE = 'k3cTmL9pQ2wX7vB1nR5sY8dF4hJ6gA0z';
 
-/** The answer of 201 that gives the session of {@link aSession}, as the shell gives the window a `SessionResponse`, which holds no token. */
-export const created: Reply = { kind: 'success', status: 201, body: aSession };
+/** The answer of 201 that gives the session of {@link newSession}, as the shell gives the window a `SessionResponse`, which holds no token. */
+export const created: Reply = { kind: 'success', status: 201, body: newSession };
 
 /** The answer of 200 to `POST /v1/sessions` that gives {@link CHALLENGE}. */
 export const challenged: Reply = {
@@ -451,7 +451,7 @@ export function expectTermsNoteInPlace(): void {
  */
 export async function signedInShown() {
   const drawn = screensShown([signedIn]);
-  await screen.findByText(`Signed in as ${aSession.user_id}`);
+  await screen.findByText(`Signed in as ${newSession.user_id}`);
   return drawn;
 }
 

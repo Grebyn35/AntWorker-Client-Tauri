@@ -15,8 +15,6 @@ interface Draft {
   readonly words: string;
   /** The name over which they typed. */
   readonly over: string;
-  /** The `ETag` of the last account of that name that was drawn. */
-  readonly etag: string | undefined;
 }
 
 /** Whether the API refused the name of `failure`'s request itself. */
@@ -32,16 +30,13 @@ const refusesTheName = (failure: SendFailure): boolean =>
  * neither refuses it for another change of the account, such as a new photo, that the area has read.
  */
 export function Name({ field }: { readonly field: RefObject<HTMLInputElement | null> }) {
-  const { account, etag, now, hold, readAgain, changing, change } = useAccount();
+  const { account, now, etagOf, hold, readAgain, changing, change } = useAccount();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [until, waitsOn] = useWait();
   const drawn = useDrawn();
   const saving = changing.has('name');
-  if (draft !== null && draft.over === account.name && draft.etag !== etag) {
-    setDraft({ ...draft, etag });
-  }
-  const typed: Draft = draft ?? { words: account.name, over: account.name, etag };
+  const typed: Draft = draft ?? { words: account.name, over: account.name };
   const refused = (line: string): void => {
     setError(line);
     field.current?.focus();
@@ -70,9 +65,7 @@ export function Name({ field }: { readonly field: RefObject<HTMLInputElement | n
       return;
     }
     setError(null);
-    // The area may hold a newer version than the one that is drawn.
-    const held = now();
-    const version = ifMatch(held?.account.name === typed.over ? held : typed);
+    const version = ifMatch({ etag: etagOf(typed.over) });
     change('name', () =>
       send({ operation: 'PATCH /v1/users/me', body: { name: typed.words }, ...version }).then(
         ({ body, etag }) => {

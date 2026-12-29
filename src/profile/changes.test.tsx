@@ -159,6 +159,21 @@ test('profile_005_a_change_that_is_answered_while_another_page_shows_is_held_too
   expect(nameField().value).toBe('Olivia Smith');
 });
 
+test('profile_005_a_new_address_that_is_answered_while_another_page_shows_is_held_too', async () => {
+  const shell = await profileShown([versionOf(1), { kind: 'waits' }]);
+  await codeTyped(shell);
+  shell.replies(CONFIRM_CHANGE, { kind: 'waits' });
+  await userEvent.keyboard('{Enter}');
+  // The page goes with the dialog that is open over it, as where the open workspace went.
+  await act(async () => screen.getByText('To another page').click());
+
+  await act(async () => shell.answerWaiting(CONFIRM_CHANGE, EMAIL_CHANGED));
+
+  await readsSent(shell, 2);
+  await userEvent.click(button('Back to Profile'));
+  expect(section('Email').textContent).toContain(NEW_EMAIL);
+});
+
 test('profile_005_a_new_photo_and_a_removal_that_are_answered_while_another_page_shows_are_held_too', async () => {
   for (const [name, operation, answer, shown] of [
     ['Upload photo', SET_AVATAR, versionOf(2, { avatar_url: NEW_AVATAR_PATH }), [NEW_AVATAR_PATH]],

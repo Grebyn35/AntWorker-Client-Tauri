@@ -69,6 +69,8 @@ export class Reads {
    * next read of the session that begins takes (STARTUP-027).
    */
   private asks: ((end: ReadAgainEnd) => void)[] = [];
+  /** The ID, in small letters, of the last session that ended, or was given up, while the window held it (STARTUP-024). */
+  private endedId: string | null = null;
   /** What the areas have called as the session that the window holds ends (STARTUP-035). */
   private ends: (() => void)[] = [];
 
@@ -108,13 +110,14 @@ export class Reads {
   /**
    * Holds `session`, which an answer of the API gave, as the session that the API answered, or no
    * session where `session` is `null`, in place of the session held, once the window holds what the
-   * start read (STARTUP-024). Reads the session again where the session held owed the proof of
+   * start read (STARTUP-024), but one that ended while the window held it, whose answer comes too late.
+   * Reads the session again where the session held owed the proof of
    * its email address or the setup of a second factor and `session` owes neither (STARTUP-026),
    * and the capabilities again where `session` owes the proof of an address while they say that
    * no email is sent (STARTUP-028).
    */
   readonly holdGiven = (session: Session | null): void => {
-    if (this.read.kind !== 'read') {
+    if (this.read.kind !== 'read' || (session !== null && session.id.toLowerCase() === this.endedId)) {
       return;
     }
     const held = this.read.session;
@@ -142,9 +145,13 @@ export class Reads {
     this.readSessionAgain();
   };
 
-  /** Has `end` be called, once, as the session that the window holds has ended, or is given up (STARTUP-035). */
+  /** Has `end` be called, once, as the session that the window holds has ended, or is given up, and at once where it holds none (STARTUP-035). */
   readonly untilSessionEnds = (end: () => void): void => {
-    this.ends.push(end);
+    if (this.read.kind === 'read' && this.read.session.kind === 'signed_in') {
+      this.ends.push(end);
+    } else {
+      end();
+    }
   };
 
   /** The handlers of the areas that asked for frames, by the name of the frames (STARTUP-030). */
@@ -219,9 +226,13 @@ export class Reads {
   };
 
   private hold(read: Read): void {
+    const before = this.read;
     this.read = read;
     this.show(read);
     if (read.kind === 'read' && read.session.kind !== 'signed_in') {
+      if (before.kind === 'read' && before.session.kind === 'signed_in') {
+        this.endedId = before.session.session.id.toLowerCase();
+      }
       const { ends } = this;
       this.ends = [];
       for (const end of ends) {

@@ -172,6 +172,20 @@ test('profile_024_focus_goes_to_the_field_of_a_refused_code_after_a_press_of_the
   await waitFor(() => expect(document.activeElement).toBe(codeField()));
 });
 
+test('profile_024_a_code_that_the_first_step_sent_takes_the_mark_and_the_line_away_too', async () => {
+  const shell = await confirms(WRONG_CODE);
+  await waitFor(() => expect(invalid(codeField())).toBe(true));
+  shell.replies(SEND_CODE, CODE_SENT);
+  await userEvent.click(dialogs('link', 'Use a different address'));
+  await waitFor(() => expect(document.activeElement).toBe(newEmailField()));
+
+  await userEvent.keyboard('{Enter}');
+
+  await waitFor(() => expect(codeField()).toBeDefined());
+  expect(line()).toBeNull();
+  expect(invalid(codeField())).toBe(false);
+});
+
 test('profile_024_another_code_takes_the_mark_and_the_line_away', async () => {
   const shell = await confirms(EXPIRED);
   await waitFor(() => expect(line()).toContain('has run out'));

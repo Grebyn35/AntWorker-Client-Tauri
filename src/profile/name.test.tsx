@@ -244,6 +244,25 @@ test('profile_016_a_newer_name_that_the_area_read_before_the_press_shows_so_too_
   }
 });
 
+/**
+ * Ends the read of the account that is under way on `shell` with `reply`, and fails unless the save that was
+ * refused waits on, until the read after it, which gives another name, has that name show.
+ */
+async function expectNextReadToTell(
+  shell: StandInShell,
+  reply: Exclude<Reply, { kind: 'waits' }>,
+): Promise<void> {
+  await act(async () => shell.answerWaiting(ACCOUNT, reply));
+  await settled();
+
+  expect(line()).toBeNull();
+  expectWorking(button('Save'), true);
+  expectWaiting(nameField(), true);
+  await act(async () => shell.answerWaiting(ACCOUNT, versionOf(3, { name: 'Olivia Jones' })));
+  await waitFor(() => expect(line()).toBe(RENAMED_ELSEWHERE));
+  expect(nameField().value).toBe('Olivia Jones');
+}
+
 test('profile_016_the_read_after_the_refusal_follows_one_that_was_under_way_which_may_be_older', async () => {
   const shell = await profileShown([versionOf(1), { kind: 'waits' }]);
   shell.replies(RENAME, OUTDATED);
@@ -252,14 +271,7 @@ test('profile_016_the_read_after_the_refusal_follows_one_that_was_under_way_whic
   await userEvent.click(button('Save'));
   await waitFor(() => expect(renames(shell)).toHaveLength(1));
 
-  await act(async () => shell.answerWaiting(ACCOUNT, versionOf(1)));
-  await settled();
-
-  expect(line()).toBeNull();
-  expectWorking(button('Save'), true);
-  await act(async () => shell.answerWaiting(ACCOUNT, versionOf(2, { name: 'Olivia Jones' })));
-  await waitFor(() => expect(line()).toBe(RENAMED_ELSEWHERE));
-  expect(nameField().value).toBe('Olivia Jones');
+  await expectNextReadToTell(shell, versionOf(1));
 });
 
 /**
@@ -390,17 +402,10 @@ async function refusedWhileThePhotoGoes(): Promise<StandInShell> {
 }
 
 test('profile_016_where_the_answer_to_another_change_overtakes_that_read_the_next_read_says_whether_the_name_changed', async () => {
-  const shell = await refusedWhileThePhotoGoes();
-  const renamed = versionOf(3, { name: 'Olivia Jones' });
-
-  await act(async () => shell.answerWaiting(ACCOUNT, renamed));
-  await settled();
-
-  expect(line()).toBeNull();
-  expectWorking(button('Save'), true);
-  await act(async () => shell.answerWaiting(ACCOUNT, renamed));
-  await waitFor(() => expect(line()).toBe(RENAMED_ELSEWHERE));
-  expect(nameField().value).toBe('Olivia Jones');
+  for (const overtaken of [versionOf(2, { name: 'Olivia Jones' }), { kind: 'no_answer' }] as const) {
+    await expectNextReadToTell(await refusedWhileThePhotoGoes(), overtaken);
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('profile_017_where_the_window_s_frame_goes_before_that_read_began_a_toast_says_the_refusal_too', async () => {

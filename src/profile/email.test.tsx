@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import { expect, test } from 'vitest';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   addressTyped,
   button,
@@ -37,14 +38,20 @@ test('profile_018_where_it_sends_none_the_section_says_why_the_address_cant_be_c
   expect(within(section('Email')).queryByRole('button')).toBeNull();
 });
 
-test('profile_018_where_it_comes_to_send_none_the_focus_of_change_goes_to_the_name', async () => {
-  const shell = await profileShown(undefined, WITH_BOTH, NO_EMAIL);
-  button('Change').focus();
+test('profile_018_where_it_comes_to_send_none_the_focus_of_change_alone_goes_to_the_name', async () => {
+  for (const [held, goesTo] of [
+    ['Change', nameField],
+    ['Upload photo', () => button('Upload photo')],
+  ] as const) {
+    const shell = await profileShown(undefined, WITH_BOTH, NO_EMAIL);
+    button(held).focus();
 
-  await emailTurnedOff(shell);
+    await emailTurnedOff(shell);
 
-  expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
-  expect(document.activeElement).toBe(nameField());
+    expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
+    expect(document.activeElement).toBe(goesTo());
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('profile_018_where_it_comes_to_send_none_the_dialog_goes_and_doesnt_come_back', async () => {

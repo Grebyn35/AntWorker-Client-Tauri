@@ -30,6 +30,8 @@ type Told = () => void;
  */
 class HeldReads {
   private held: AccountState = { state: 'reading' };
+  /** The `ETag` of the last account of each name that the area held. */
+  private readonly versions = new Map<string, string | undefined>();
   /** Whether `HeldAccount` is drawn: a read that ends once it is gone holds nothing, and none begins. */
   private drawn = false;
   /** Whether a read is under way, and whether it is to be followed by another. */
@@ -59,6 +61,9 @@ class HeldReads {
   /** The account that the area holds now, as a handler reads it between drawings, or `null` where it holds none. */
   readonly now = (): Account | null => (this.held.state === 'read' ? this.held : null);
 
+  /** The `ETag` of the last account named `name` that the area held, also where the window hasn't drawn it. */
+  readonly etagOf = (name: string): string | undefined => this.versions.get(name);
+
   /** Sends the first read, and again where it failed, which shows that it is under way, and its failure. */
   readonly again = (): void => {
     this.show({ state: 'reading' });
@@ -74,8 +79,8 @@ class HeldReads {
 
   /**
    * Reads the account again, and resolves once a read that began after this was called has ended, after
-   * which the area holds what it answered, or what it held before, where it failed. Where `HeldAccount`
-   * has gone before that read began, it reads nothing, and resolves all the same.
+   * which the area holds what it answered, or what it held before, where it failed. Once `HeldAccount` has
+   * gone, a read that ends has the area hold nothing, and none begins: this resolves all the same.
    */
   readonly readAgain = (): Promise<void> =>
     new Promise((told) => {
@@ -116,31 +121,35 @@ class HeldReads {
     this.waiting = [];
     send({ operation: 'GET /v1/users/me' }).then(
       ({ body, etag }) => {
-        if (changes !== this.changes && this.drawn) {
-          // The answer to a change overtook this one, so what waits for the account waits for the read after it.
-          this.waiting.push(...waiting);
-          this.ended([]);
-          return;
+        if (changes === this.changes) {
+          this.show({ state: 'read', account: body, etag });
         }
-        this.show({ state: 'read', account: body, etag });
-        this.ended(waiting);
+        this.ended(changes, waiting);
       },
       () => {
         if (first) {
           this.show({ state: 'failed' });
         }
-        this.ended(waiting);
+        this.ended(changes, waiting);
       },
     );
   }
 
-  /** Tells `waiting` that the read has ended, and reads the account again, where that was asked for meanwhile. */
-  private ended(waiting: readonly Told[]): void {
+  /**
+   * Tells `waiting` that the read which began after `changes` answers to a change has ended, and reads the
+   * account again, where that was asked for meanwhile. Where an answer to a change overtook the read, what
+   * waits for the account waits for the read that then follows.
+   */
+  private ended(changes: number, waiting: readonly Told[]): void {
     this.reading = false;
+    const overtaken = changes !== this.changes && this.drawn;
+    if (overtaken) {
+      this.waiting.push(...waiting);
+    }
     if (this.more) {
       this.follow();
     }
-    for (const tell of waiting) {
+    for (const tell of overtaken ? [] : waiting) {
       tell();
     }
   }
@@ -148,6 +157,9 @@ class HeldReads {
   private show(held: AccountState): void {
     if (this.drawn) {
       this.held = held;
+      if (held.state === 'read') {
+        this.versions.set(held.account.name, held.etag);
+      }
       this.draw(held);
     }
   }
@@ -163,6 +175,7 @@ type Change = 'name' | 'removal' | 'choice';
 interface Does {
   readonly again: HeldReads['again'];
   readonly now: HeldReads['now'];
+  readonly etagOf: HeldReads['etagOf'];
   readonly hold: HeldReads['hold'];
   readonly readAgain: HeldReads['readAgain'];
   /** The changes that are under way, also where the page that began one has gone since. */
@@ -208,6 +221,7 @@ export function HeldAccount({ children }: { readonly children: ReactNode }) {
       ...held,
       again: reads.again,
       now: reads.now,
+      etagOf: reads.etagOf,
       hold: reads.hold,
       readAgain: reads.readAgain,
       changing,
