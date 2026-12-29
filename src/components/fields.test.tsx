@@ -27,7 +27,7 @@ const error = 'Your name was changed on another device while you were typing.';
 /** A field of a name, invalid or not, with the words of its error. */
 function nameField(invalid: boolean) {
   return (
-    <TextField isInvalid={invalid} defaultValue="Olivia Owner">
+    <TextField purpose="name" isInvalid={invalid} defaultValue="Olivia Owner">
       <Label>Your name</Label>
       <Input />
       <FieldError>{error}</FieldError>
@@ -48,11 +48,28 @@ test('components_007_a_valid_field_shows_no_words_of_its_error', async () => {
   expect(screen.queryByText(error)).toBeNull();
 });
 
+test('components_054_a_field_says_what_of_the_person_s_own_it_takes_and_one_that_takes_nothing_of_theirs_says_none', async () => {
+  const purposes = ['name', 'email', 'current-password', 'new-password', 'one-time-code', null] as const;
+  draw(
+    purposes.map((purpose) => (
+      <TextField key={purpose} purpose={purpose}>
+        <Label>{`Field ${purpose}`}</Label>
+        <Input />
+      </TextField>
+    )),
+  );
+
+  for (const purpose of purposes) {
+    const field = screen.getByLabelText(`Field ${purpose}`);
+    expect(field.getAttribute('autocomplete')).toBe(purpose);
+  }
+});
+
 test('components_008_enter_in_a_field_sends_the_form_that_it_is_in_once', async () => {
   const sent = vi.fn((event: SubmitEvent) => event.preventDefault());
   draw(
     <form aria-label="Sign in" onSubmit={(event) => sent(event.nativeEvent as SubmitEvent)}>
-      <TextField>
+      <TextField purpose={null}>
         <Label>Email</Label>
         <Input />
       </TextField>
@@ -374,7 +391,7 @@ test('components_011_backspace_in_a_box_with_characters_after_it_moves_them_one_
 /** The field of an email address, which waits where `waiting`. */
 function emailField(waiting: boolean) {
   return (
-    <TextField isWaiting={waiting}>
+    <TextField purpose={null} isWaiting={waiting}>
       <Label>Email</Label>
       <Input />
     </TextField>
@@ -383,7 +400,7 @@ function emailField(waiting: boolean) {
 
 test('components_042_a_field_of_which_nothing_says_that_it_waits_takes_letters', async () => {
   draw(
-    <TextField>
+    <TextField purpose={null}>
       <Label>Email</Label>
       <Input />
     </TextField>,

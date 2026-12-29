@@ -43,7 +43,7 @@ pub use processes::{end_processes_of, processes_of};
 #[cfg(target_os = "linux")]
 pub use profile::photo_chosen;
 pub use profile::{account, new_address_typed, profile_shown};
-pub use sign_in::{PASSWORD, SignIn, challenge, held_failure, signed_in, too_many};
+pub use sign_in::{PASSWORD, SignIn, challenge, held_failure, offering, signed_in, too_many};
 #[cfg(any(target_os = "linux", windows))]
 pub use theme::in_each_theme;
 pub use window_frame::{account_opened, framed, members_shown, page, three_members, workspace};

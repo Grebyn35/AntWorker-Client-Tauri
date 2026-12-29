@@ -46,7 +46,7 @@ const Ends = createContext<Reads['untilSessionEnds'] | null>(null);
 const Reader = createContext<((ended?: (end: ReadAgainEnd) => void) => void) | null>(null);
 
 /** What reads the capabilities again where an area asks for it (STARTUP-029). */
-const CapabilitiesReader = createContext<(() => void) | null>(null);
+const CapabilitiesReader = createContext<Reads['askedForCapabilities'] | null>(null);
 
 /** What gives an area the frames of a name that it asks for (STARTUP-030). */
 const Frames = createContext<((event: Frame['event'], handler: (frame: Frame) => void) => () => void) | null>(
@@ -148,10 +148,11 @@ export function useReadSessionAgain(): (ended?: (end: ReadAgainEnd) => void) => 
 
 /**
  * What reads the capabilities again, as where an area reads a version of the terms of service
- * that the capabilities that the window holds don't name (STARTUP-029), in what `Start` draws once
- * it has read the session. Throws in what `Start` doesn't draw.
+ * that the capabilities that the window holds don't name, and calls the function that it is given,
+ * where it is, once that read has ended (STARTUP-029), in what `Start` draws once it has read the
+ * session. Throws in what `Start` doesn't draw.
  */
-export function useReadCapabilitiesAgain(): () => void {
+export function useReadCapabilitiesAgain(): (ended?: () => void) => void {
   const readAgain = use(CapabilitiesReader);
   if (readAgain === null) {
     throw new Error('the capabilities are read again by what the start draws once it has read the session');

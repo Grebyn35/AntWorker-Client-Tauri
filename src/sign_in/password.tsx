@@ -2,10 +2,14 @@
 // `POST /v1/sessions`, and what it shows of each answer.
 
 import { type FormEvent, useEffect, useRef, useState } from 'react';
-import { Button, FieldError, InputGroup, Label, TextField } from '../components';
+import { Button, Link } from '../components';
 import type { Session } from '../contract';
-import { Panel, type SendFailure, send, toastFailure, useWait, WaitLine } from '../shell';
+import { Panel, type SendFailure, send, toastFailure, WaitLine } from '../shell';
+import { EmailField } from './email_field';
+import { LineWithLink } from './line_with_link';
 import { PasswordField } from './password_field';
+import { names, refusedAs } from './refusals';
+import type { Wait } from './waits';
 import { say } from './words';
 
 /** The line under the title that says why the person is here, where one does. */
@@ -28,28 +32,29 @@ const NONE: Refused = { email: null, password: null, together: false };
  * name. `null` for any other failure, and for field errors that name no field of the form.
  */
 function refusedFields(failure: SendFailure): Refused | null {
-  if (failure.kind !== 'refusal') {
-    return null;
-  }
-  if (failure.code === 'auth.invalid_credentials') {
+  if (refusedAs(failure, 'auth.invalid_credentials')) {
     return { email: null, password: say.wrongEmailOrPassword, together: true };
   }
-  const fields =
-    failure.code === 'request.invalid_fields' ? (failure.errors ?? []).map((error) => error.field) : [];
-  const email = fields.includes('/email') ? say.validEmail : null;
-  const password = fields.includes('/password') ? say.yourPassword : null;
+  const email = names(failure, '/email') ? say.validEmail : null;
+  const password = names(failure, '/password') ? say.yourPassword : null;
   return email === null && password === null ? null : { email, password, together: false };
 }
 
-/** What the form takes: the email address, which the sign-in keeps, and what it does with each answer. */
+/** What the form takes: the email address and the wait, which the sign-in keeps, what it does with each answer, and where its links go. */
 interface PasswordFormProps {
   readonly email: string;
   readonly onEmail: (email: string) => void;
+  /** The wait of the button for the address that the field holds (SIGN_IN-006). */
+  readonly wait: Wait;
   readonly why: Why;
   /** Holds the session that the API answered (STARTUP-024). */
   readonly signedIn: (session: Session) => void;
   /** Asks for the code of the account's second factor, of `challenge`. */
   readonly challenged: (challenge: string) => void;
+  /** Goes to Forgot password, or `null` while the deployment sends no email (SIGN_IN-058). */
+  readonly toForgotPassword: (() => void) | null;
+  /** Goes to Create account (SIGN_IN-059). */
+  readonly toCreateAccount: () => void;
 }
 
 /**
@@ -57,13 +62,22 @@ interface PasswordFormProps {
  * password, and shows what the API answered: the session, which the window then holds, the
  * challenge of the second factor, or what the API refused, beside its field, under the button, or
  * in a toast (SIGN_IN-001 to SIGN_IN-007), with the line under its title that `why` names
- * (SIGN_IN-014).
+ * (SIGN_IN-014), and the links to Forgot password and Create account.
  */
-export function PasswordForm({ email, onEmail, why, signedIn, challenged }: PasswordFormProps) {
+export function PasswordForm({
+  email,
+  onEmail,
+  wait,
+  why,
+  signedIn,
+  challenged,
+  toForgotPassword,
+  toCreateAccount,
+}: PasswordFormProps) {
   const [password, setPassword] = useState('');
   const [working, setWorking] = useState(false);
   const [refused, setRefused] = useState(NONE);
-  const [until, waitOn] = useWait();
+  const [until, waitOn] = wait;
   const emailField = useRef<HTMLInputElement>(null);
   const passwordField = useRef<HTMLInputElement>(null);
   // Each refusal of a field moves focus to the first field that it refused: a new object for each,
@@ -124,23 +138,16 @@ export function PasswordForm({ email, onEmail, why, signedIn, challenged }: Pass
       {/* The screen checks nothing that the person typed before it sends it, as UI-05 says. */}
       <form className="flex flex-col gap-5" noValidate onSubmit={submit}>
         <div className="flex flex-col gap-3.5">
-          <TextField
-            name="email"
-            type="email"
+          <EmailField
             value={email}
             onChange={onEmail}
             isWaiting={working}
-            isInvalid={refused.email !== null || refused.together}
-            validationBehavior="aria"
+            error={refused.email}
+            isInvalid={refused.together}
             // Focus starts on the first empty field (`Desk-02-Keyboard.dc.html`).
             autoFocus={email === ''}
-          >
-            <Label>{say.email}</Label>
-            <InputGroup>
-              <InputGroup.Input ref={emailField} placeholder={say.emailExample} />
-            </InputGroup>
-            {refused.email === null ? null : <FieldError>{refused.email}</FieldError>}
-          </TextField>
+            inputRef={emailField}
+          />
           <PasswordField
             value={password}
             onChange={setPassword}
@@ -149,6 +156,13 @@ export function PasswordForm({ email, onEmail, why, signedIn, challenged }: Pass
             autoFocus={email !== ''}
             inputRef={passwordField}
           />
+          {toForgotPassword === null ? null : (
+            <div className="flex justify-end">
+              <Link isDisabled={working} onPress={toForgotPassword}>
+                {say.forgotPassword}
+              </Link>
+            </div>
+          )}
         </div>
         <div className="flex flex-col gap-2">
           <Button type="submit" variant="primary" isPending={working} isWaiting={until !== null}>
@@ -157,6 +171,16 @@ export function PasswordForm({ email, onEmail, why, signedIn, challenged }: Pass
           {until === null ? null : <WaitLine until={until} words={say.tooManyTries} />}
         </div>
       </form>
+      <p className="type-body m-0 text-ink-2">
+        <LineWithLink
+          line={say.newHere}
+          link={
+            <Link isDisabled={working} onPress={toCreateAccount}>
+              {say.createAccount}
+            </Link>
+          }
+        />
+      </p>
     </Panel>
   );
 }

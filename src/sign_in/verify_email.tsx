@@ -8,6 +8,7 @@ import { Button, Link } from '../components';
 import { Panel, type SendFailure, send, toastDone, toastFailure, useWait, WaitLine } from '../shell';
 import { useHoldSession, useReadSessionAgain } from '../startup';
 import { CodeBoxes } from './code_boxes';
+import { useIsOfRegistration } from './first_code';
 import { signOut } from './sign_out';
 import { say } from './words';
 
@@ -97,11 +98,13 @@ interface VerifyEmailProps {
 export function VerifyEmail({ email, changeEmail: ChangeEmail }: VerifyEmailProps) {
   const hold = useHoldSession();
   const readAgain = useReadSessionAgain();
+  const registered = useIsOfRegistration();
   const [code, setCode] = useState('');
   const [working, setWorking] = useState<Working>(null);
   const [refused, setRefused] = useState<Refused>(null);
-  // The address that the last code that the screen asked for went to, which the line names.
-  const [sentTo, setSentTo] = useState<string | null>(null);
+  // The address that the last code went to that the screen asked for, or that the registration sent the
+  // first one to, which the line names.
+  const [sentTo, setSentTo] = useState<string | null>(registered ? email : null);
   const [verifyUntil, verifyWaitsOn] = useWait();
   const [sendUntil, sendWaitsOn] = useWait();
   const [changes, setChanges] = useState(false);

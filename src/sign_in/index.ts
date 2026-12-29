@@ -1,5 +1,6 @@
 // The `sign_in` area's part of the window: signing in with an email address and a password, and
-// with the second factor of an account that has an authenticator app, Verify your email, Set up
+// with the second factor of an account that has an authenticator app, creating an account, a forgotten
+// password, the address that the sign-in shows filled in after a session that ended elsewhere, Verify your email, Set up
 // authenticator and Accept terms, each with its sign-out, but for Set up authenticator's recovery
 // codes, Confirm it's you, the proof of who the person is that the API asks for before an action,
 // which the window's composition file gives the bridge, and the sign-out that it gives the window's
@@ -9,6 +10,7 @@
 
 export { AcceptTerms } from './accept_terms';
 export { ConfirmItsYou, proveWhoYouAre } from './confirm_its_you';
+export { useSessionsAddress } from './sessions_address';
 export { SetUpAuthenticator } from './set_up_authenticator';
 export { SignIn } from './sign_in';
 export { useSignOut } from './sign_out';

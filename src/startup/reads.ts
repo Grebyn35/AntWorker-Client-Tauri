@@ -65,6 +65,11 @@ export class Reads {
    */
   private capabilitiesAgain = false;
   /**
+   * What the areas that asked for a read of the capabilities again wait with for its end, which the
+   * next such read that begins takes (STARTUP-029).
+   */
+  private capabilitiesAsks: (() => void)[] = [];
+  /**
    * How many sessions, or none, the areas have given the window (STARTUP-024): a read of the
    * session again that began before the last of them holds nothing once it ends.
    */
@@ -230,10 +235,14 @@ export class Reads {
   }
 
   /**
-   * Reads the capabilities again where an area asks for it, as {@link Reads.featureDisabled} does
-   * (STARTUP-029).
+   * Reads the capabilities again where an area asks for it, as {@link Reads.featureDisabled} does, and
+   * calls `ended`, where it is given, once the first such read that begins after the ask has ended,
+   * whether or not it gave the capabilities (STARTUP-029).
    */
-  readonly askedForCapabilities = (): void => {
+  readonly askedForCapabilities = (ended?: () => void): void => {
+    if (ended !== undefined) {
+      this.capabilitiesAsks.push(ended);
+    }
     this.readCapabilitiesAgain();
   };
 
@@ -285,11 +294,16 @@ export class Reads {
     }
     this.readingCapabilities = true;
     this.capabilitiesAgain = false;
+    const asks = this.capabilitiesAsks;
+    this.capabilitiesAsks = [];
     const ended = (capabilities: Capabilities | null) => {
       if (capabilities !== null && this.read.kind === 'read') {
         this.hold({ ...this.read, capabilities });
       }
       this.readingCapabilities = false;
+      for (const ask of asks) {
+        ask();
+      }
       if (this.capabilitiesAgain) {
         this.readCapabilitiesAgain();
       }

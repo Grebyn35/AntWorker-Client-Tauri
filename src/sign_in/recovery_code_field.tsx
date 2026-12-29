@@ -27,6 +27,7 @@ export function RecoveryCodeField({ value, onChange, isWaiting, wrong, inputRef 
   return (
     <TextField
       name="recovery_code"
+      purpose="one-time-code"
       value={value}
       onChange={onChange}
       isWaiting={isWaiting}

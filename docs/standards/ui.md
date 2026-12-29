@@ -120,6 +120,11 @@ The accessibility bar is Levels A and AA of version 2.2 of the Web Content Acces
 - Why: an automated check finds only a part of what the criteria ask, so the bar is built to, checked where a test can, and claimed nowhere (ADR-0016, ADR-0069).
 - Check: `test`, for the automated check, and `review`.
 
+### UI-14 A field says what of the person's own it takes
+A text field says in the page, by the attribute `autocomplete`, what of the person's own it takes: `name` for their name, `email` for an email address of theirs, `current-password` for the password that they have, `new-password` for one that they choose, and `one-time-code` for a code that proves who they are and works once, a recovery code among them. The components' `TextField` takes that purpose, or `null` where the field takes none of these, such as the name of a workspace, and the code boxes say `one-time-code` by themselves.
+- Why: success criterion 1.3.5 of the accessibility bar asks for the purpose of a field that takes something about the person (UI-11), and the automated check reads only whether a purpose that is given is a valid one.
+- Check: `compiler`, that a text field gives a purpose or `null`, and `review`, that it is the field's own.
+
 ### UI-12 Dates and times follow the device's region
 A date or a time reads as the device's region gives it: in a list and in details in one form, with the month's name, and in a field in the order in which the region writes a date in numbers. How far off one is, such as an invitation's end in 6 days, or a wait of 12 minutes before the person can try again, reads in the client's words (UI-03), with its number as the region writes numbers, and so do how large a file is and how much of it went. A screen formats each through the one function for it, in `src/components/`, and not by itself.
 - Why: a date, and a time that is near, read as the person's region writes them wherever they stand, and a field takes a date in the order in which the person writes one in numbers, where `Desk-01-Window.dc.html` has fields and lists in one format.

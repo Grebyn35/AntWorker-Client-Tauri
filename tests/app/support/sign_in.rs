@@ -38,9 +38,18 @@ impl SignIn {
     /// Panics as [`SignIn::shown`] does.
     #[must_use]
     pub fn shown_by(app: App, answer: Reply) -> Self {
+        Self::shown_offering(app, &offering(&Value::Null), answer)
+    }
+
+    /// Starts `app`, as [`SignIn::shown_by`] does, whose API's capabilities are `capabilities`.
+    ///
+    /// # Panics
+    ///
+    /// Panics as [`SignIn::shown`] does.
+    #[must_use]
+    pub fn shown_offering(app: App, capabilities: &Value, answer: Reply) -> Self {
         let api = StandInApi::start_on(api_port());
-        let capabilities = json!({ "features": { "email": true, "files": true }, "sign_in_providers": [], "terms_of_service": null });
-        api.reply("GET /v1/capabilities", Reply::json(200, &capabilities));
+        api.reply("GET /v1/capabilities", Reply::json(200, capabilities));
         api.reply("POST /v1/sessions", answer);
         let driver = Driver::start(&app);
         driver.wait_until("document.activeElement.name === 'email'");
@@ -71,7 +80,8 @@ impl SignIn {
     /// Panics where the driver refuses a key.
     pub fn sign_in(&self) {
         self.fill();
-        // `Show password` stands between the field and `Sign in`.
+        // `Show password` and `Forgot password?` stand between the field and `Sign in`.
+        self.driver.press(Key::Tab);
         self.driver.press(Key::Tab);
         self.driver.press(Key::Tab);
         self.driver.press(Key::Enter);
@@ -100,6 +110,16 @@ impl SignIn {
             "document.activeElement.autocomplete === 'one-time-code' && document.activeElement.value === '{code}'"
         ));
     }
+}
+
+/// The capabilities of a deployment that sends email and keeps files, whose terms of service are `terms`.
+#[must_use]
+pub fn offering(terms: &Value) -> Value {
+    json!({
+        "features": { "email": true, "files": true },
+        "sign_in_providers": [],
+        "terms_of_service": terms,
+    })
 }
 
 /// The API's refusal of a request, which the person can fix nothing of, and which the stand-in

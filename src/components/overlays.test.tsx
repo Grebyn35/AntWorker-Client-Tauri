@@ -71,7 +71,7 @@ function inviteDialog(inside: ReactNode = planPopover()) {
               <Modal.Heading>Invite someone to Acme</Modal.Heading>
             </Modal.Header>
             <Modal.Body>
-              <TextField>
+              <TextField purpose={null}>
                 <Label>Email</Label>
                 <Input />
               </TextField>

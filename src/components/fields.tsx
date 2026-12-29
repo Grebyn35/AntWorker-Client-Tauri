@@ -17,9 +17,18 @@ import {
 import { type ReactNode, useContext } from 'react';
 import { InputContext } from 'react-aria-components';
 
-/** What a text field takes: HeroUI's properties, with what it holds as elements, and whether it waits. */
-interface TextFieldProps extends Omit<HeroTextFieldProps, 'children' | 'isReadOnly'> {
+/**
+ * What of the person's own a text field takes (UI-14), as HTML's `autocomplete` names it: their name,
+ * an email address of theirs, the password that they have, one that they choose, or a code that proves
+ * who they are, which works once.
+ */
+type Purpose = 'name' | 'email' | 'current-password' | 'new-password' | 'one-time-code';
+
+/** What a text field takes: HeroUI's properties, with what it holds as elements, its purpose, and whether it waits. */
+interface TextFieldProps extends Omit<HeroTextFieldProps, 'children' | 'isReadOnly' | 'autoComplete'> {
   readonly children: ReactNode;
+  /** What of the person's own the field takes, or `null` where it takes nothing of theirs, as a workspace's name is. */
+  readonly purpose: Purpose | null;
   /** Whether the field waits, as while the request of its form is under way: until then, it takes no letter. */
   readonly isWaiting?: boolean;
 }
@@ -35,13 +44,18 @@ function FieldParts({ isWaiting, children }: { readonly isWaiting: boolean; read
 
 /**
  * A text field, which holds its label, its box, its description and its error together
- * (COMPONENTS-007, COMPONENTS-008). While `isWaiting` holds, it takes no letter, with the look of a
+ * (COMPONENTS-007, COMPONENTS-008), and whose box says its `purpose` (COMPONENTS-054). While `isWaiting` holds, it takes no letter, with the look of a
  * field that is disabled, but keeps the focus and the words that it has, and a screen reader hears
  * it as a field that takes none (COMPONENTS-042).
  */
-export function TextField({ isWaiting = false, children, ...props }: TextFieldProps) {
+export function TextField({ isWaiting = false, purpose, children, ...props }: TextFieldProps) {
   return (
-    <HeroTextField {...props} isReadOnly={isWaiting} {...(isWaiting ? { 'data-waiting': true } : {})}>
+    <HeroTextField
+      {...props}
+      {...(purpose === null ? {} : { autoComplete: purpose })}
+      isReadOnly={isWaiting}
+      {...(isWaiting ? { 'data-waiting': true } : {})}
+    >
       <FieldParts isWaiting={isWaiting}>{children}</FieldParts>
     </HeroTextField>
   );

@@ -1,6 +1,6 @@
 // What the window tests of the sign-in share: the sign-in, Verify your email, Set up authenticator,
-// Accept terms and Confirm it's you drawn as the window's composition file shows them, beside the
-// region of the toasts, on a stand-in for the shell, the operations that they send and the answers
+// Accept terms and Confirm it's you shown on a stand-in for the shell (`screens_before_the_app.tsx`), the
+// operations that they send and the answers
 // of the API that they take, the codes that a person types, the lines and the controls of the
 // screens that tests of more than one file read, where the note of a failure and the still bars
 // stand under a screen's heading, the test of a screen whose first request waits, how a person
@@ -13,17 +13,8 @@ import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect } from 'vitest';
 import type { OperationName } from '../../src/contract';
-import { ChangeEmail } from '../../src/profile';
-import { answerWith, Toasts } from '../../src/shell';
-import {
-  AcceptTerms,
-  ConfirmItsYou,
-  proveWhoYouAre,
-  SetUpAuthenticator,
-  SignIn,
-  VerifyEmail,
-} from '../../src/sign_in';
-import { useCapabilities, useSession } from '../../src/startup';
+import { answerWith } from '../../src/shell';
+import { proveWhoYouAre } from '../../src/sign_in';
 import { SIGN_OUT } from './answers';
 import { expectDisabled } from './controls';
 import {
@@ -34,16 +25,15 @@ import {
   expectStillBars,
   holderOf,
 } from './page';
-import { type Reply, type SessionReply, type StandInShell, shellTakingLines } from './shell';
+import { screensShown } from './screens_before_the_app';
+import type { Reply, SessionReply, StandInShell } from './shell';
 import {
-  Next,
   newSession,
   owingTheProof,
   owingTheSetup,
   owingTheTerms,
   read,
   signedIn,
-  startedOn,
   TERMS_URL,
   TERMS_VERSION,
   withTerms,
@@ -150,55 +140,11 @@ export const signOutAnswered: Extract<Reply, { kind: 'success' }> = {
 };
 
 /**
- * What the start draws once it has read, as the window's composition file draws it: Sign in, while the
- * window holds no session or one that ended, and otherwise Set up authenticator, with Verify your email
- * where the account owes the proof of the address that it names and the capabilities have `email` on, and
- * Accept terms where it owes their acceptance and neither the proof nor the setup while the capabilities
- * name terms, beside what `Next` shows of the session but where Verify your email is given.
+ * Draws the start as `screensShown` does, where the ask for the session answers `session`, and the reads
+ * of the capabilities `reads`, and waits until the sign-in shows.
  */
-function Screens() {
-  const held = useSession();
-  const { features, terms_of_service: terms } = useCapabilities();
-  if (held.kind !== 'signed_in') {
-    return <SignIn />;
-  }
-  const { email_to_verify: email, email_verification_required: owed } = held.session;
-  const setup = held.session.second_factor_setup_required;
-  const acceptance = held.session.terms_acceptance_due && !owed && !setup && terms !== null;
-  const proof =
-    owed && email !== null && features.email ? <VerifyEmail email={email} changeEmail={ChangeEmail} /> : null;
-  return (
-    <>
-      <SetUpAuthenticator owed={setup && !owed} next={proof ?? (acceptance ? <AcceptTerms /> : null)} />
-      {proof === null ? <Next /> : null}
-    </>
-  );
-}
-
-/**
- * Draws the start, with the screens and Confirm it's you once it has read, and the region of the
- * toasts, on a stand-in for the shell that answers each read of the capabilities with the next of
- * `reads`, and each ask for the session with the next of `sessions`.
- */
-function screensShown(sessions: SessionReply[], reads: Reply[] = [read()]) {
-  return startedOn(
-    shellTakingLines(),
-    reads,
-    sessions,
-    <>
-      <Screens />
-      <ConfirmItsYou />
-      <Toasts />
-    </>,
-  );
-}
-
-/**
- * Draws the start as `screensShown` does, where the ask for the session answers `session`, and
- * waits until the sign-in shows.
- */
-export async function signInShown(session: SessionReply = { kind: 'none' }) {
-  const drawn = screensShown([session]);
+export async function signInShown(session: SessionReply = { kind: 'none' }, reads?: Reply[]) {
+  const drawn = screensShown([session], reads);
   await screen.findByRole('heading', { name: 'Sign in' });
   return drawn;
 }

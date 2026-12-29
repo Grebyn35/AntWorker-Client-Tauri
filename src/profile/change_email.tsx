@@ -121,6 +121,7 @@ function TheAddress(change: Change) {
       <TextField
         name="email"
         type="email"
+        purpose="email"
         value={address.typed}
         onChange={address.type}
         isWaiting={working !== null}
@@ -159,6 +160,7 @@ function TheCode(change: Change) {
     >
       <TextField
         name="code"
+        purpose="one-time-code"
         value={code.typed}
         onChange={code.type}
         isWaiting={working !== null}
@@ -167,7 +169,7 @@ function TheCode(change: Change) {
         autoFocus
       >
         <Label>{say.codeFromEmail}</Label>
-        <Input ref={code.field} placeholder={say.codeForm} autoComplete="one-time-code" spellCheck={false} />
+        <Input ref={code.field} placeholder={say.codeForm} spellCheck={false} />
         {code.error === null ? null : <FieldError>{code.error}</FieldError>}
       </TextField>
       <div className="type-ui flex flex-wrap justify-between gap-x-4 gap-y-2">

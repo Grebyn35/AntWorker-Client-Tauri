@@ -1,13 +1,18 @@
-// The field of a password, with the button that shows what it holds, which Sign in and Confirm it's
-// you each draw (SIGN_IN-002).
+// The field of a password, with the button that shows what it holds, which Sign in, Create account,
+// Reset password and Confirm it's you each draw (SIGN_IN-002).
 
 import { type Ref, useState } from 'react';
-import { Button, FieldError, Icons, InputGroup, Label, TextField, Tooltip } from '../components';
+import { Button, Description, FieldError, Icons, InputGroup, Label, TextField, Tooltip } from '../components';
 import { NO_COPY } from './no_copy';
 import { say } from './words';
 
 /** What the field takes. */
 interface PasswordFieldProps {
+  /**
+   * How the label names a password that the person chooses here, `Password` or `New password`, under which
+   * a line says how long one is. Left out where they give the one that they have.
+   */
+  readonly chosen?: 'password' | 'new_password';
   readonly value: string;
   readonly onChange: (value: string) => void;
   /** Whether the field waits and its button is disabled, as while a request is under way. */
@@ -21,10 +26,12 @@ interface PasswordFieldProps {
 }
 
 /**
- * The field `Password`, which hides what it holds until a press of `Show password`, the next of
- * which hides it again, and which gives no copy and no cut of it (SIGN_IN-002).
+ * The field `Password`, or `New password` where it is `chosen` so, which hides what it holds until a press of `Show password`, the next of
+ * which hides it again, and which gives no copy and no cut of it (SIGN_IN-002). One that the person
+ * chooses says under it how long a password is, until the API refuses it (SIGN_IN-061, SIGN_IN-070).
  */
 export function PasswordField({
+  chosen,
   value,
   onChange,
   isWaiting,
@@ -36,6 +43,7 @@ export function PasswordField({
   return (
     <TextField
       name="password"
+      purpose={chosen === undefined ? 'current-password' : 'new-password'}
       type={shown ? 'text' : 'password'}
       value={value}
       onChange={onChange}
@@ -44,7 +52,7 @@ export function PasswordField({
       validationBehavior="aria"
       autoFocus={autoFocus}
     >
-      <Label>{say.password}</Label>
+      <Label>{chosen === 'new_password' ? say.newPassword : say.password}</Label>
       <InputGroup>
         <InputGroup.Input
           ref={inputRef}
@@ -67,6 +75,7 @@ export function PasswordField({
           </Tooltip>
         </InputGroup.Suffix>
       </InputGroup>
+      {chosen === undefined || error !== null ? null : <Description>{say.atLeast8}</Description>}
       {error === null ? null : <FieldError>{error}</FieldError>}
     </TextField>
   );

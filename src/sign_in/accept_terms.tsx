@@ -11,7 +11,6 @@ import type { UserTerms } from '../contract';
 import {
   FailureNote,
   type LostFocus,
-  openTerms,
   Panel,
   type SendFailure,
   send,
@@ -31,6 +30,7 @@ import {
 } from '../startup';
 import { useOnceShown } from './once_shown';
 import { signOut } from './sign_out';
+import { readTheTerms } from './terms';
 import { say } from './words';
 
 /** What the screen shows under its heading. */
@@ -103,7 +103,7 @@ function InForce({
       <p className="type-body text-ink-2">
         {shown.again ? say.termsChangedAgain(shown.version) : say.termsChanged(shown.version)}
       </p>
-      <Link className="self-start" isDisabled={working !== null} onPress={terms.open}>
+      <Link className="self-start" isDisabled={working !== null} onPress={readTheTerms}>
         {say.readTerms}
       </Link>
       <div className="flex flex-col gap-2">
@@ -184,9 +184,6 @@ function useTerms() {
       },
     );
   };
-  const open = (): void => {
-    openTerms().catch(() => toastFailed(say.couldntOpenTerms, say.nothingChanged));
-  };
   const pressSignOut = (): void => {
     if (working === null && shown.kind !== 'reading') {
       setWorking('sign_out');
@@ -198,7 +195,7 @@ function useTerms() {
     'terms.accepted',
     useCallback(() => readSessionAgain(), [readSessionAgain]),
   );
-  return { shown, working, acceptUntil, read, accept, open, pressSignOut };
+  return { shown, working, acceptUntil, read, accept, pressSignOut };
 }
 
 /** Still bars in the shape of the line, the link and the button that the read gives (SIGN_IN-047). */

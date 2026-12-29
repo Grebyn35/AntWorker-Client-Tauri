@@ -3,7 +3,7 @@
 // This is the window's composition file (ARCH-12): it names each area that has a part in the
 // window, and joins the areas into one page.
 
-import { createElement, type ReactNode } from 'react';
+import { createElement, type ReactNode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { followRegion, WindowLocale } from './components';
 import type { Profile, WorkspaceItem } from './contract';
@@ -30,6 +30,7 @@ import {
   proveWhoYouAre,
   SetUpAuthenticator,
   SignIn,
+  useSessionsAddress,
   useSignOut,
   VerifyEmail,
 } from './sign_in';
@@ -111,10 +112,17 @@ function Drawn({
 
 /**
  * The window's frame once `profile`'s read of the account and `workspaces`' read of the workspace
- * that opens have ended with what it shows, and the start-up screen until then (STARTUP-032).
+ * that opens have ended with what it shows, and the start-up screen until then (STARTUP-032). It gives
+ * `learn`, `sign_in`'s, the address of the account that `profile` holds (SIGN_IN-060).
  */
-function WindowFrameOnceRead(): ReactNode {
+function WindowFrameOnceRead({ learn }: { readonly learn: (address: string) => void }): ReactNode {
   const account = useAccountRead();
+  const address = account.state === 'read' ? account.account.email : null;
+  useEffect(() => {
+    if (address !== null) {
+      learn(address);
+    }
+  }, [address, learn]);
   const workspace = useOpenWorkspace();
   const signOut = useSignOut();
   const drawn =
@@ -132,7 +140,8 @@ function WindowFrameOnceRead(): ReactNode {
 
 /**
  * What the window shows once the start has read the capabilities and the session (STARTUP-025):
- * Sign in, while it holds no session or one that ended, and otherwise Set up authenticator, which
+ * Sign in, while it holds no session or one that ended, to which it gives the address of the account of the
+ * one that ended, and otherwise Set up authenticator, which
  * shows the setup while the account owes it and not the proof of its address, and its recovery
  * codes once they show, until their button moves on. Where it shows neither, it shows Verify your
  * email, to which it gives `profile`'s dialog that changes the address, where the account owes the
@@ -145,8 +154,9 @@ function WindowFrameOnceRead(): ReactNode {
 function Screens(): ReactNode {
   const held = useSession();
   const { features, terms_of_service: terms } = useCapabilities();
+  const [address, learn] = useSessionsAddress();
   if (held.kind !== 'signed_in') {
-    return createElement(SignIn, null);
+    return createElement(SignIn, { address });
   }
   const { email_to_verify: email, email_verification_required: owed } = held.session;
   const setup = held.session.second_factor_setup_required;
@@ -166,7 +176,7 @@ function Screens(): ReactNode {
         createElement(
           HeldAccount,
           null,
-          createElement(HeldWorkspace, null, createElement(WindowFrameOnceRead, null)),
+          createElement(HeldWorkspace, null, createElement(WindowFrameOnceRead, { learn })),
         ),
       ),
     );

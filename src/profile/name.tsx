@@ -84,6 +84,7 @@ export function Name({ field }: { readonly field: RefObject<HTMLInputElement | n
           <TextField
             className="w-80"
             name="name"
+            purpose="name"
             value={typed.words}
             onChange={(words) => setDraft({ ...typed, words })}
             isWaiting={saving}
