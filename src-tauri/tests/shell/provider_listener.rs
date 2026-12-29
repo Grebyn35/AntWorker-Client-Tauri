@@ -56,6 +56,33 @@ fn shell_143_a_request_of_another_path_or_state_or_method_is_not_the_attempts_wh
 }
 
 #[test]
+fn shell_143_a_head_of_16_kib_and_one_of_100_headers_are_read_and_no_longer_one() {
+    let started = started();
+    let (port, attempt) = begun_on_a_port(&started);
+    let of_bytes = |bytes: usize| {
+        let (start, end) = ("GET / HTTP/1.1\r\nA: ", "\r\n\r\n");
+        format!(
+            "{start}{}{end}",
+            "a".repeat(bytes - start.len() - end.len())
+        )
+    };
+    let of_headers = |count: usize| format!("GET / HTTP/1.1\r\n{}\r\n", "A: a\r\n".repeat(count));
+
+    for read in [of_bytes(16 * 1024), of_headers(100)] {
+        let answer = exchanged(connected(port), &read);
+        assert!(answer.starts_with("HTTP/1.1 404 "), "{answer}");
+    }
+    for closed in [of_bytes(16 * 1024 + 1), of_headers(101)] {
+        assert_eq!(exchanged(connected(port), &closed), "");
+    }
+    got(
+        port,
+        &format!("/callback?code=C1&state={}", attempt.state()),
+    );
+    assert!(attempt.ended().is_ok());
+}
+
+#[test]
 fn shell_143_a_request_that_comes_in_parts_beside_connections_that_bring_none_is_taken() {
     use std::io::Write as _;
 

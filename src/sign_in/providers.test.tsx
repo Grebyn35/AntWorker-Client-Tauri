@@ -58,6 +58,8 @@ test('sign_in_078_sign_in_shows_a_button_for_each_provider_under_the_form_in_the
   for (const name of ['GitHub', 'Google', 'Company SSO']) {
     expect(continueButton(name).querySelector('svg')).not.toBeNull();
   }
+  // No line stands under the buttons before an attempt has ended.
+  expect(continueButton('Company SSO').nextElementSibling).toBeNull();
   expect(screen.queryByText(/Terms of Service/)).toBeNull();
   await waitFor(() => expect(document.activeElement).toBe(emailField()));
   await expectAccessible(root);

@@ -136,9 +136,6 @@ export function useReset({ email, wait, changed }: ResetProps) {
     }, answered);
   };
   const sendAnother = (): void => {
-    if (working !== null) {
-      return;
-    }
     setWorking('send');
     send({ operation: 'POST /v1/password-resets', body: { email } }).then(
       () => {

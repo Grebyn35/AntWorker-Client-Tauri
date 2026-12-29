@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
+import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { closedFading, expectDisabled, expectWaiting, focusComesBackTo } from '../../tests/window/controls';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
@@ -101,6 +102,12 @@ test('sign_in_086_where_the_identities_cant_be_read_the_password_and_the_provide
   }
 });
 
+test('sign_in_086_where_the_second_factors_cant_be_read_the_account_counts_as_one_with_no_app', async () => {
+  const { shell } = await pageCame({ factors: INTERNAL_ERROR });
+
+  expect(shell.requestsOf(PROVE_THROUGH)).toEqual([{ operation: PROVE_THROUGH, body: answerOf('github') }]);
+});
+
 test('sign_in_087_an_account_with_a_password_and_providers_shows_those_under_it_that_it_is_connected_to', async () => {
   const { root } = await throughAsked({ identities: identitiesOf(true, 'company', 'gitlab', 'github') });
   await throughButton();
@@ -148,6 +155,7 @@ test('sign_in_087_an_account_with_no_password_confirms_through_its_provider_whos
     ofDialog('Confirm through GitHub to continue. Your browser opens, then brings you back here.'),
   ).toBeDefined();
   expect(buttons()).toEqual(['Cancel', 'Continue with GitHub']);
+  expect(within(dialog()).queryByRole('status')).toBeNull();
   expect(within(dialog()).queryByLabelText('Password')).toBeNull();
   await waitFor(() => expect(document.activeElement).toBe(button));
   await expectAccessible(root, true);
@@ -301,6 +309,7 @@ test('sign_in_090_an_account_with_an_app_is_asked_for_its_code_before_anything_i
     ofDialog("GitHub confirmed it's you. Enter the 6-digit code from your authenticator app to finish."),
   ).toBeDefined();
   await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
+  expect(within(dialog()).queryByRole('alert')).toBeNull();
   expect(buttons()).toEqual(['Cancel', 'Continue']);
   expect(shell.requestsOf(PROVE_THROUGH)).toEqual([]);
   await expectAccessible(root, true);

@@ -129,7 +129,8 @@ export function CreateAccount({
             isWaiting={working}
             isInvalid={refused.name !== null}
             validationBehavior="aria"
-            autoFocus={providers.focusOn === null}
+            // A provider's button that was pressed takes focus from it, where it still shows (SIGN_IN-085).
+            autoFocus
           >
             <Label>{say.name}</Label>
             <Input ref={nameField} placeholder={say.nameExample} />

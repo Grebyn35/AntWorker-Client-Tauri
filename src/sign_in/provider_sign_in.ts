@@ -104,13 +104,11 @@ export function useProviderSignIn({ signedIn, challenged, inUse, termsChanged }:
       }
     },
   });
-  const usable = usableProviders(capabilities);
   const providers: ProvidersProps = {
-    providers: usable,
+    providers: usableProviders(capabilities),
     until,
     line,
-    // The provider can have gone meanwhile, and focus then starts as the form has it start.
-    focusOn: usable.some(({ provider }) => provider === focusOn) ? focusOn : null,
+    focusOn,
     onPress: (provider) => {
       accepted.current = capabilities.terms_of_service?.version ?? null;
       setLine(null);

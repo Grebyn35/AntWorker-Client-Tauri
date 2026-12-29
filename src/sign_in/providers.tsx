@@ -33,7 +33,7 @@ export interface ProvidersProps {
   /** Until when the API takes no more attempts, or `null`. */
   readonly until: Date | null;
   readonly line: ProviderLine | null;
-  /** The key of the provider whose button takes focus as the buttons show, or `null`, where none does. */
+  /** The key of the provider whose button takes focus as the buttons show, where it is among them, or `null`. */
   readonly focusOn: string | null;
   readonly onPress: (provider: SignInProvider) => void;
 }

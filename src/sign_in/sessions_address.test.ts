@@ -55,6 +55,35 @@ test('sign_in_060_a_session_that_ended_before_the_window_learned_its_address_lea
   expect(shell.requestsOf('GET /v1/users/me')).toEqual([]);
 });
 
+test('sign_in_060_a_session_that_ends_while_its_account_is_read_leaves_the_field_empty_with_focus', async () => {
+  const shell = shellOfTheWindow(read(), signedIn);
+  shell.replies('GET /v1/users/me', { kind: 'waits' });
+  await startTheWindow();
+  await waitFor(() => expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(1));
+
+  await act(() => shell.send('session_ended', null));
+  await screen.findByText(SIGNED_OUT);
+
+  expect(emailField().value).toBe('');
+  await waitFor(() => expect(document.activeElement).toBe(emailField()));
+});
+
+test('sign_in_060_the_address_that_the_session_names_last_is_filled_in', async () => {
+  const naming = (emailToVerify: string) =>
+    ({ kind: 'signed_in', session: { ...owingTheProof.session, email_to_verify: emailToVerify } }) as const;
+  const shell = shellOfTheWindow(read(withTerms), naming('first@example.com'));
+  await startTheWindow();
+  await screen.findByText(/first@example\.com/);
+  shell.sessions(naming('last@example.com'));
+  await act(() => shell.send('step_owed', null));
+  await screen.findByText(/last@example\.com/);
+
+  await act(() => shell.send('session_ended', null));
+  await screen.findByText(SIGNED_OUT);
+
+  expect(emailField().value).toBe('last@example.com');
+});
+
 test('sign_in_060_after_a_sign_out_the_field_is_empty', async () => {
   const shell = shellOfTheWindow(read(), signedIn);
   shell.replies('DELETE /v1/users/me/sessions/current', signOutAnswered);

@@ -88,6 +88,10 @@ test('sign_in_070_reset_password_shows_its_line_and_its_fields_and_focus_starts_
     linkNamed('Back to sign in'),
   );
   expect(screen.queryByText(/Terms of Service/)).toBeNull();
+  expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual([
+    'Send another code',
+    'Back to sign in',
+  ]);
   expect([resetCodeField().autocomplete, newPasswordField().autocomplete]).toEqual([
     'one-time-code',
     'new-password',
@@ -153,6 +157,7 @@ test('sign_in_072_a_code_that_the_api_refuses_says_so_under_its_field_and_the_ne
     await resetAs();
     await expectFieldRefused(resetCodeField, WRONG);
     expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.queryByLabelText('Authenticator code')).toBeNull();
     expectKept();
     await expectAccessible(root);
 

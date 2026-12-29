@@ -23,6 +23,7 @@ import {
 } from '../../tests/window/new_account';
 import { expectAccessible, expectInOrder, toastOf } from '../../tests/window/page';
 import { EMAIL, emailField, fieldErrors, NOTHING_CHANGED, passwordField } from '../../tests/window/sign_in';
+import { emailOff, read } from '../../tests/window/start';
 
 /** The line of the screen. */
 const LINE = 'Enter your email address. If an account uses it, a code to reset the password is sent there.';
@@ -34,6 +35,13 @@ test('sign_in_067_forgot_password_shows_its_line_its_field_which_has_focus_and_i
   expect(emailField().placeholder).toBe('you@example.com');
   await waitFor(() => expect(document.activeElement).toBe(emailField()));
   await expectAccessible(root);
+});
+
+test('sign_in_067_the_field_is_not_marked_as_the_screen_shows', async () => {
+  await forgotShown();
+
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(emailField().getAttribute('aria-invalid')).toBeNull();
 });
 
 test('sign_in_067_back_to_sign_in_goes_back_with_the_address_that_the_field_held', async () => {
@@ -89,6 +97,16 @@ test('sign_in_069_a_refused_address_says_so_under_its_field_and_the_next_press_t
   await userEvent.click(sendCodeButton());
   expect(screen.queryByRole('alert')).toBeNull();
   expect(emailField().getAttribute('aria-invalid')).toBeNull();
+});
+
+test('sign_in_077_where_the_feature_email_goes_off_while_forgot_password_shows_sign_in_takes_its_place', async () => {
+  const { shell } = await forgotShown([read(), read(emailOff)]);
+  await userEvent.type(emailField(), EMAIL);
+
+  await act(() => shell.send('feature_disabled', null));
+
+  expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeDefined();
+  expect(emailField().value).toBe(EMAIL);
 });
 
 test('sign_in_069_too_many_tries_has_the_button_wait_for_that_address_alone_also_after_another_screen', async () => {

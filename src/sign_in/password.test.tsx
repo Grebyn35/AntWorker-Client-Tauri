@@ -52,6 +52,7 @@ test('sign_in_001_sign_in_shows_its_form_and_focus_starts_on_the_empty_email_fie
 
   expect(screen.getByRole('textbox', { name: 'Email' }).getAttribute('placeholder')).toBe('you@example.com');
   expect(passwordField().type).toBe('password');
+  expect([emailField().autocomplete, passwordField().autocomplete]).toEqual(['email', 'current-password']);
   expect(screen.getByRole('button', { name: 'Show password' })).toBeDefined();
   expect(screen.getByRole('button', { name: 'Sign in' })).toBeDefined();
   expect(screen.queryByText(SIGNED_OUT)).toBeNull();

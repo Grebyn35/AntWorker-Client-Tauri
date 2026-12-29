@@ -79,6 +79,7 @@ test('sign_in_090_a_recovery_code_goes_in_the_place_of_the_app_s_and_the_link_le
   await userEvent.click(linkOf('Use a recovery code'));
   await waitFor(() => expect(document.activeElement).toBe(recoveryField()));
   expect(ofDialog("GitHub confirmed it's you. Enter one of your recovery codes to finish.")).toBeDefined();
+  expect(within(dialog()).queryByRole('alert')).toBeNull();
   await userEvent.click(linkOf('Use the authenticator app'));
   await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
   expect(codeBoxes().value).toBe('');
@@ -244,6 +245,17 @@ test('sign_in_092_a_provider_that_the_api_doesnt_know_any_more_has_the_capabilit
     expectDisabled(cancelButton(), false);
     undrawAndRemoveStandInShell();
   }
+});
+
+test('sign_in_092_where_another_provider_is_left_focus_starts_on_the_password', async () => {
+  await pageCame({
+    identities: identitiesOf(true, 'github', 'google'),
+    proofs: [refusal(404, 'auth.provider_not_found')],
+    reads: [read(withProviders), read({ ...withProviders, sign_in_providers: [GOOGLE] })],
+  });
+
+  expect(await throughButton('Google')).toBeDefined();
+  await waitFor(() => expect(document.activeElement).toBe(passwordOf()));
 });
 
 test('sign_in_093_too_many_tries_without_a_code_have_the_provider_s_button_wait_and_the_password_goes_on', async () => {

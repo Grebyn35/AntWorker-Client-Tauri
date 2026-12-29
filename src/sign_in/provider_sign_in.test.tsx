@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { expectNoPressTaken, expectWaiting, expectWorking } from '../../tests/window/controls';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { createShown, linkNamed } from '../../tests/window/new_account';
+import { createShown, linkNamed, nameField } from '../../tests/window/new_account';
 import { expectAccessible, expectInOrder, expectRightUnder, toastOf } from '../../tests/window/page';
 import {
   answerOf,
@@ -226,6 +226,20 @@ test('sign_in_082_a_provider_that_the_api_doesnt_know_any_more_goes_with_the_cap
   expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeDefined();
   expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2);
   await waitFor(() => expect(document.activeElement).toBe(emailField()));
+});
+
+test('sign_in_085_where_the_provider_that_was_pressed_on_create_account_has_gone_focus_is_on_the_name', async () => {
+  const { shell } = await createShown([
+    read(withProviders),
+    read({ ...withProviders, sign_in_providers: [GOOGLE] }),
+  ]);
+  const pages = pagesOn(shell);
+  shell.replies(THROUGH, refusal(404, 'auth.provider_not_found'));
+  await providerPressed();
+  await pages.came();
+
+  expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeDefined();
+  await waitFor(() => expect(document.activeElement).toBe(nameField()));
 });
 
 test('sign_in_082_any_other_failure_shows_the_toast_that_names_the_provider_and_reads_no_capabilities', async () => {
