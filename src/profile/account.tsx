@@ -11,7 +11,7 @@ import { useFrames } from '../startup';
 /** The account as the area holds it. */
 export interface Account {
   readonly account: Profile;
-  /** The `ETag` of the last answer that gave the account, where it had one, which a change of the account names. */
+  /** The `ETag` of the last answer that gave the account, where it had one, which a change of the photo names. */
   readonly etag: string | undefined;
 }
 

@@ -188,7 +188,7 @@ export function useChange({ isOpen, onClose, onChanged }: Takes): Change {
   const change = async (): Promise<void> => {
     const body = { email: sentTo, code: code.typed };
     const answer = await sendRequest({ operation: 'POST /v1/users/me/email/change/confirm', body });
-    // The toast names the address, so it goes with the session, which it may outlast (ARCH-13).
+    // The toast names the address, so it goes with the session that the change was of (ARCH-13).
     untilSessionEnds(toastDone(say.emailChanged, say.nowSignInWith(sentTo)));
     onClose();
     onChanged?.(sentTo);

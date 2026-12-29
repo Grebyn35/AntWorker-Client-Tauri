@@ -64,6 +64,7 @@ A prerelease has no section: what it holds stays under Unreleased until the fina
 - A row of a table holds its words as the table gets narrower, where a long name was drawn over the row under it, and the mark of a segmented control stands on the chosen option in a narrow window. The sidebar keeps its width there, where its button was cut.
 - A list that holds an item twice shows it in one row, where it took every screen away.
 - A screen reader hears that a button copied its value.
+- An answer that comes once the session it is of has ended, such as that of the code of Verify your email, leaves Sign in as it is, where it opened the app for a session that is gone.
 - A page opens at its top, where it kept how far the page before was scrolled down.
 - A wait whose `Retry-After` leads past the last date that a clock holds shows a time, where its line said `in NaN days`.
 - With a page of the product's own, a person in no workspace sees No workspace.

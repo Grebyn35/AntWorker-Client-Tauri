@@ -2,7 +2,16 @@
 // shell takes up, and shows the start-up screen of `Screen-02-Start-up.dc.html` until it has read
 // both.
 
-import { createContext, type ReactNode, use, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  use,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import type { Capabilities, Frame, Session } from '../contract';
 import {
   type LostFocus,
@@ -15,7 +24,7 @@ import {
   useLostFocus,
   write,
 } from '../shell';
-import { type Read, type ReadAgainEnd, Reads } from './reads';
+import { idOf, type Read, type ReadAgainEnd, Reads } from './reads';
 import { Starting, Unreachable } from './start_screen';
 
 /** The capabilities that the start read, which a read again changes (ARCH-13). */
@@ -28,10 +37,10 @@ const HeldCapabilities = createContext<Capabilities | null>(null);
 const Held = createContext<SessionRead | null>(null);
 
 /** What holds a session that an answer of the API gave, or none (STARTUP-024). */
-const Holder = createContext<((session: Session | null) => void) | null>(null);
+const Holder = createContext<Reads['holdGiven'] | null>(null);
 
 /** What has something of an area's called as the session ends (STARTUP-035). */
-const Ends = createContext<((end: () => void) => void) | null>(null);
+const Ends = createContext<Reads['untilSessionEnds'] | null>(null);
 
 /** What reads the session again where an area asks for it (STARTUP-027). */
 const Reader = createContext<((ended?: (end: ReadAgainEnd) => void) => void) | null>(null);
@@ -90,32 +99,37 @@ export function useSession(): SessionRead {
 /**
  * What holds a session that an answer of the API gave, such as a sign-in's, as the session that
  * the window holds, or no session, given `null`, as after a sign-out, in place of the one that it
- * held (STARTUP-024), reads the session again where the session given owes neither the proof of
- * its email address nor the setup of a second factor, while the session held owed one of them
- * (STARTUP-026), and reads the capabilities again where the session given owes the proof of an
- * address while they say that no email is sent (STARTUP-028), in what `Start` draws once it has
- * read the session. Throws in what `Start` doesn't draw.
+ * held (STARTUP-024). The answer is of the session that the window held as what calls this was last
+ * drawn: where the window doesn't hold that one any more, as where it ended meanwhile, the answer
+ * changes nothing, but that no session takes the place of one that ended (STARTUP-036). It reads the
+ * session again where the session given owes neither the proof of its email address nor the setup of a second
+ * factor, while the session held owed one of them (STARTUP-026), and the capabilities again where the
+ * session given owes the proof of an address while they say that no email is sent (STARTUP-028), in
+ * what `Start` draws once it has read the session. Throws in what `Start` doesn't draw.
  */
 export function useHoldSession(): (session: Session | null) => void {
   const hold = use(Holder);
   if (hold === null) {
     throw new Error('a session is held by what the start draws once it has read the session');
   }
-  return hold;
+  const of = idOf(useSession());
+  return useCallback((session) => hold(of, session), [hold, of]);
 }
 
 /**
- * What has the function that it is given called, once, as the session that the window holds ends, or
- * is given up, as by a sign-out, and at once where the window holds none: what takes away a thing of the session's that nothing else takes
- * with it, such as a toast that names the person's address (STARTUP-035), in what `Start` draws once
- * it has read the session. Throws in what `Start` doesn't draw.
+ * What has the function that it is given called, once, as the session that the window held as what calls
+ * this was last drawn ends, or is given up, as by a sign-out, and at once where the window doesn't hold it
+ * any more, or held none: what takes away a thing of the session's that nothing else takes with it, such as a toast that
+ * names the person's address (STARTUP-035), in what `Start` draws once it has read the session. Throws in
+ * what `Start` doesn't draw.
  */
 export function useUntilSessionEnds(): (end: () => void) => void {
   const untilSessionEnds = use(Ends);
   if (untilSessionEnds === null) {
     throw new Error('the end of the session is told by what the start draws once it has read the session');
   }
-  return untilSessionEnds;
+  const of = idOf(useSession());
+  return useCallback((end) => untilSessionEnds(of, end), [untilSessionEnds, of]);
 }
 
 /**
