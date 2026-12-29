@@ -4,7 +4,7 @@ import { act } from 'react';
 import { expect, test } from 'vitest';
 import { settled } from '../../tests/window/draw';
 import type { SessionReply, StandInShell } from '../../tests/window/shell';
-import { emailField, passwordField, SIGNED_OUT, signOutAnswered } from '../../tests/window/sign_in';
+import { created, emailField, passwordField, SIGNED_OUT, signOutAnswered } from '../../tests/window/sign_in';
 import {
   newSession,
   owingTheProof,
@@ -34,6 +34,21 @@ test('sign_in_060_after_a_session_that_ended_elsewhere_the_address_that_profile_
 
   expect(emailField().value).toBe(ADDRESS);
   await waitFor(() => expect(document.activeElement).toBe(passwordField()));
+});
+
+test('sign_in_060_after_a_session_that_began_in_this_window_the_address_is_filled_in_too', async () => {
+  const shell = shellOfTheWindow(read(), { kind: 'none' });
+  shell.replies('POST /v1/sessions', created);
+  await startTheWindow();
+  await screen.findByRole('heading', { name: 'Sign in' });
+  await userEvent.type(emailField(), 'Owner@Example.com');
+  await userEvent.type(passwordField(), 'correct horse{Enter}');
+  await accountControlShown();
+
+  await act(() => shell.send('session_ended', null));
+  await screen.findByText(SIGNED_OUT);
+
+  expect(emailField().value).toBe(ADDRESS);
 });
 
 test('sign_in_060_the_address_that_the_session_named_itself_is_filled_in', async () => {
