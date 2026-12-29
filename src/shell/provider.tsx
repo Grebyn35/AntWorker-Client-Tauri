@@ -17,20 +17,24 @@ import {
 import { write } from './logger';
 import { say } from './words';
 
-/** Whether `uri` is an address on which the shell can take an answer: of `http`, on a loopback address of IP, with a port. */
+/** An address of `http` in its parts: its host, and its port where it names one, before its path or its query. */
+const ADDRESS = /^http:\/\/([\d.]+|\[[^\]]*\])(?::(\d*))?(?:[/?][^#]*)?$/i;
+
+/**
+ * Whether `uri` is an address on which the shell can take an answer (SHELL-142): of `http`, on a loopback
+ * address of IP, whose port isn't 0, with no name, no password and no fragment.
+ */
 function isOfThisDevice(uri: string): boolean {
-  let address: URL;
-  try {
-    address = new URL(uri);
-  } catch {
-    // What is no address at all is none of this device.
+  const [, host, port] = ADDRESS.exec(uri) ?? [];
+  if (host === undefined || !/^(127\.\d+\.\d+\.\d+|\[::1\])$/.test(host) || Number(port || 1) === 0) {
     return false;
   }
-  return (
-    address.protocol === 'http:' &&
-    address.port !== '' &&
-    /^(127\.\d+\.\d+\.\d+|\[::1\])$/.test(address.hostname)
-  );
+  try {
+    // The host as its standard writes it, which holds each number of the address to its bounds.
+    return new URL(uri).hostname === host;
+  } catch {
+    return false;
+  }
 }
 
 /**

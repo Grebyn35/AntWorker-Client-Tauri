@@ -19,18 +19,33 @@ import { capabilities } from '../../tests/window/start';
 import type { SignInProvider } from '../contract';
 import { InTheBrowser, OpenAgain, ProviderIcon, usableProviders, useProviderPage } from './index';
 
-test('shell_147_a_provider_is_usable_where_a_client_lists_a_loopback_address_of_ip_with_a_port', () => {
+test('shell_147_a_provider_is_usable_where_a_client_lists_a_loopback_address_of_ip', () => {
   const usable = [
     'http://127.0.0.1:47123/callback',
     'http://127.0.0.2:1',
     'http://[::1]:65535/a?b=c',
     'HTTP://127.0.0.1:47123/callback',
+    'http://127.0.0.1/callback',
+    'http://127.0.0.1:80/callback',
+    'http://[::1]',
   ];
   const others = [
     'https://127.0.0.1:47123/callback',
-    'http://127.0.0.1/callback',
-    'http://127.0.0.1:80/callback',
+    'http://127.0.0.1:0/callback',
+    'http://me@127.0.0.1:47123/callback',
+    'http://:secret@127.0.0.1:47123/callback',
+    'http://127.0.0.1:47123/callback#here',
     'http://localhost:47123/callback',
+    'http://localhost/callback',
+    'http:127.0.0.1:47123/callback',
+    'http:///127.0.0.1:47123/callback',
+    'http://127.0.0.1\\callback',
+    'http://127.0.0.01:47123/callback',
+    'http://127.0.0.256:47123/callback',
+    'http://127.0.0.1:65536/callback',
+    'http://127.1:47123/callback',
+    'http://[0::1]:47123/callback',
+    'http://127.0.0.1:47123/callback#',
     'http://127.0.0.1.example:47123/callback',
     'http://128.0.0.1:47123/callback',
     'http://[::2]:47123/callback',

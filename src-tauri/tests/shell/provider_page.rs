@@ -118,13 +118,19 @@ fn shell_142_the_first_address_on_which_the_shell_can_listen_takes_the_answer_as
             "https://app.example/callback".to_owned(),
             "app.example:/callback".to_owned(),
             "http://localhost:4001/callback".to_owned(),
-            "http://127.0.0.1/callback".to_owned(),
             "http://127.0.0.1:0/callback".to_owned(),
             "http://192.168.0.1:4001/callback".to_owned(),
             format!("https://127.0.0.1:{free}/callback"),
             format!("http://me@127.0.0.1:{free}/callback"),
             format!("http://me:secret@127.0.0.1:{free}/callback"),
             format!("http://127.0.0.1:{free}/callback#here"),
+            format!("http://127.0.0.1:{free}/callback#"),
+            format!("http:127.0.0.1:{free}/callback"),
+            format!("http:///127.0.0.1:{free}/callback"),
+            format!("http://127.0.0.01:{free}/callback"),
+            format!("http://127.1:{free}/callback"),
+            "http://127.0.0.1:65536/callback".to_owned(),
+            "http://127.0.0.1\\callback".to_owned(),
             back_on(taken),
         ],
     );
@@ -167,6 +173,65 @@ fn shell_142_a_loopback_address_of_ipv6_takes_the_answer_too() {
     );
     assert!(exchanged(stream, &own).starts_with("HTTP/1.1 200 OK"));
     assert!(attempt.ended().is_ok());
+}
+
+#[test]
+fn shell_142_an_address_that_names_no_port_takes_the_answer_on_one_that_the_system_gives() {
+    // The address as the client lists it, its text on both sides of the port, and the path at which the
+    // answer comes.
+    let cases = [
+        ("http://127.0.0.1/callback", "http://127.0.0.1", "/callback"),
+        ("http://127.0.0.1", "http://127.0.0.1", ""),
+        ("http://127.0.0.1?a=b", "http://127.0.0.1", "?a=b"),
+        (
+            "http://127.0.0.1:/a?b=c:80",
+            "http://127.0.0.1",
+            "/a?b=c:80",
+        ),
+    ];
+    for (listed, before, after) in cases {
+        let started = started();
+        list_providers(&started, &[provider(ENDPOINT, &[listed.to_owned()])]);
+
+        let attempt = begun(&started);
+
+        let asked = attempt.asked()["redirect_uri"].clone();
+        let port: u16 = asked
+            .strip_prefix(&format!("{before}:"))
+            .and_then(|rest| rest.strip_suffix(after))
+            .and_then(|port| port.parse().ok())
+            .unwrap_or_else(|| panic!("{asked}"));
+        let path = after.split('?').next().filter(|path| !path.is_empty());
+        let target = format!("{}?code=C1&state={}", path.unwrap_or("/"), attempt.state());
+        assert!(got(port, &target).starts_with("HTTP/1.1 200 OK\r\n"));
+        let answer = attempt.ended().expect("the attempt succeeds");
+        assert_eq!(answer["redirect_uri"], asked);
+    }
+}
+
+#[test]
+fn shell_142_an_address_that_names_no_port_takes_the_answer_where_those_before_it_are_held() {
+    let started = started();
+    let taken = free_port();
+    let _holds = std::net::TcpListener::bind(("127.0.0.1", taken)).expect("the port is free");
+    let any = "http://[::1]/callback".to_owned();
+    list_providers(&started, &[provider(ENDPOINT, &[back_on(taken), any])]);
+
+    let attempt = begun(&started);
+
+    let asked = attempt.asked()["redirect_uri"].clone();
+    let port: u16 = asked
+        .strip_prefix("http://[::1]:")
+        .and_then(|rest| rest.strip_suffix("/callback"))
+        .and_then(|port| port.parse().ok())
+        .unwrap_or_else(|| panic!("{asked}"));
+    let stream = std::net::TcpStream::connect(("::1", port)).expect("the shell listens");
+    let own = format!(
+        "GET /callback?code=C1&state={} HTTP/1.1\r\n\r\n",
+        attempt.state()
+    );
+    assert!(exchanged(stream, &own).starts_with("HTTP/1.1 200 OK"));
+    assert_eq!(attempt.ended().expect("it succeeds")["redirect_uri"], asked);
 }
 
 /// A provider of another key than the one that the attempts name.

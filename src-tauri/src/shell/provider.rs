@@ -228,8 +228,13 @@ pub fn give_up_provider(attempts: State<'_, Attempts>) {
 async fn listening(ways: Vec<Way>) -> Result<(Way, TcpListener), FailureKind> {
     let mut failure = FailureKind::of(&std::io::ErrorKind::AddrNotAvailable);
     for way in ways {
-        match TcpListener::bind(way.address()).await {
-            Ok(listener) => return Ok((way, listener)),
+        let listens = async {
+            let listener = TcpListener::bind(way.address()).await?;
+            let port = listener.local_addr()?.port();
+            Ok::<_, std::io::Error>((listener, port))
+        };
+        match listens.await {
+            Ok((listener, port)) => return Ok((way.on(port), listener)),
             Err(error) => failure = FailureKind::of(&error.kind()),
         }
     }

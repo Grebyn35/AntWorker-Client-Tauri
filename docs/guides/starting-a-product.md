@@ -55,8 +55,9 @@ The app sends its telemetry to its API while the deployment offers the clients' 
 
 The app shows a button for each provider that the API's capabilities list and that it can ask, such as GitHub. It opens the provider's page in the system's browser, and takes the answer on an address of the device itself (SHELL-142, ADR-0076). So a client of the provider lists that address among those that the provider sends a browser back to, both in the provider's own settings and in the deployment's configuration, which is kept with the API and outside this repository:
 
-- It is of `http`, on `127.0.0.1` or `[::1]`, and names its port, as `http://127.0.0.1:47123/callback`. The app passes over any other, `localhost` and an address with no port among them.
-- Several, each with another port, let a person sign in where another program holds the first port. The app takes the first on which it can listen, in the order in which the capabilities list them.
+- It is of `http`, on `127.0.0.1` or `[::1]`, as `http://127.0.0.1/callback`. The app passes over any other, `localhost` among them.
+- With no port, it stands for any port of the device, and the app takes one that is free. A provider that follows RFC 8252 takes the address so. For one that compares the port too, the address names it, as `http://127.0.0.1:47123/callback`, and several, each with another port, let a person sign in where another program holds the first port.
+- The app takes the first on which it can listen, in the order in which the capabilities list them.
 
 A provider of which no client lists such an address shows no button, so a deployment can list one for a page of the web alone. The buttons draw the marks of GitHub and of Google for the keys `github` and `google`, and a key for any other, which `ProviderIcon` in `src/shell/provider.tsx` chooses.
 
