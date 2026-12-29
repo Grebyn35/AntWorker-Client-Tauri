@@ -1,14 +1,15 @@
 //! An attempt to sign in through a provider that asks it nothing, and the page that opens once more.
 
 use std::net::TcpListener;
+use std::thread;
 
 use serde_json::{Value, json};
 
 use crate::support::providers::{
-    ENDPOINT, asks, back_on, begun_on_a_port, free_port, got, list_providers, provider,
-    wait_until_nothing_listens,
+    ENDPOINT, asks, back_on, begun_on_a_port, continue_aside, free_port, got, list_providers,
+    provider, wait_until_nothing_listens,
 };
-use crate::support::{Started, lines_so_far, started};
+use crate::support::{Started, command_in, joined, lines_so_far, started, wait_for};
 
 /// What `continue_with` ends with, which opens no page.
 fn refused(started: &Started) -> Result<Value, Value> {
@@ -119,6 +120,33 @@ fn shell_145_the_page_that_waits_opens_once_more_and_its_answer_is_taken() {
 }
 
 #[test]
+fn shell_145_the_page_opens_once_more_also_while_the_opener_takes_it() {
+    let started = started();
+    let port = free_port();
+    list_providers(&started, &[provider(ENDPOINT, &[back_on(port)])]);
+    started.device.hold_opens();
+    let ends = continue_aside(&started, asks("Back", "Close"));
+    let page = wait_for("the opener has the page", || {
+        started.device.opened().first().cloned()
+    });
+
+    let window = started.window();
+    let again =
+        thread::spawn(move || command_in(&window, "plugin:shell|open_provider_again", json!({})));
+    wait_for("the opener has the page once more", || {
+        (started.device.opened() == [page.as_str(), page.as_str()]).then_some(())
+    });
+    started.device.let_an_open_go();
+    started.device.let_an_open_go();
+
+    assert_eq!(joined("the page opens once more", again), Ok(json!(null)));
+    started
+        .command("give_up_provider", json!({}))
+        .expect("the shell takes it");
+    assert_eq!(joined("the attempt ends", ends), Err(json!("given_up")));
+}
+
+#[test]
 fn shell_145_where_no_page_waits_none_opens_again_and_the_log_says_so() {
     let started = started();
     assert_eq!(
@@ -137,7 +165,9 @@ fn shell_145_where_no_page_waits_none_opens_again_and_the_log_says_so() {
         Err(json!("no_page"))
     );
 
-    started.wait_for_lines("page.refused", 2);
+    for line in started.wait_for_lines("page.refused", 2) {
+        assert_eq!(line["level"], "error");
+    }
     assert_eq!(started.device.opened().len(), 1);
     assert!(lines_so_far(&started, "page.failed").is_empty());
 }

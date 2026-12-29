@@ -31,7 +31,7 @@ type Back =
 
 /**
  * The line that says why what the page of the provider `name` gave proves nothing, where the dialog says so
- * under the provider's button, or `null` of any other failure.
+ * under the providers' buttons or above its own, or `null` of any other failure.
  */
 function lineOf(failure: SendFailure, name: string): ProviderLine | null {
   if (refusedAs(failure, 'auth.wrong_identity')) {

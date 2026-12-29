@@ -411,4 +411,8 @@ test('sign_in_014_the_line_of_a_challenge_that_ran_out_takes_the_place_of_the_on
   );
   expectRightUnder(screen.getByRole('alert'), screen.getByRole('heading', { name: 'Sign in' }));
   expect(screen.queryByText(SIGNED_OUT)).toBeNull();
+
+  await userEvent.click(screen.getByRole('link', { name: 'Create account' }));
+  await userEvent.click(screen.getByRole('link', { name: 'Sign in' }));
+  expect((await screen.findByRole('alert')).textContent).toBe(SIGNED_OUT);
 });

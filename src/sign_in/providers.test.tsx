@@ -194,6 +194,18 @@ test('sign_in_083_the_line_stays_on_sign_in_after_a_page_that_was_given_up_and_a
   expect(lineOf(CHANGED)).toBeDefined();
 });
 
+test('sign_in_083_the_line_stays_on_sign_in_where_the_next_page_leads_to_an_address_in_use', async () => {
+  const { shell, pages } = await termsRefusedOn(signInAgainst);
+  await waitFor(() => expect(lineOf(CHANGED)).toBeDefined());
+  shell.replies(THROUGH, refusal(409, 'auth.email_in_use'));
+
+  await providerPressed();
+  await pages.came();
+
+  await screen.findByText(/^An account already uses the email address of your GitHub account\./);
+  expect(lineOf(CHANGED).getAttribute('role')).toBe('status');
+});
+
 test('sign_in_083_the_version_that_stood_under_the_button_as_it_was_pressed_is_the_one_that_is_accepted', async () => {
   const { shell } = await signInShown(undefined, [read(withProvidersAndTerms), readTermsOf('2027-01-15')]);
   const pages = pagesOn(shell);

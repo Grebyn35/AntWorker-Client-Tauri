@@ -28,6 +28,7 @@ test('shell_147_a_provider_is_usable_where_a_client_lists_a_loopback_address_of_
     'HTTP://127.0.0.1:47123/callback',
     'http://127.0.0.1/callback',
     'http://127.0.0.1:80/callback',
+    'http://127.0.0.1:/callback',
     'http://[::1]',
   ];
   const others = [

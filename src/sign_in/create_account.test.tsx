@@ -11,6 +11,7 @@ import {
   expectWaiting,
   expectWorking,
 } from '../../tests/window/controls';
+import { settled } from '../../tests/window/draw';
 import {
   createAs,
   createButton,
@@ -39,7 +40,7 @@ import {
   refusal,
   signInShown,
 } from '../../tests/window/sign_in';
-import { newSession, read, TERMS_VERSION, USER, withTerms } from '../../tests/window/start';
+import { emailOff, newSession, read, TERMS_VERSION, USER, withTerms } from '../../tests/window/start';
 
 /** The line under the form that says that creating the account accepts the terms, and the one once they changed. */
 const ACCEPTS = 'By creating an account you accept the Terms of Service.';
@@ -193,6 +194,23 @@ test('sign_in_063_verify_your_email_says_that_the_registration_sent_a_code_and_a
   ).toBeDefined();
 });
 
+test('sign_in_063_the_line_says_so_also_where_the_session_was_read_again_before_the_screen_showed', async () => {
+  const { shell } = await createShown([read(emailOff), { kind: 'waits' }]);
+  shell.replies(REGISTER, owing);
+  await createAs();
+  // The capabilities have `email` off, so they are read again (STARTUP-028) before Verify your email shows.
+  await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2));
+  shell.sessions({ kind: 'signed_in', session: structuredClone(owing.body) });
+  await act(async () => shell.send('step_owed', null));
+  await settled();
+  expect(screen.queryByRole('heading', { name: 'Verify your email' })).toBeNull();
+
+  await act(async () => shell.answerWaiting('GET /v1/capabilities', read()));
+
+  await screen.findByRole('heading', { name: 'Verify your email' });
+  expect(screen.getByText(`A 6-digit code was sent to ${EMAIL}. It lasts 10 minutes.`)).toBeDefined();
+});
+
 /** The line of each field that the API refused, and the field. */
 const IN_USE = 'An account already uses this address. Sign in instead.';
 const GUESSED = 'This password is too easy to guess. Choose another.';
@@ -227,6 +245,7 @@ test('sign_in_064_each_field_that_the_field_errors_name_says_so_and_focus_goes_t
     ['/name'],
     ['/password', '/email'],
     ['/password', '/name'],
+    ['/email', '/name'],
   ] as const;
   shell.replies(REGISTER, ...cases.map((fields) => fieldErrors(...fields)));
   await createAs();

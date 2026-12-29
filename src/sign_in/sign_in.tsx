@@ -6,7 +6,9 @@ import { useState } from 'react';
 import { useWait } from '../shell';
 import { useCapabilities, useHoldSession, useSession } from '../startup';
 import { CreateAccount } from './create_account';
+import { forgetTheRegistration } from './first_code';
 import { ForgotPassword } from './forgot_password';
+import { useOnceShown } from './once_shown';
 import { PasswordForm } from './password';
 import { useProviderSignIn } from './provider_sign_in';
 import { ResetPassword } from './reset_password';
@@ -50,17 +52,21 @@ function useSteps(address: string) {
     inUse: (inUseThrough) => go({ kind: 'form', why: { inUseThrough } }),
     termsChanged: () => setTermsChanged(true),
   });
-  const go = (to: Step): void => {
+  const show = (to: Step): void => {
     setStep(to);
-    setTermsChanged(false);
+    if (to.kind !== step.kind) {
+      setTermsChanged(false);
+    }
+  };
+  const go = (to: Step): void => {
+    show(to);
     provider.forget();
   };
   const giveUp = (): void => {
-    // The button that the person pressed takes focus again, so this forgets nothing of the provider.
-    setStep(FORM);
     if (step.kind !== 'form') {
-      setTermsChanged(false);
+      show(FORM);
     }
+    // The button that the person pressed takes focus again, so this forgets nothing of the provider.
     provider.giveUp();
   };
   return {
@@ -83,11 +89,13 @@ function useSteps(address: string) {
  * challenge, `Screen-05-Two-step-code.dc.html`'s code, by its links Create account, and, while the
  * deployment sends email, Forgot password and Reset password, and by the button of a provider the wait for
  * its page, in the place of the form that holds the button. The email address, as a field holds it, and
- * the waits of the buttons are kept from one to the other, each wait for the address that the API counted.
+ * the waits of the buttons of the four forms are kept from one to the other, each for the address that the API
+ * counted, and so is the providers' one wait.
  * The session that an answer gives is the session that the window holds from then on (STARTUP-024).
  */
 export function SignIn({ address }: SignInProps) {
   const steps = useSteps(address);
+  useOnceShown(forgetTheRegistration);
   const { step, go, toSignIn, hold, email, setEmail, waits, provider, termsChanged } = steps;
   const ended = useSession().kind === 'ended';
   const { features } = useCapabilities();

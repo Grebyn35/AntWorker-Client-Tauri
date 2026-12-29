@@ -3,10 +3,10 @@
 // (`Screen-03-Sign-in.dc.html`, `Screen-04-Create-account.dc.html`, `Screen-12-Provider.dc.html`,
 // `Dlg-02-Confirm-its-you.dc.html`).
 
-import { useEffect, useRef } from 'react';
+import { type RefObject, useEffect, useRef } from 'react';
 import { Button } from '../components';
 import type { SignInProvider } from '../contract';
-import { ProviderIcon, WaitLine } from '../shell';
+import { type LostFocus, ProviderIcon, useLosesFocus, WaitLine } from '../shell';
 import { say } from './words';
 
 /** How the last attempt through a provider ended, where a line under the buttons says it: the line, and whether something went wrong. */
@@ -41,6 +41,8 @@ export interface ProvidersProps {
 
 /** What the buttons take beside what the attempts hold. */
 interface Placed extends ProvidersProps {
+  /** What the form holds of the focus of a button that goes, as where the capabilities list its provider no more (UI-10). */
+  readonly focus: LostFocus;
   readonly isDisabled: boolean;
   /** Whether the rule stands over the buttons, as under a form that is the other way. */
   readonly hasRule?: boolean;
@@ -51,7 +53,16 @@ interface Placed extends ProvidersProps {
  * under them (SIGN_IN-078, SIGN_IN-081, SIGN_IN-082, SIGN_IN-087). It draws nothing where there is no
  * provider.
  */
-export function Providers({ providers, until, line, focusOn, onPress, isDisabled, hasRule = true }: Placed) {
+export function Providers({
+  providers,
+  until,
+  line,
+  focusOn,
+  onPress,
+  focus,
+  isDisabled,
+  hasRule = true,
+}: Placed) {
   const pressed = useRef<HTMLButtonElement>(null);
   useEffect(() => pressed.current?.focus(), []);
   if (providers.length === 0) {
@@ -68,21 +79,46 @@ export function Providers({ providers, until, line, focusOn, onPress, isDisabled
       ) : null}
       <div className="flex flex-col gap-2">
         {providers.map((provider) => (
-          <Button
+          <ProviderButton
             key={provider.provider}
+            provider={provider}
             {...(provider.provider === focusOn ? { ref: pressed } : {})}
-            variant="secondary"
+            focus={focus}
             isDisabled={isDisabled}
             isWaiting={until !== null}
             onPress={() => onPress(provider)}
-          >
-            <ProviderIcon provider={provider} />
-            {say.continueWith(provider.name)}
-          </Button>
+          />
         ))}
         {until === null ? null : <WaitLine until={until} words={say.tooManyTries} />}
         {line === null ? null : <EndedLine {...line} />}
       </div>
     </>
+  );
+}
+
+/** What the button of a provider takes. */
+interface ProviderButtonProps {
+  readonly provider: SignInProvider;
+  readonly ref?: RefObject<HTMLButtonElement | null>;
+  readonly focus: LostFocus;
+  readonly isDisabled: boolean;
+  readonly isWaiting: boolean;
+  readonly onPress: () => void;
+}
+
+/** The button of a provider, which tells `focus` where it goes while it holds focus. */
+function ProviderButton({ provider, ref, focus, isDisabled, isWaiting, onPress }: ProviderButtonProps) {
+  const button = useLosesFocus(focus);
+  const both = (drawn: HTMLButtonElement | null): void => {
+    button.current = drawn;
+    if (ref !== undefined) {
+      ref.current = drawn;
+    }
+  };
+  return (
+    <Button ref={both} variant="secondary" isDisabled={isDisabled} isWaiting={isWaiting} onPress={onPress}>
+      <ProviderIcon provider={provider} />
+      {say.continueWith(provider.name)}
+    </Button>
   );
 }

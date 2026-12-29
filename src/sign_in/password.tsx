@@ -4,7 +4,7 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Button, Link } from '../components';
 import type { Session } from '../contract';
-import { Panel, type SendFailure, send, toastFailure, WaitLine } from '../shell';
+import { Panel, type SendFailure, send, toastFailure, useLostFocus, WaitLine } from '../shell';
 import { useCapabilities } from '../startup';
 import { EmailField } from './email_field';
 import { LineWithLink } from './line_with_link';
@@ -107,6 +107,9 @@ export function PasswordForm({
     }
   }, [focusOn]);
 
+  // The button of a provider can go while it holds focus, as once the capabilities list the provider no more.
+  const focus = useLostFocus(() => (email === '' ? emailField : passwordField).current?.focus());
+
   const answered = (failure: SendFailure): void => {
     setWorking(false);
     const fields = refusedFields(failure);
@@ -189,7 +192,7 @@ export function PasswordForm({
           {until === null ? null : <WaitLine until={until} words={say.tooManyTries} />}
         </div>
       </form>
-      <Providers {...providers} isDisabled={working} />
+      <Providers {...providers} focus={focus} isDisabled={working} />
       {terms === null || providers.providers.length === 0 ? null : (
         <TermsLine
           line={termsChanged ? say.termsChangedForProvider : say.providerAccepts}

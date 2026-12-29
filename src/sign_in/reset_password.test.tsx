@@ -244,7 +244,7 @@ test('sign_in_075_another_code_that_isnt_sent_shows_the_toast_that_names_it_also
   expect(within(screen.getByRole('region')).getByText(NOTHING_CHANGED)).toBeDefined();
 });
 
-test('sign_in_076_too_many_tries_has_the_button_wait_also_after_another_screen_and_the_fields_keep_what_was_typed', async () => {
+test('sign_in_076_too_many_tries_has_the_button_wait_for_that_address_alone_also_after_another_screen', async () => {
   const { shell, person } = await answeredOnTheClock(TOO_MANY);
 
   expectToWaitTwelveMinutes(resetButton());
@@ -257,6 +257,21 @@ test('sign_in_076_too_many_tries_has_the_button_wait_also_after_another_screen_a
   await person.click(linkNamed('Forgot password?'));
   await person.click(sendCodeButton());
   await screen.findByRole('heading', { name: 'Reset password' });
+  expectToWaitTwelveMinutes(resetButton());
+
+  shell.replies(ASK_FOR_A_CODE, ASKED);
+  await person.click(linkNamed('Back to sign in'));
+  await person.click(linkNamed('Forgot password?'));
+  await person.type(emailField(), 'x');
+  await person.click(sendCodeButton());
+  await screen.findByRole('heading', { name: 'Reset password' });
+  expectNoWaitLine();
+  expectWaiting(resetButton(), false);
+  await person.click(linkNamed('Back to sign in'));
+});
+
+test('sign_in_076_once_the_time_has_come_the_button_takes_a_press_again', async () => {
+  await answeredOnTheClock(TOO_MANY);
   expectToWaitTwelveMinutes(resetButton());
 
   moveClock(720_000);

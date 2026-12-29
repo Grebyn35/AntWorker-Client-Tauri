@@ -89,6 +89,16 @@ test('sign_in_090_a_recovery_code_goes_in_the_place_of_the_app_s_and_the_link_le
   expect(shell.requestsOf(PROVE_THROUGH)).toEqual([requestOf({ recovery_code: ` ${RECOVERY} ` })]);
 });
 
+test('sign_in_090_cancel_gives_the_action_up_at_the_step_of_the_code', async () => {
+  const { shell, outcome } = await codeAsked();
+
+  await userEvent.click(cancelButton());
+
+  await waitFor(() => expect(outcome.ended).toBe(true));
+  expect(outcome.failure).toEqual({ kind: 'answered', code: 'request.reauthentication_required' });
+  expect(shell.requestsOf(PROVE_THROUGH)).toEqual([]);
+});
+
 test('sign_in_090_where_the_api_asks_for_a_code_that_the_dialog_didnt_know_of_the_same_answer_goes_with_it', async () => {
   const { shell } = await pageCame({ proofs: [NEEDS_CODE, { kind: 'waits' }] });
 

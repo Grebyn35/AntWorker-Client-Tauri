@@ -5,7 +5,7 @@
 import { type ReactNode, type Ref, useEffect, useRef, useState } from 'react';
 import { Button, Modal } from '../components';
 import type { SignInProvider } from '../contract';
-import { FailureLine, InTheBrowser, OpenAgain, ProviderIcon, WaitLine } from '../shell';
+import { FailureLine, InTheBrowser, OpenAgain, ProviderIcon, useLostFocus, WaitLine } from '../shell';
 import { CodeField } from './code_field';
 import type { useProviderProof } from './provider_proof';
 import { EndedLine, Providers } from './providers';
@@ -47,6 +47,7 @@ export function ByProviderAlone({
   const { until, line, open } = proof;
   const [only, ...others] = providers;
   const first = useRef<HTMLButtonElement>(null);
+  const focus = useLostFocus();
   useEffect(() => first.current?.focus(), []);
   if (only === undefined || others.length > 0) {
     return (
@@ -63,6 +64,7 @@ export function ByProviderAlone({
               providers.find(({ provider }) => provider === proof.focusOn)?.provider ?? only?.provider ?? null
             }
             onPress={open}
+            focus={focus}
             isDisabled={false}
             hasRule={false}
           />

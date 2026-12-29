@@ -136,6 +136,8 @@ struct State {
     install_fails: bool,
     /// The hold of each install and of each opening of the app again.
     endings: hold::Hold,
+    /// The hold of each address that the shell gives the system's opener.
+    openings: hold::Hold,
     /// How many of the next writes to the standard output fail.
     prints_to_fail: usize,
     /// Whether the next write to the standard output panics.
@@ -438,6 +440,8 @@ impl Device for TestDevice {
             return Err(FailureKind::of(&TestFailure));
         }
         state.opened.push(address.to_string());
+        drop(state);
+        self.waits_in(|state| &mut state.openings);
         Ok(())
     }
 

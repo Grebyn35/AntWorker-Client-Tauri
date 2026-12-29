@@ -4,12 +4,13 @@
 
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Button, Modal } from '../components';
-import { type SendFailure, send, useWait, WaitLine } from '../shell';
+import { type SendFailure, send, useLostFocus, useWait, WaitLine } from '../shell';
 import { useHoldSession } from '../startup';
 import { asks } from './asks';
 import { CodeField, type CodeKind } from './code_field';
 import { useOnceShown } from './once_shown';
 import { PasswordField } from './password_field';
+import { Providers, type ProvidersProps } from './providers';
 import { say } from './words';
 
 /** The code that the proof sends beside the password: none, the authenticator app's, or a recovery code. */
@@ -154,7 +155,7 @@ interface ByPasswordProps {
   /** Whether the password takes focus as the form shows. */
   readonly autoFocus: boolean;
   /** The buttons of the providers under the fields, where the account has one too (SIGN_IN-087). */
-  readonly providers: ReactNode;
+  readonly providers: ProvidersProps;
   /** The line of a failure, above the buttons. */
   readonly failure: ReactNode;
 }
@@ -162,6 +163,8 @@ interface ByPasswordProps {
 /** The form of the proof: its line, its fields, its line of a wait or of a failure, and its buttons. */
 export function ByPassword({ proof, working, autoFocus, providers, failure }: ByPasswordProps) {
   const { kind, until, passwordField } = proof;
+  // A provider's button can go while it holds focus, as once the capabilities list the provider no more.
+  const focus = useLostFocus(() => passwordField.current?.focus());
   // The form takes the place of still bars in a dialog that is open. A field's own `autoFocus` waits a while
   // after a screen reader's press, until the dialog has taken focus itself, and then leaves it there.
   useOnceShown(() => {
@@ -201,7 +204,7 @@ export function ByPassword({ proof, working, autoFocus, providers, failure }: By
             onSwitch={proof.switchTo}
           />
         )}
-        {providers}
+        <Providers {...providers} focus={focus} isDisabled={working} />
         {until === null ? null : <WaitLine until={until} words={say.tooManyTriesYouCan} />}
         {failure}
       </Modal.Body>

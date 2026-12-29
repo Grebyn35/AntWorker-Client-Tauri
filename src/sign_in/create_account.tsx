@@ -4,7 +4,7 @@
 import { type FormEvent, useRef, useState } from 'react';
 import { Button, FieldError, Input, Label, Link, TextField } from '../components';
 import type { Session } from '../contract';
-import { Panel, type SendFailure, send, toastFailure, WaitLine } from '../shell';
+import { Panel, type SendFailure, send, toastFailure, useLostFocus, WaitLine } from '../shell';
 import { useCapabilities, useReadCapabilitiesAgain } from '../startup';
 import { EmailField } from './email_field';
 import { registeredWith } from './first_code';
@@ -82,6 +82,10 @@ export function CreateAccount({
   const nameField = useRef<HTMLInputElement>(null);
   const emailField = useRef<HTMLInputElement>(null);
   const passwordField = useRef<HTMLInputElement>(null);
+
+  // The button of a provider can go while it holds focus, as once the capabilities list the provider no more.
+  const empty = name === '' ? nameField : email === '' ? emailField : passwordField;
+  const focus = useLostFocus(() => empty.current?.focus());
 
   const answered = (failure: SendFailure): void => {
     if (refusedAs(failure, 'auth.terms_version_not_current')) {
@@ -163,7 +167,7 @@ export function CreateAccount({
           {until === null ? null : <WaitLine until={until} words={say.tooManyTries} />}
         </div>
       </form>
-      <Providers {...providers} isDisabled={working} />
+      <Providers {...providers} focus={focus} isDisabled={working} />
       {terms === null ? null : (
         <TermsLine
           line={termsChanged ? say.termsChangedMeanwhile : say.creatingAccepts}

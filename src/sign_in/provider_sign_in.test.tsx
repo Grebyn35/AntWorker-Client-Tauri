@@ -230,6 +230,36 @@ test('sign_in_082_a_provider_that_the_api_doesnt_know_any_more_goes_with_the_cap
   await waitFor(() => expect(document.activeElement).toBe(emailField()));
 });
 
+test('sign_in_085_where_the_button_that_has_focus_goes_later_focus_is_on_the_first_empty_field', async () => {
+  const signIn = (reads: Reply[]) => signInShown(undefined, reads);
+  for (const [shown, fills, field] of [
+    [signIn, [], emailField],
+    [signIn, [emailField], passwordField],
+    [createShown, [], nameField],
+    [createShown, [nameField], emailField],
+    [createShown, [nameField, emailField], passwordField],
+  ] as const) {
+    const { shell } = await shown([
+      read(withProviders),
+      read({ ...withProviders, sign_in_providers: [GOOGLE] }),
+    ]);
+    const pages = pagesOn(shell);
+    shell.replies(THROUGH, { kind: 'answered', code: 'request.feature_disabled' });
+    await providerPressed();
+    await pages.came();
+    await waitFor(() => expect(document.activeElement).toBe(continueButton()));
+    for (const filled of fills) {
+      await userEvent.type(filled(), 'x');
+    }
+    act(() => continueButton().focus());
+
+    await act(async () => shell.send('feature_disabled', null));
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Continue with GitHub' })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(field()));
+  }
+});
+
 test('sign_in_085_the_line_under_the_buttons_stays_at_a_press_of_sign_in', async () => {
   const { shell, pages } = await pressed();
   await pages.failed('unanswered');
@@ -309,6 +339,20 @@ test('sign_in_084_the_line_takes_the_place_of_the_one_of_a_session_that_ended', 
 
   expect(await screen.findByText(IN_USE)).toBeDefined();
   expect(screen.queryByText(SIGNED_OUT)).toBeNull();
+});
+
+test('sign_in_084_the_line_stays_where_the_next_page_is_given_up_and_goes_with_another_screen', async () => {
+  await answeredWith(refusal(409, 'auth.email_in_use'));
+  await screen.findByText(IN_USE);
+
+  await providerPressed();
+  await userEvent.click(backLink());
+  expect(screen.getByText(IN_USE)).toBeDefined();
+  await userEvent.click(linkNamed('Create account'));
+  await userEvent.click(linkNamed('Sign in'));
+
+  await screen.findByRole('heading', { name: 'Sign in' });
+  expect(screen.queryByText(IN_USE)).toBeNull();
 });
 
 /** Has the last page end unanswered, and waits for the line. */

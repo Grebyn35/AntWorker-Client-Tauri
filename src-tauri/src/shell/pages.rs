@@ -46,7 +46,8 @@ impl Pages {
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OpenFailure {
-    /// The capabilities that the sender read last named no address that the shell may open.
+    /// There is no page to open: the capabilities that the sender read last named no address that the shell
+    /// may open, or no provider's page waits.
     NoPage,
     /// The system's opener didn't take the address.
     NotOpened,

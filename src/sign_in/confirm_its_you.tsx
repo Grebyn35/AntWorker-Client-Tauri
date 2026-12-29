@@ -11,7 +11,6 @@ import { asks } from './asks';
 import { ByProviderAlone, CodeAfterProvider, InBrowser } from './by_provider';
 import { ByPassword, usePasswordProof } from './password_proof';
 import { useProviderProof } from './provider_proof';
-import { Providers } from './providers';
 import { useWays } from './ways';
 import { say } from './words';
 
@@ -41,6 +40,11 @@ export function ConfirmItsYou() {
   const working = workingOn === opening;
   const setWorking = (now: boolean): void =>
     setWorkingOn((was) => (now ? opening : was === opening ? null : was));
+  if (!signedIn) {
+    // The session went, and Sign in shows, whose field takes focus at once: a dialog that faded out over it
+    // would hold the focus, and leave it on nothing.
+    return null;
+  }
   return (
     <Modal.Backdrop
       // Each opening draws a dialog of its own, also while the one before still fades out, so that
@@ -121,21 +125,20 @@ function Proof({ working, onWorking }: ProofProps) {
         proof={byPassword}
         working={working}
         autoFocus={focusOn === null}
-        providers={
-          <Providers
-            providers={ways.providers}
-            until={byProvider.until}
-            line={byProvider.line}
-            focusOn={focusOn}
-            onPress={byProvider.open}
-            isDisabled={working}
-          />
-        }
+        providers={{
+          providers: ways.providers,
+          until: byProvider.until,
+          line: byProvider.line,
+          focusOn,
+          onPress: byProvider.open,
+        }}
         failure={line}
       />
     );
   } else {
-    proof = <ByProviderAlone proof={byProvider} failure={line} providers={ways.providers} />;
+    // Drawn anew where the providers change, so that focus starts again: the control that held it can have gone.
+    const providers = ways.providers.map(({ provider }) => provider).join(' ');
+    proof = <ByProviderAlone key={providers} proof={byProvider} failure={line} providers={ways.providers} />;
   }
   return (
     <>

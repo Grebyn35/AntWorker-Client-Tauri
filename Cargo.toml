@@ -22,6 +22,8 @@ arboard = { version = "3.7.0", default-features = false }
 # The bytes of a file that an upload sends, as `http-body` and `reqwest` take them, which take the
 # crate already.
 bytes = { version = "1.12.2", default-features = false, features = ["std"] }
+# Writes the random values and the challenge of a provider's page in the letters that an address takes
+# (SHELL-142), and reads and writes what the checks and the tests have in base64, such as a key of theirs.
 base64 = { version = "0.23.1", default-features = false, features = ["std"] }
 # Windows' clipboard, which arboard already takes: its sequence number, which tells whether
 # something was copied since a copy of a secret, and the emptying of the clipboard while the shell
@@ -118,10 +120,13 @@ tauri-plugin-updater = { version = "2.14.1", default-features = false, features 
 # (SHELL-125).
 tempfile = { version = "3.27.0", default-features = false, features = ["getrandom"] }
 time = { version = "0.3.55", default-features = false, features = ["std"] }
+# The timers, the channels and the sockets of the shell's async code, on the runtime that Tauri takes, such as the
+# listener of a provider's answer (SHELL-143).
 tokio = { version = "1.54.1", default-features = false }
 # Reads an API's address as the app does, through tauri's `Url`, for the task that sets it
-# (OPS-08) and for the build's check of it, and writes each value of a request's query, through
-# its writer of `application/x-www-form-urlencoded`, for the sender (SEC-17).
+# (OPS-08) and for the build's check of it, reads the address that a provider's client lists, and writes and
+# reads each value of a query, through its `application/x-www-form-urlencoded`: of a request, for the sender
+# (SEC-17), and of a provider's answer (SHELL-143).
 url = { version = "2.5.9", default-features = false, features = ["std"] }
 # Reads a UUID of the contract, an ID's `format` `uuid`, as the format says (ARCH-04, SEC-09), and
 # makes one of version 4, of the installation's ID (SHELL-033) and of an `Idempotency-Key`

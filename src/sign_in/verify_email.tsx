@@ -80,12 +80,15 @@ function Buttons({ working, verifyUntil, sendUntil, onSend }: ButtonsProps) {
 interface ChangeEmailProps {
   readonly isOpen: boolean;
   readonly onClose: () => void;
+  readonly onChanged: (email: string) => void;
 }
 
 /** What the screen takes: the session's `email_to_verify`, and the dialog that `Change email address` opens. */
 interface VerifyEmailProps {
   readonly email: string;
   readonly changeEmail: ComponentType<ChangeEmailProps>;
+  /** Takes the account's new address, once the dialog has changed it, which the session's answer doesn't name. */
+  readonly onChanged: (email: string) => void;
 }
 
 /**
@@ -95,7 +98,7 @@ interface VerifyEmailProps {
  * session, each showing what the API answered (SIGN_IN-015 to SIGN_IN-022, SIGN_IN-057). The screen
  * sends one request at a time.
  */
-export function VerifyEmail({ email, changeEmail: ChangeEmail }: VerifyEmailProps) {
+export function VerifyEmail({ email, changeEmail: ChangeEmail, onChanged }: VerifyEmailProps) {
   const hold = useHoldSession();
   const readAgain = useReadSessionAgain();
   const registered = useIsOfRegistration();
@@ -210,7 +213,7 @@ export function VerifyEmail({ email, changeEmail: ChangeEmail }: VerifyEmailProp
           {say.signOut}
         </Link>
       </div>
-      <ChangeEmail isOpen={changes} onClose={() => setChanges(false)} />
+      <ChangeEmail isOpen={changes} onClose={() => setChanges(false)} onChanged={onChanged} />
     </Panel>
   );
 }

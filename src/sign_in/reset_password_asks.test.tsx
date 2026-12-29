@@ -131,6 +131,19 @@ test('sign_in_073_a_wrong_code_of_either_kind_is_emptied_marked_and_said_and_the
   expect(screen.queryByLabelText('Authenticator code')).toBeNull();
 });
 
+test('sign_in_073_a_code_that_is_refused_with_another_field_is_marked_too_and_focus_goes_to_the_first', async () => {
+  const { shell } = await resetShown();
+  shell.replies(RESET, MISSING, fieldErrors('/second_factor_code', '/password'));
+  await resetAs();
+  await waitFor(() => expect(document.activeElement).toBe(appField()));
+
+  await userEvent.keyboard(`${CODE}{Enter}`);
+
+  await expectFieldRefused(newPasswordField, 'This password is too easy to guess. Choose another.');
+  expect(screen.getByText(WRONG_APP).getAttribute('role')).toBe('alert');
+  expect(appField().value).toBe('');
+});
+
 test('sign_in_073_a_wrong_second_factor_where_no_field_showed_shows_the_app_s_field_so', async () => {
   const { shell } = await resetShown();
   shell.replies(RESET, INVALID);

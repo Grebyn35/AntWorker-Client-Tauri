@@ -39,7 +39,7 @@ import {
   throughAsked,
   throughButton,
 } from '../../tests/window/provider_proof';
-import { answerOf, providerOf, withProviders } from '../../tests/window/providers';
+import { answerOf, GITHUB, providerOf, withProviders } from '../../tests/window/providers';
 import { aSession, read, signedIn } from '../../tests/window/start';
 
 /** The names of the buttons that the dialog shows, in their order. */
@@ -127,6 +127,18 @@ test('sign_in_087_an_account_with_a_password_and_providers_shows_those_under_it_
   await expectAccessible(root, true);
 });
 
+test('sign_in_087_a_provider_that_the_account_is_connected_to_and_this_app_cant_ask_shows_no_button', async () => {
+  const web = providerOf('google', 'Google', ['https://app.example/callback']);
+
+  await throughAsked({
+    identities: identitiesOf(true, 'github', 'google'),
+    reads: [read({ ...withProviders, sign_in_providers: [GITHUB, web] })],
+  });
+
+  expect(await throughButton()).toBeDefined();
+  expect(within(dialog()).queryByRole('button', { name: 'Continue with Google' })).toBeNull();
+});
+
 test('sign_in_087_focus_goes_where_it_starts_also_where_a_screen_reader_pressed_what_asks_for_the_proof', async () => {
   for (const [identities, focused] of [
     [identitiesOf(true, 'github'), passwordOf],
@@ -194,8 +206,10 @@ test('sign_in_088_the_dialog_waits_for_the_page_with_the_link_that_opens_it_agai
   await waitFor(() => expect(document.activeElement).toBe(again));
   await expectAccessible(root, true);
 
+  expect(within(dialog()).queryByRole('alert')).toBeNull();
   await userEvent.click(again);
   expect(shell.inputsOf('open_provider_again')).toHaveLength(1);
+  expect(within(dialog()).queryByRole('alert')).toBeNull();
 });
 
 test('sign_in_088_of_several_providers_the_one_that_was_pressed_opens_and_says_how_it_ended', async () => {

@@ -164,7 +164,7 @@ function Screens(): ReactNode {
   const due = held.session.terms_acceptance_due;
   let next: ReactNode = null;
   if (owed && email !== null && features.email) {
-    next = createElement(VerifyEmail, { email, changeEmail: ChangeEmail });
+    next = createElement(VerifyEmail, { email, changeEmail: ChangeEmail, onChanged: learn });
   } else if (due && !owed && !setup && terms !== null) {
     next = createElement(AcceptTerms, null);
   } else if (!owed && !setup && !due) {

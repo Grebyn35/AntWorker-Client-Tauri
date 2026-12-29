@@ -4,19 +4,24 @@
 import type { Session } from '../contract';
 import { useSession } from '../startup';
 
-/**
- * The sessions that a registration with a password in this window began, each as its answer gave it. The set
- * keeps none that the window holds no more (ARCH-13).
- */
-const registered = new WeakSet<Session>();
+/** The ID of the session that a registration with a password in this window began, or `null`. */
+let registered: string | null = null;
 
 /** Notes that `session` is one that a registration began, whose first code is on its way where it owes the proof. */
 export function registeredWith(session: Session): void {
-  registered.add(session);
+  registered = session.id;
 }
 
-/** Whether the session that the window holds is one that a registration in this window answered (SIGN_IN-063). */
+/**
+ * Forgets that session, which Sign in calls as it is first drawn: the window holds none then that it signs in,
+ * so it has ended, and what the API gave it goes with it (ARCH-13), though no other session has its ID.
+ */
+export function forgetTheRegistration(): void {
+  registered = null;
+}
+
+/** Whether a registration in this window began the session that the window holds (SIGN_IN-063). */
 export function useIsOfRegistration(): boolean {
   const held = useSession();
-  return held.kind === 'signed_in' && registered.has(held.session);
+  return held.kind === 'signed_in' && held.session.id === registered;
 }

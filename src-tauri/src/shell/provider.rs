@@ -42,7 +42,7 @@ pub struct Attempts {
     newest: watch::Sender<u64>,
     /// What the attempt under way holds until it has ended, and stopped listening.
     turn: Turn<()>,
-    /// The address that the attempt under way opened, while it waits for the provider's answer. A
+    /// The address that the attempt under way opens, from then on until it waits no more. A
     /// thread that panicked while it held the lock left an address or none, each of which is a whole
     /// value.
     page: Mutex<Option<Url>>,
@@ -100,7 +100,8 @@ pub enum ProviderFailure {
     /// or no client with an address on which it can take the answer, of which the log has a line.
     Unusable,
     /// The shell can listen on none of the addresses that the provider's clients list, as where
-    /// other programs hold their ports, of which the log has a line.
+    /// other programs hold their ports, or can listen no more on the one that it chose, of which the log has a
+    /// line.
     NotListening,
     /// The provider's page didn't open, of which the log has a line.
     NotOpened,
@@ -134,6 +135,8 @@ pub async fn continue_with<R: Runtime>(
     // The attempt before this one has stopped listening once its turn is over, so that this one can
     // listen on the same address.
     let _turn = attempts.turn.lock().await;
+    // An attempt that was given up, or that another took the place of, while it waited for its turn opens no page.
+    // No test shows that, since nothing says when an attempt waits.
     if *newest.borrow_and_update() != number {
         return Err(ProviderFailure::GivenUp);
     }
@@ -156,10 +159,12 @@ pub async fn continue_with<R: Runtime>(
         log.error("page.failed", &[("kind", kind.name())]);
         ProviderFailure::NotOpened
     })?;
-    opened(&address, &device, &log)
-        .await
-        .map_err(|_| ProviderFailure::NotOpened)?;
-    *attempts.page.lock().held() = Some(address);
+    // Held before the opener has taken it, so that a press of the link that opens it again meanwhile does so.
+    *attempts.page.lock().held() = Some(address.clone());
+    if opened(&address, &device, &log).await.is_err() {
+        *attempts.page.lock().held() = None;
+        return Err(ProviderFailure::NotOpened);
+    }
     let expected = Expected::new(way.path(), state);
     let page = written(&app.package_info().name, &page);
     let ended = first(

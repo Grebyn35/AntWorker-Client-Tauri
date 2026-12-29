@@ -159,20 +159,28 @@ interface OpenAgainProps {
   readonly isWaiting: boolean;
   /** Takes away what `failed` said, where a line says it, as the link is pressed again. */
   readonly pressed?: () => void;
-  /** Says that the page didn't open. */
+  /** Says that the page didn't open, of the last press. */
   readonly failed: () => void;
   readonly ref?: Ref<HTMLAnchorElement>;
 }
 
 /** The link that opens the page that waits once more, as for a person who closed it (SHELL-148). */
 export function OpenAgain({ isWaiting, pressed, failed, ref }: OpenAgainProps) {
+  // How many times the link was pressed: a press says nothing once the next has come.
+  const presses = useRef(0);
   return (
     <Link
       ref={ref}
       isWaiting={isWaiting}
       onPress={() => {
+        presses.current += 1;
+        const press = presses.current;
         pressed?.();
-        openProviderAgain().catch(failed);
+        openProviderAgain().catch(() => {
+          if (press === presses.current) {
+            failed();
+          }
+        });
       }}
     >
       {say.openAgain}

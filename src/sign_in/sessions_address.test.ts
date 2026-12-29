@@ -2,12 +2,18 @@ import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
+import { OTHERS, PROOF } from '../../tests/window/answers';
+import { aFrameDrawn } from '../../tests/window/controls';
 import { settled } from '../../tests/window/draw';
+import { EMAIL_CHANGED, NEW_EMAIL } from '../../tests/window/profile';
+import { changeSent } from '../../tests/window/profile_window';
+import { dialogShown, passwordOf, sendOthers } from '../../tests/window/proof';
 import type { SessionReply, StandInShell } from '../../tests/window/shell';
 import { created, emailField, passwordField, SIGNED_OUT, signOutAnswered } from '../../tests/window/sign_in';
 import {
   newSession,
   owingTheProof,
+  owingTheSetup,
   owingTheTerms,
   read,
   signedIn,
@@ -151,4 +157,37 @@ test('sign_in_060_a_sign_out_whose_session_ended_on_its_way_leaves_the_field_emp
   expect(screen.queryByText(SIGNED_OUT)).toBeNull();
   expect(emailField().value).toBe('');
   await waitFor(() => expect(document.activeElement).toBe(emailField()));
+});
+
+test('sign_in_060_after_a_change_of_the_address_on_verify_your_email_the_new_one_is_filled_in', async () => {
+  // The account owes the setup of an authenticator app next, so no area reads the account.
+  const owes = { ...owingTheSetup.session, id: owingTheProof.session.id };
+  const shell = await changeSent({ ...EMAIL_CHANGED, body: owes }, { kind: 'signed_in', session: owes });
+  await screen.findByRole('heading', { name: 'Set up two-step verification' });
+
+  await act(() => shell.send('session_ended', null));
+  await screen.findByText(SIGNED_OUT);
+
+  expect(emailField().value).toBe(NEW_EMAIL);
+  // The toast of the change goes with the session (PROFILE-022).
+  await waitFor(() => expect(screen.queryByText('Email address changed')).toBeNull());
+});
+
+test('sign_in_060_where_the_session_ends_while_confirm_its_you_is_open_focus_is_on_the_password_too', async () => {
+  const shell = shellOfTheWindow(read(), signedIn);
+  shell.replies(OTHERS, PROOF);
+  await startTheWindow();
+  (await accountControlShown()).focus();
+  const areaOfTheWindow = await import('../shell');
+  const outcome = sendOthers(areaOfTheWindow.send);
+  await dialogShown();
+  await waitFor(() => expect(document.activeElement).toBe(passwordOf()));
+
+  await act(() => shell.send('session_ended', null));
+  await screen.findByText(SIGNED_OUT);
+
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(outcome.failure).toEqual({ kind: 'answered', code: 'request.reauthentication_required' });
+  await aFrameDrawn();
+  expect(document.activeElement).toBe(passwordField());
 });

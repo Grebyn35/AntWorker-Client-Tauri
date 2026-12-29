@@ -25,10 +25,11 @@ import {
   pageCame,
   throughButton,
 } from '../../tests/window/provider_proof';
-import { GOOGLE, withProviders } from '../../tests/window/providers';
+import { COMPANY, GOOGLE, withProviders } from '../../tests/window/providers';
 import type { Reply } from '../../tests/window/shell';
 import { CODE, fieldErrors, RECOVERY, refusal } from '../../tests/window/sign_in';
 import { read } from '../../tests/window/start';
+import type { SignInProvider } from '../contract';
 
 const linkOf = (name: string) => within(dialog()).getByRole('link', { name });
 const againLink = () => linkOf('Open the browser again');
@@ -93,6 +94,61 @@ test('sign_in_088_a_link_whose_failure_comes_once_the_page_has_answered_says_not
     expect(within(dialog()).queryByText(NOT_OPENED)).toBeNull();
     undrawAndRemoveStandInShell();
   }
+});
+
+test('sign_in_088_the_failure_of_a_press_that_comes_after_the_next_press_says_nothing', async () => {
+  const { shell } = await pageAsked();
+  const first = deferred<null>();
+  shell.answer('open_provider_again', () => first.promise);
+  await userEvent.click(againLink());
+  shell.answer('open_provider_again', () => null);
+  await userEvent.click(againLink());
+
+  await act(async () => first.reject('not_opened'));
+
+  expect(within(dialog()).queryByText(NOT_OPENED)).toBeNull();
+});
+
+test('sign_in_092_the_next_press_takes_away_the_line_of_a_failure_with_nothing_to_fix', async () => {
+  const { pages } = await pageAsked();
+  await pages.failed('refused');
+  const failed = "Couldn't confirm it's you. Try again.";
+  await within(dialog()).findByText(failed);
+
+  await userEvent.click(await throughButton());
+  await pages.failed('cancelled');
+
+  await within(dialog()).findByText('Confirming through GitHub was cancelled.');
+  expect(within(dialog()).queryByText(failed)).toBeNull();
+});
+
+/** Has the API refuse the proof of GitHub's page for a feature that is off, and the capabilities read again then list `left`. */
+async function providersLeft(password: boolean, ...left: SignInProvider[]): Promise<void> {
+  const { shell } = await pageCame({
+    identities: identitiesOf(password, 'github', 'google', 'company'),
+    proofs: [{ kind: 'answered', code: 'request.feature_disabled' }],
+    reads: [read(withProviders), read({ ...withProviders, sign_in_providers: left })],
+  });
+  await waitFor(async () => expect(document.activeElement).toBe(await throughButton()));
+  await act(async () => shell.send('feature_disabled', null));
+  await waitFor(() => expect(within(dialog()).queryByRole('button', { name: /GitHub/ })).toBeNull());
+}
+
+test('sign_in_087_where_the_provider_whose_button_has_focus_goes_focus_starts_again', async () => {
+  await providersLeft(false);
+  await waitFor(() => expect(document.activeElement).toBe(cancelButton()));
+  undrawAndRemoveStandInShell();
+
+  await providersLeft(false, GOOGLE);
+  await waitFor(async () => expect(document.activeElement).toBe(await throughButton('Google')));
+  undrawAndRemoveStandInShell();
+
+  await providersLeft(false, COMPANY, GOOGLE);
+  await waitFor(async () => expect(document.activeElement).toBe(await throughButton('Company SSO')));
+  undrawAndRemoveStandInShell();
+
+  await providersLeft(true, GOOGLE);
+  await waitFor(() => expect(document.activeElement).toBe(passwordOf()));
 });
 
 test('sign_in_089_the_answer_of_a_proof_whose_dialog_closed_leaves_the_next_dialog_s_proof_under_way', async () => {

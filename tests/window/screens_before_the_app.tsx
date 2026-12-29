@@ -26,15 +26,17 @@ import { Next, read, startedOn } from './start';
 function Screens() {
   const held = useSession();
   const { features, terms_of_service: terms } = useCapabilities();
-  const [address] = useSessionsAddress();
+  const [address, learn] = useSessionsAddress();
   if (held.kind !== 'signed_in') {
-    return <SignIn address={address} />;
+    return <SignIn key={held.kind} address={address} />;
   }
   const { email_to_verify: email, email_verification_required: owed } = held.session;
   const setup = held.session.second_factor_setup_required;
   const acceptance = held.session.terms_acceptance_due && !owed && !setup && terms !== null;
   const proof =
-    owed && email !== null && features.email ? <VerifyEmail email={email} changeEmail={ChangeEmail} /> : null;
+    owed && email !== null && features.email ? (
+      <VerifyEmail email={email} changeEmail={ChangeEmail} onChanged={learn} />
+    ) : null;
   return (
     <>
       <SetUpAuthenticator owed={setup && !owed} next={proof ?? (acceptance ? <AcceptTerms /> : null)} />

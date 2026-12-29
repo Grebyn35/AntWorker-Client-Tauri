@@ -41,6 +41,7 @@ import {
   SECOND_FACTOR,
   sendOthers,
   WRONG_CODE,
+  WRONG_RECOVERY,
 } from '../../tests/window/proof';
 import type { Reply } from '../../tests/window/shell';
 import {
@@ -280,7 +281,8 @@ test('sign_in_026_the_six_boxes_take_six_characters_and_no_seventh', async () =>
 });
 
 test('sign_in_026_the_links_show_the_field_of_a_recovery_code_and_the_boxes_again_and_focus_goes_to_the_field_that_shows', async () => {
-  await codeAsked([refusal(403, 'auth.wrong_second_factor'), { kind: 'waits' }]);
+  const wrong = refusal(403, 'auth.wrong_second_factor');
+  await codeAsked([wrong, wrong]);
   await userEvent.keyboard(`${CODE}{Enter}`);
   await expectCodeRefused(codeBoxes, WRONG_CODE);
   await userEvent.keyboard('12');
@@ -300,8 +302,13 @@ test('sign_in_026_the_links_show_the_field_of_a_recovery_code_and_the_boxes_agai
   expect(within(dialog()).queryByRole('link', { name: 'Use a recovery code' })).toBeNull();
   await waitFor(() => expect(document.activeElement).toBe(recoveryField()));
   await expectAccessible(dialog());
+  await userEvent.keyboard(`${RECOVERY}{Enter}`);
+  expect((await within(dialog()).findByRole('alert')).textContent).toBe(WRONG_RECOVERY);
+  await userEvent.keyboard('K7QM');
 
   await userEvent.click(within(dialog()).getByRole('link', { name: 'Use the authenticator app' }));
+  expect(codeBoxes().value).toBe('');
+  expect(within(dialog()).queryByRole('alert')).toBeNull();
   expectLineInPlace(APP_LINE);
   expect(within(dialog()).queryByText(RECOVERY_LINE)).toBeNull();
   expect(within(dialog()).queryByLabelText('Recovery code')).toBeNull();
@@ -318,12 +325,19 @@ test('sign_in_026_the_field_of_a_recovery_code_gives_no_copy_and_no_cut_of_what_
   expect(recoveryField().value).toBe(RECOVERY);
 });
 
-test('sign_in_026_where_the_field_of_a_recovery_code_shows_the_refusal_leaves_it_and_focus_goes_to_it', async () => {
-  await recoveryAsked([SECOND_FACTOR, { kind: 'waits' }]);
-  await userEvent.click(continueButton());
+test('sign_in_026_where_a_field_of_a_code_shows_the_refusal_leaves_it_and_focus_goes_to_it', async () => {
+  for (const [shown, field, line] of [
+    [codeAsked, codeBoxes, APP_LINE],
+    [recoveryAsked, recoveryField, RECOVERY_LINE],
+  ] as const) {
+    const { shell } = await shown([SECOND_FACTOR, { kind: 'waits' }]);
+    await userEvent.click(continueButton());
+    await waitFor(() => expect(shell.requestsOf(PROVE)).toHaveLength(2));
 
-  await waitFor(() => expect(document.activeElement).toBe(recoveryField()));
-  expect(within(dialog()).getByText(RECOVERY_LINE)).toBeDefined();
+    await waitFor(() => expect(document.activeElement).toBe(field()));
+    expect(within(dialog()).getByText(line)).toBeDefined();
+    undrawAndRemoveStandInShell();
+  }
 });
 
 /** Waits until the two requests of `outcomes` have ended, and fails unless each ended as answered, with the dialog closed. */
