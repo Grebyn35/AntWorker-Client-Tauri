@@ -52,6 +52,7 @@ test('sign_in_060_a_session_that_ended_before_the_window_learned_its_address_lea
   await screen.findByText(SIGNED_OUT);
 
   expect(emailField().value).toBe('');
+  await waitFor(() => expect(document.activeElement).toBe(emailField()));
   expect(shell.requestsOf('GET /v1/users/me')).toEqual([]);
 });
 

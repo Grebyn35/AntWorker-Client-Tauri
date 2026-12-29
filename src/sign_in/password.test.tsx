@@ -60,12 +60,19 @@ test('sign_in_001_sign_in_shows_its_form_and_focus_starts_on_the_empty_email_fie
 });
 
 test('sign_in_001_where_the_email_address_is_filled_in_focus_starts_on_the_password', async () => {
-  await twoStepShown(userEvent);
+  for (const press of [
+    (link: HTMLElement) => userEvent.click(link),
+    // A click that no pointer made, as a screen reader's.
+    (link: HTMLElement) => act(async () => link.click()),
+  ]) {
+    await twoStepShown(userEvent);
 
-  await userEvent.click(screen.getByRole('link', { name: 'Back to sign in' }));
+    await press(screen.getByRole('link', { name: 'Back to sign in' }));
 
-  expect(emailField().value).toBe(EMAIL);
-  await waitFor(() => expect(document.activeElement).toBe(passwordField()));
+    expect(emailField().value).toBe(EMAIL);
+    await waitFor(() => expect(document.activeElement).toBe(passwordField()));
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('sign_in_002_show_password_shows_the_password_and_the_next_press_hides_it', async () => {

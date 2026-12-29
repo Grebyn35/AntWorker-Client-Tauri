@@ -29,6 +29,7 @@ import {
 import { cancelButton, dialogShown, PROOF, PROVE, proveWith } from '../../tests/window/proof';
 import type { Reply, StandInShell } from '../../tests/window/shell';
 import {
+  CODE,
   expectBarsInPlace,
   expectNoteInPlace,
   expectStartAgainInPlace,
@@ -84,6 +85,11 @@ test('sign_in_042_start_again_sends_the_start_works_meanwhile_and_shows_the_setu
   expect(await screen.findByText('KRSX G5CT MVRX EZLU')).toBeDefined();
   expect(screen.getByText(SCAN_LINE)).toBeDefined();
   await waitFor(() => expect(document.activeElement).toBe(setupCodeBoxes()));
+  shell.replies(TURN_ON, { kind: 'waits' });
+  expectDisabled(signOutLink(), false);
+  await userEvent.keyboard(`${CODE}{Enter}`);
+  // The first was the one that found that the setup had run out.
+  expect(shell.requestsOf(TURN_ON)).toHaveLength(2);
 });
 
 test('sign_in_042_too_many_starts_say_when_under_start_again_which_waits_until_then', async () => {
