@@ -104,21 +104,23 @@ export function useProviderProof(app: boolean, { working, onWorking, failed }: P
   };
   /** Shows what the API answered to the proof of `came`, which held a code where `withCode`. */
   const refused = (failure: SendFailure, came: Came, withCode: boolean): void => {
-    onWorking(false);
-    const isWrong =
-      refusedAs(failure, 'auth.wrong_second_factor') || (withCode && names(failure, FIELD[code.kind]));
-    if (isWrong || refusedAs(failure, 'auth.second_factor_required')) {
-      askForCode(came, isWrong);
-      return;
-    }
     if (refusedAs(failure, 'auth.provider_not_found')) {
-      // The dialog shows the account's ways again once the capabilities say which are left.
-      onWorking(true);
+      // The dialog shows the account's ways again, with the line, once the capabilities say which are left.
       readCapabilitiesAgain(() => {
         onWorking(false);
         setBack(null);
+        failed(failure);
       });
-    } else if (!withCode || provesNothing(failure)) {
+      return;
+    }
+    onWorking(false);
+    const isWrong =
+      refusedAs(failure, 'auth.wrong_second_factor') || (withCode && names(failure, FIELD[code.kind]));
+    if (isWrong || (!withCode && refusedAs(failure, 'auth.second_factor_required'))) {
+      askForCode(came, isWrong);
+      return;
+    }
+    if (!withCode || provesNothing(failure)) {
       setBack(null);
     }
     const said = lineOf(failure, came.provider.name);

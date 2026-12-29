@@ -1,5 +1,6 @@
 // The field `Recovery code`, which the two-step code and Confirm it's you each draw in the place of
-// the code boxes (SIGN_IN-009, SIGN_IN-026).
+// the code boxes, and Reset password in that of the field of the app's code (SIGN_IN-009, SIGN_IN-026,
+// SIGN_IN-073).
 
 import type { Ref } from 'react';
 import { FieldError, Input, Label, TextField } from '../components';

@@ -115,8 +115,13 @@ export function useProviderPage(ends: Ends): ProviderPage {
     };
     continueWith(provider.provider, BACK).then(
       (answer) => ended(() => latest.current.came(answer, provider)),
-      (failure: Exclude<ProviderFailure, 'given_up'>) =>
-        ended(() => latest.current.failed(failure, provider)),
+      (failure: ProviderFailure) =>
+        ended(() => {
+          // Another part of the window asked for a page, in whose place this one's went.
+          if (failure !== 'given_up') {
+            latest.current.failed(failure, provider);
+          }
+        }),
     );
   };
   const giveUp = (): void => {
@@ -152,15 +157,24 @@ export function InTheBrowser({
 interface OpenAgainProps {
   /** Whether the link waits, as once the page has answered. */
   readonly isWaiting: boolean;
+  /** Takes away what `failed` said, where a line says it, as the link is pressed again. */
+  readonly pressed?: () => void;
   /** Says that the page didn't open. */
   readonly failed: () => void;
   readonly ref?: Ref<HTMLAnchorElement>;
 }
 
 /** The link that opens the page that waits once more, as for a person who closed it (SHELL-148). */
-export function OpenAgain({ isWaiting, failed, ref }: OpenAgainProps) {
+export function OpenAgain({ isWaiting, pressed, failed, ref }: OpenAgainProps) {
   return (
-    <Link ref={ref} isWaiting={isWaiting} onPress={() => void openProviderAgain().catch(failed)}>
+    <Link
+      ref={ref}
+      isWaiting={isWaiting}
+      onPress={() => {
+        pressed?.();
+        openProviderAgain().catch(failed);
+      }}
+    >
       {say.openAgain}
     </Link>
   );

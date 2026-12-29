@@ -16,6 +16,7 @@ import {
 } from '../../tests/window/providers';
 import { shellTakingLines } from '../../tests/window/shell';
 import { capabilities } from '../../tests/window/start';
+import { Icons } from '../components';
 import type { SignInProvider } from '../contract';
 import { InTheBrowser, OpenAgain, ProviderIcon, usableProviders, useProviderPage } from './index';
 
@@ -185,6 +186,32 @@ test('shell_148_a_page_in_whose_place_another_opened_tells_nothing', async () =>
   expect(told).toEqual([['drawing 1', 'came', answerOf('google'), 'Google']]);
 });
 
+test('shell_148_a_page_in_whose_place_another_part_of_the_window_opened_one_tells_nothing_and_waits_no_more', async () => {
+  const shell = shellTakingLines();
+  const first = deferred<unknown>();
+  told = [];
+  draw(
+    <>
+      <Opening tells="one" />
+      <Opening tells="another" />
+    </>,
+  );
+  shell.answer('continue_with', () => first.promise);
+  await userEvent.click(screen.getAllByRole('button', { name: 'GitHub' })[0] as HTMLElement);
+  const pages = pagesOn(shell);
+  await userEvent.click(screen.getAllByRole('button', { name: 'Google' })[1] as HTMLElement);
+
+  await act(async () => first.reject('given_up'));
+
+  expect(told).toEqual([]);
+  expect(screen.getAllByText(/^Waits for/).map((says) => says.textContent)).toEqual([
+    'Waits for none',
+    'Waits for Google',
+  ]);
+  await pages.came(answerOf('google'));
+  expect(told).toEqual([['another', 'came', answerOf('google'), 'Google']]);
+});
+
 test('shell_148_the_page_is_given_up_as_the_part_that_opened_it_goes_and_a_failure_of_that_is_a_line_of_the_log', async () => {
   const { shell, pages } = await opening();
   shell.answer('give_up_provider', () => Promise.reject('no'));
@@ -210,10 +237,14 @@ test('shell_148_the_status_says_which_provider_the_app_waits_for_or_what_it_is_g
     </>,
   );
 
-  expect(screen.getAllByRole('status').map((status) => status.textContent)).toEqual([
+  const statuses = screen.getAllByRole('status');
+  expect(statuses.map((status) => status.textContent)).toEqual([
     'Waiting for GitHub in your browser.',
     'Signing you in',
   ]);
+  for (const status of statuses) {
+    expect(status.querySelectorAll('.spinner')).toHaveLength(1);
+  }
 });
 
 test('shell_148_the_link_opens_the_page_once_more_and_says_where_that_fails_and_takes_no_press_while_it_waits', async () => {
@@ -223,7 +254,11 @@ test('shell_148_the_link_opens_the_page_once_more_and_says_where_that_fails_and_
   const failed = () => {
     failures += 1;
   };
-  const { redraw } = draw(<OpenAgain isWaiting={false} failed={failed} />);
+  let presses = 0;
+  const pressed = () => {
+    presses += 1;
+  };
+  const { redraw } = draw(<OpenAgain isWaiting={false} pressed={pressed} failed={failed} />);
   const link = () => screen.getByRole('link', { name: 'Open the browser again' });
 
   await userEvent.click(link());
@@ -232,6 +267,7 @@ test('shell_148_the_link_opens_the_page_once_more_and_says_where_that_fails_and_
   shell.answer('open_provider_again', () => Promise.reject('not_opened'));
   await userEvent.click(link());
   await waitFor(() => expect(failures).toBe(1));
+  expect(presses).toBe(2);
 
   redraw(<OpenAgain isWaiting={true} failed={failed} />);
   await userEvent.click(link());
@@ -246,9 +282,19 @@ test('shell_147_a_provider_shows_its_own_icon_where_the_kit_has_one_and_a_key_ot
     )),
   );
 
-  const [github, google, company, other] = Array.from(root.querySelectorAll('svg')).map((icon) =>
-    Array.from(icon.querySelectorAll('path'), (path) => path.getAttribute('d')).join(),
+  const drawnIn = (element: Element) =>
+    Array.from(element.querySelectorAll('svg'), (icon) =>
+      Array.from(icon.querySelectorAll('path'), (path) => path.getAttribute('d')).join(),
+    );
+  const icons = drawnIn(root);
+  const { root: marks } = draw(
+    <>
+      <Icons.Github />
+      <Icons.Google />
+      <Icons.Key />
+      <Icons.Key />
+    </>,
   );
-  expect(new Set([github, google, company]).size).toBe(3);
-  expect(other).toBe(company);
+  expect(icons).toEqual(drawnIn(marks));
+  expect(new Set(icons).size).toBe(3);
 });

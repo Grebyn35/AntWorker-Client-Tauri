@@ -15,7 +15,12 @@ import {
 } from '../../tests/window/controls';
 import { expectNoCopyAndNoCut } from '../../tests/window/copy';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectLinesKeptAtTyping } from '../../tests/window/new_account';
+import {
+  createShown,
+  expectLinesKeptAtTyping,
+  newPasswordField,
+  resetShown,
+} from '../../tests/window/new_account';
 import { expectAccessible, expectRightUnder, toastOf, tooltip } from '../../tests/window/page';
 import {
   CODE,
@@ -108,6 +113,18 @@ test('sign_in_002_the_password_field_gives_no_copy_and_no_cut_whether_it_shows_t
   for (const shows of [false, true]) {
     expectNoCopyAndNoCut(passwordField(), `shows ${shows}`);
     await userEvent.click(screen.getByRole('button', { name: 'Show password' }));
+  }
+});
+
+test('sign_in_002_a_password_that_the_person_chooses_gives_no_copy_and_no_cut_either', async () => {
+  for (const [shown, field] of [
+    [createShown, passwordField],
+    [resetShown, newPasswordField],
+  ] as const) {
+    await shown();
+    await userEvent.type(field(), PASSWORD);
+
+    expectNoCopyAndNoCut(field(), shown.name);
   }
 });
 
@@ -370,6 +387,17 @@ test('sign_in_014_a_session_that_ended_has_sign_in_say_so_under_its_title_until_
   await typeAndPress(passwordField(), PASSWORD, () => screen.getByRole('button', { name: 'Sign in' }));
   expect(await screen.findByText(`Signed in as ${USER}`)).toBeDefined();
   expect(screen.queryByText(SIGNED_OUT)).toBeNull();
+});
+
+test('sign_in_014_the_line_of_a_session_that_ended_stands_there_again_after_another_screen', async () => {
+  await signInShown({ kind: 'ended' });
+
+  await userEvent.click(screen.getByRole('link', { name: 'Create account' }));
+  await screen.findByRole('heading', { name: 'Create account' });
+  expect(screen.queryByText(SIGNED_OUT)).toBeNull();
+  await userEvent.click(screen.getByRole('link', { name: 'Sign in' }));
+
+  expect((await screen.findByRole('alert')).textContent).toBe(SIGNED_OUT);
 });
 
 test('sign_in_014_the_line_of_a_challenge_that_ran_out_takes_the_place_of_the_one_of_a_session_that_ended', async () => {

@@ -14,7 +14,7 @@ Open were on which address the app listens, which half of the app holds the code
 ## Decision
 
 - **The app listens on the first address that a client of the provider lists and that it can listen on**: one of `http`, on a loopback address of the Internet Protocol (IP), such as `127.0.0.1`. Where it names a port, the request names it as the client lists it, and a deployment lists several ports where one may be taken. Where it names none, the app listens on a port that the system gives it, and the request names the address with that port: section 7.3 of RFC 8252 has a provider take any port of such an address. A provider of which no client lists such an address shows no button (UI-04).
-- **The shell gives the window the four fields that the operations take, and the window sends the operation.** The shell makes the `state` and the verifier, and holds the `state` alone.
+- **The shell gives the window the four fields that the operations take, and the window sends the operation.** The shell makes the `state` and the verifier, gives the window the verifier with the code, and gives it no `state`.
 - **The listener is the shell's own, on tokio's sockets, with the parser of requests `httparse`.** It takes the one request of `GET` whose path is the address's and whose one `state` is the attempt's, and answers it with a page of two lines in the window's words.
 - **One attempt is under way at a time, for ten minutes at most.** The window gives one up by a command, and another attempt takes the place of the one before.
 
@@ -29,7 +29,7 @@ The other designs:
 
 ## Consequences
 
-- SHELL-142 to SHELL-148 state what the shell and the window's part of it do, SIGN_IN-078 to SIGN_IN-085 what Sign in and Create account show of it.
+- SHELL-142 to SHELL-148 state what the shell and the window's part of it do, SIGN_IN-078 to SIGN_IN-085 what Sign in and Create account show of it, and SIGN_IN-086 to SIGN_IN-093 what Confirm it's you does.
 - The shell has three dependencies more: `httparse`, `html-escape`, which writes the window's words into the page, and `subtle`, which compares the `state` in a time that doesn't say where it differs (SEC-13). `base64`, which the checks had, writes the random values.
 - A deployment that offers a provider in this app lists a loopback address of IP at the provider and in the API's settings: one with no port, where both take it with any, or else one or several with a port.
 - Another program of the device can hold each port that a provider lists, and the app then says that it can't continue with the provider. One that takes the port as the app listens on it gets a code that it can't use, since the verifier never leaves the app but for the API.

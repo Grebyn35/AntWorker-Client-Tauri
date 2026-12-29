@@ -85,8 +85,10 @@ export function CreateAccount({
 
   const answered = (failure: SendFailure): void => {
     if (refusedAs(failure, 'auth.terms_version_not_current')) {
-      onTermsChanged();
-      readCapabilitiesAgain(() => setWorking(false));
+      readCapabilitiesAgain(() => {
+        setWorking(false);
+        onTermsChanged();
+      });
       return;
     }
     setWorking(false);

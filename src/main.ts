@@ -156,7 +156,8 @@ function Screens(): ReactNode {
   const { features, terms_of_service: terms } = useCapabilities();
   const [address, learn] = useSessionsAddress();
   if (held.kind !== 'signed_in') {
-    return createElement(SignIn, { address });
+    // Drawn anew where a session that ended turns out to be one that the person signed out of.
+    return createElement(SignIn, { key: held.kind, address });
   }
   const { email_to_verify: email, email_verification_required: owed } = held.session;
   const setup = held.session.second_factor_setup_required;

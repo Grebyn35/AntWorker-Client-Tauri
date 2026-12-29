@@ -28,6 +28,7 @@ import {
   resetButton,
   resetCodeField,
   resetShown,
+  sendCodeButton,
 } from '../../tests/window/new_account';
 import { expectAccessible, expectInOrder, toastOf } from '../../tests/window/page';
 import {
@@ -186,6 +187,13 @@ test('sign_in_072_a_refused_password_says_so_in_the_place_of_its_line_and_after_
   await userEvent.click(linkNamed('Send another code'));
   await waitFor(() => expect(toastOf('Check your email')).toBeDefined());
   expect(lines()).toEqual([WRONG, GUESSED]);
+
+  shell.replies(RESET, { kind: 'waits' });
+  await userEvent.click(resetButton());
+  expect(screen.queryByRole('alert')).toBeNull();
+  for (const field of [resetCodeField(), newPasswordField()]) {
+    expect(field.getAttribute('aria-invalid')).toBeNull();
+  }
 });
 
 test('sign_in_075_send_another_code_asks_for_one_for_the_same_address_and_says_so_and_the_fields_keep_what_they_hold', async () => {
@@ -236,12 +244,21 @@ test('sign_in_075_another_code_that_isnt_sent_shows_the_toast_that_names_it_also
   expect(within(screen.getByRole('region')).getByText(NOTHING_CHANGED)).toBeDefined();
 });
 
-test('sign_in_076_too_many_tries_has_the_button_wait_and_the_fields_keep_what_was_typed', async () => {
+test('sign_in_076_too_many_tries_has_the_button_wait_also_after_another_screen_and_the_fields_keep_what_was_typed', async () => {
   const { shell, person } = await answeredOnTheClock(TOO_MANY);
 
   expectToWaitTwelveMinutes(resetButton());
   expectKept();
   await expectNoPressTaken(person, resetButton(), () => shell.requestsOf(RESET).length, 1);
+
+  shell.replies(ASK_FOR_A_CODE, ASKED);
+  await person.click(linkNamed('Back to sign in'));
+  expectNoWaitLine();
+  await person.click(linkNamed('Forgot password?'));
+  await person.click(sendCodeButton());
+  await screen.findByRole('heading', { name: 'Reset password' });
+  expectToWaitTwelveMinutes(resetButton());
+
   moveClock(720_000);
   expectNoWaitLine();
   expectWaiting(resetButton(), false);

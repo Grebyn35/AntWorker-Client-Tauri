@@ -82,12 +82,12 @@ fn shell_146_a_page_that_doesnt_open_and_a_generator_that_gives_nothing_end_the_
     started.device.fail_opens();
     assert_eq!(refused(&started), Err(json!("not_opened")));
 
-    let kinds: Vec<Value> = started
-        .wait_for_lines("page.failed", 2)
-        .iter()
-        .map(|line| line["kind"].clone())
-        .collect();
-    assert_eq!(kinds, ["TestFailure", "TestFailure"]);
+    for line in started.wait_for_lines("page.failed", 2) {
+        assert_eq!(
+            (&line["level"], &line["kind"]),
+            (&json!("error"), &json!("TestFailure"))
+        );
+    }
     wait_until_nothing_listens(port);
 }
 

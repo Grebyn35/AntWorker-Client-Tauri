@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
+import { act } from 'react';
 import { expect, test } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { expectNoPressTaken, expectWaiting, expectWorking } from '../../tests/window/controls';
@@ -26,6 +27,7 @@ import {
   passwordField,
   refusal,
   SIGNED_OUT,
+  signInAs,
   signInShown,
 } from '../../tests/window/sign_in';
 import { read, USER } from '../../tests/window/start';
@@ -228,6 +230,20 @@ test('sign_in_082_a_provider_that_the_api_doesnt_know_any_more_goes_with_the_cap
   await waitFor(() => expect(document.activeElement).toBe(emailField()));
 });
 
+test('sign_in_085_the_line_under_the_buttons_stays_at_a_press_of_sign_in', async () => {
+  const { shell, pages } = await pressed();
+  await pages.failed('unanswered');
+  await expectLine(DID_NOT_ANSWER);
+  shell.replies('POST /v1/sessions', { kind: 'waits' });
+
+  await signInAs(userEvent);
+  expect(screen.getByText(DID_NOT_ANSWER[0])).toBeDefined();
+  await act(async () => shell.answerWaiting('POST /v1/sessions', refusal(401, 'auth.invalid_credentials')));
+
+  await screen.findByText('Wrong email or password. Check both and try again.');
+  expect(screen.getByText(DID_NOT_ANSWER[0])).toBeDefined();
+});
+
 test('sign_in_085_where_the_provider_that_was_pressed_on_create_account_has_gone_focus_is_on_the_name', async () => {
   const { shell } = await createShown([
     read(withProviders),
@@ -319,5 +335,16 @@ test('sign_in_085_the_line_goes_at_the_next_press_and_as_another_screen_shows_an
   await userEvent.click(linkNamed('Sign in'));
 
   expect(screen.queryByText(DID_NOT_ANSWER[0])).toBeNull();
+  await waitFor(() => expect(document.activeElement).toBe(emailField()));
+});
+
+test('sign_in_011_back_from_the_code_of_a_sign_in_through_a_provider_the_address_is_empty_with_focus', async () => {
+  await answeredWith(challenged);
+  await screen.findByRole('heading', { name: 'Two-step verification' });
+
+  await userEvent.click(backLink());
+
+  await screen.findByRole('heading', { name: 'Sign in' });
+  expect(emailField().value).toBe('');
   await waitFor(() => expect(document.activeElement).toBe(emailField()));
 });

@@ -1,6 +1,7 @@
-// The buttons of the providers that a person signs in through, which Sign in and Create account draw
-// under their forms, with the line that says how the last attempt ended (`Screen-03-Sign-in.dc.html`,
-// `Screen-04-Create-account.dc.html`, `Screen-12-Provider.dc.html`).
+// The buttons of the providers that a person signs in through, which Sign in, Create account and Confirm
+// it's you draw under their forms, with the line that says how the last attempt ended
+// (`Screen-03-Sign-in.dc.html`, `Screen-04-Create-account.dc.html`, `Screen-12-Provider.dc.html`,
+// `Dlg-02-Confirm-its-you.dc.html`).
 
 import { useEffect, useRef } from 'react';
 import { Button } from '../components';

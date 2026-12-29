@@ -130,3 +130,25 @@ test('sign_in_060_the_address_of_an_account_is_not_filled_in_after_the_session_o
 
   expect(emailField().value).toBe('');
 });
+
+test('sign_in_060_a_sign_out_whose_session_ended_on_its_way_leaves_the_field_empty_too', async () => {
+  const shell = shellOfTheWindow(read(), signedIn);
+  shell.replies('DELETE /v1/users/me/sessions/current', { kind: 'waits' });
+  await startTheWindow();
+  await accountControlShown();
+  await userEvent.click(await menuSignOut());
+
+  // The shell says that the session ended before it answers the request on whose way it did (STARTUP-007).
+  await act(() => shell.send('session_ended', null));
+  await screen.findByText(SIGNED_OUT);
+  await act(async () =>
+    shell.answerWaiting('DELETE /v1/users/me/sessions/current', {
+      kind: 'answered',
+      code: 'request.unauthenticated',
+    }),
+  );
+
+  expect(screen.queryByText(SIGNED_OUT)).toBeNull();
+  expect(emailField().value).toBe('');
+  await waitFor(() => expect(document.activeElement).toBe(emailField()));
+});

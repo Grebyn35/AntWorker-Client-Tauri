@@ -9,9 +9,9 @@ import userEvent from '@testing-library/user-event';
 import { expect, onTestFinished } from 'vitest';
 import { send } from '../../src/shell';
 import { ENDED, OTHERS, PROOF } from './answers';
-import type { Reply } from './shell';
-import { labeledInput, PASSWORD, refusal, signedInShown } from './sign_in';
-import { aSession } from './start';
+import type { Reply, StandInShell } from './shell';
+import { labeledInput, PASSWORD, refusal, signedInAnew, signedInShown } from './sign_in';
+import { aSession, USER } from './start';
 
 export { ENDED, OTHERS, PROOF } from './answers';
 
@@ -113,6 +113,19 @@ export async function proofAsked(proofs: Reply[], after: Reply = ENDED) {
 /** Types `password` and presses Enter in the password, which sends the proof. */
 export async function proveWith(password = PASSWORD): Promise<void> {
   await userEvent.type(passwordOf(), `${password}{Enter}`);
+}
+
+/**
+ * Has the session of the window on `shell` end from elsewhere, whatever of a proof is under way, the person sign
+ * in again, and a request of {@link OTHERS} of the new session open the dialog, and gives how that request ends.
+ */
+export async function askedAnew(shell: StandInShell): Promise<Outcome> {
+  await signedInAnew(shell);
+  await screen.findByText(`Signed in as ${USER}`);
+  shell.replies(OTHERS, PROOF, ENDED);
+  const outcome = sendOthers();
+  await dialogShown();
+  return outcome;
 }
 
 /** Shows the code boxes: the first proof is refused for the second factor, and the rest answer `proofs`. */

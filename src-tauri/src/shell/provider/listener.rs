@@ -11,13 +11,13 @@ use std::task::Poll;
 use html_escape::{encode_double_quoted_attribute, encode_text};
 use httparse::{EMPTY_HEADER, Request, Status};
 use subtle::ConstantTimeEq as _;
-use tauri::Url;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc::{self, Sender};
 use tokio::task::JoinSet;
+use url::form_urlencoded;
 
-use super::Page;
+use super::BackPage;
 use crate::shell::failure::FailureKind;
 
 /// The most bytes of the head of a request that the listener reads, and the most headers.
@@ -62,10 +62,10 @@ impl Expected {
     /// another, and where it holds no `state`, more than one or another, which is compared in a time
     /// that doesn't say where it differs (SEC-13).
     fn read(&self, target: &str) -> Option<Answered> {
-        // A request names its path and its query alone, which the parser reads beside an address.
-        let asked = Url::parse("http://127.0.0.1").ok()?.join(target).ok()?;
+        // The path is held against the attempt's by its text: `Url` wrote that as the browser's request has it.
+        let (path, query) = target.split_once('?').unwrap_or((target, ""));
         let values = |name: &str| -> Vec<String> {
-            let pairs = asked.query_pairs().filter(|(key, _)| key == name);
+            let pairs = form_urlencoded::parse(query.as_bytes()).filter(|(key, _)| key == name);
             pairs.map(|(_, value)| value.into_owned()).collect()
         };
         let states = values("state");
@@ -73,7 +73,7 @@ impl Expected {
             return None;
         };
         let is_own: bool = state.as_bytes().ct_eq(self.state.as_bytes()).into();
-        if asked.path() != self.path || !is_own {
+        if path != self.path || !is_own {
             return None;
         }
         Some(
@@ -90,7 +90,7 @@ impl Expected {
 
 /// The page that the browser shows in answer, of the words that the window gave, under the product's name
 /// `product`, in the browser's own look, light or dark as the person has it.
-pub fn shows(product: &str, page: &Page) -> String {
+pub fn written(product: &str, page: &BackPage) -> String {
     format!(
         "<!doctype html>\n<html lang=\"{}\">\n<meta charset=\"utf-8\">\n\
          <meta name=\"viewport\" content=\"width=device-width\">\n\
@@ -193,12 +193,13 @@ async fn take(mut stream: TcpStream, expected: Arc<(Expected, String)>, tell: Se
 async fn target(stream: &mut TcpStream) -> Option<String> {
     let mut head = Vec::new();
     let mut part = [0; 4096];
-    loop {
-        let read = stream.read(&mut part).await.ok()?;
-        head.extend_from_slice(part.get(..read)?);
-        if read == 0 || head.len() > HEAD_BOUND {
+    while head.len() < HEAD_BOUND {
+        let room = part.len().min(HEAD_BOUND - head.len());
+        let read = stream.read(part.get_mut(..room)?).await.ok()?;
+        if read == 0 {
             return None;
         }
+        head.extend_from_slice(part.get(..read)?);
         let mut headers = [EMPTY_HEADER; HEADERS_BOUND];
         let mut request = Request::new(&mut headers);
         if let Status::Complete(_) = request.parse(&head).ok()? {
@@ -206,6 +207,7 @@ async fn target(stream: &mut TcpStream) -> Option<String> {
             return request.path.filter(|_| is_get).map(str::to_owned);
         }
     }
+    None
 }
 
 /// Writes the answer of `status` whose page is `body` to `stream`, and ends it. No program keeps the page,

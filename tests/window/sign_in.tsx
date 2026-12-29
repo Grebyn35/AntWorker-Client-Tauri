@@ -11,6 +11,7 @@
 
 import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
+import { act } from 'react';
 import { expect } from 'vitest';
 import type { OperationName } from '../../src/contract';
 import { answerWith } from '../../src/shell';
@@ -431,6 +432,14 @@ export async function signInAs(person: Person, password = PASSWORD): Promise<voi
   await person.type(emailField(), EMAIL);
   await person.type(passwordField(), password);
   await person.click(screen.getByRole('button', { name: 'Sign in' }));
+}
+
+/** Has the session of the window on `shell` end from elsewhere, and the person sign in again, which gives a session anew. */
+export async function signedInAnew(shell: StandInShell): Promise<void> {
+  await act(async () => shell.send('session_ended', null));
+  await screen.findByRole('heading', { name: 'Sign in' });
+  shell.replies('POST /v1/sessions', created);
+  await signInAs(userEvent);
 }
 
 /**

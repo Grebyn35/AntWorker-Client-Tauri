@@ -113,12 +113,7 @@ function Proof({ working, onWorking }: ProofProps) {
     );
   } else if (waitsFor !== null || back !== null) {
     proof = (
-      <InBrowser
-        provider={waitsFor ?? (back as NonNullable<typeof back>).provider}
-        isBack={back !== null}
-        failed={() => setFailed({ title: say.couldntOpenAgain, failure: { kind: 'undocumented' } })}
-        failure={line}
-      />
+      <InBrowser provider={waitsFor ?? (back as NonNullable<typeof back>).provider} isBack={back !== null} />
     );
   } else if (ways.password) {
     proof = (

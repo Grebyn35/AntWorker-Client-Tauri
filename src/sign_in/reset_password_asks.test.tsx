@@ -2,8 +2,9 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
-import { expectWaiting, expectWorking } from '../../tests/window/controls';
+import { expectDisabled, expectWaiting, expectWorking } from '../../tests/window/controls';
 import {
+  ASK_FOR_A_CODE,
   expectFieldRefused,
   expectLinksDisabled,
   IS_RESET,
@@ -163,6 +164,7 @@ test('sign_in_074_the_terms_are_accepted_once_the_api_asks_for_them_by_the_line_
   expect(shell.requestsOf(RESET)).toEqual([requestOf()]);
   await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2));
   expectWorking(resetButton(), true);
+  expect(screen.queryByText(/Terms of Service/)).toBeNull();
   await act(async () => shell.answerWaiting('GET /v1/capabilities', readTermsOf('2027-01-15')));
 
   expectWorking(resetButton(), false);
@@ -189,4 +191,21 @@ test('sign_in_074_where_the_capabilities_name_no_terms_any_more_no_line_shows_an
 
   expect(screen.queryByText(/Terms of Service/)).toBeNull();
   expect(shell.requestsOf(RESET)[1]).toEqual(requestOf());
+});
+
+test('sign_in_075_while_another_code_is_sent_the_field_of_the_second_factor_waits_and_every_other_link_is_disabled', async () => {
+  const { shell } = await resetShown([read(withTerms), read(withTerms)]);
+  shell.replies(RESET, MISSING, refusal(409, 'auth.terms_version_not_current'));
+  await resetAs();
+  await waitFor(() => expect(document.activeElement).toBe(appField()));
+  await userEvent.keyboard(`${CODE}{Enter}`);
+  await screen.findByRole('link', { name: 'Terms of Service' });
+  shell.replies(ASK_FOR_A_CODE, { kind: 'waits' });
+
+  await userEvent.click(linkNamed('Send another code'));
+
+  expectWaiting(appField(), true);
+  for (const name of ['Use a recovery code', 'Terms of Service', 'Back to sign in']) {
+    expectDisabled(linkNamed(name), true);
+  }
 });

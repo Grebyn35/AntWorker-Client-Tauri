@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
-import { INTERNAL_ERROR } from '../../tests/window/answers';
+import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
 import { moveClock, personWithClock } from '../../tests/window/clock';
 import {
   expectDisabled,
@@ -21,6 +21,7 @@ import {
   boxesOf,
   CHALLENGE,
   CODE,
+  challenged,
   created,
   EMAIL,
   emailField,
@@ -30,6 +31,7 @@ import {
   fieldErrorsOfAnotherCode,
   labeledInput,
   NOTHING_CHANGED,
+  PASSWORD,
   passwordField,
   RECOVERY,
   refusal,
@@ -350,6 +352,22 @@ test('sign_in_013_too_many_tries_says_when_under_verify_which_waits_until_then',
   expect(shell.requestsOf('POST /v1/sessions/second-factor')).toHaveLength(2);
   expectNoWaitLine();
   expectWaiting(verify, false);
+});
+
+test('sign_in_013_the_wait_of_verify_goes_with_the_screen_and_the_next_challenge_takes_a_press', async () => {
+  const { shell } = await twoStepShown(userEvent);
+  shell.replies('POST /v1/sessions/second-factor', TOO_MANY, { kind: 'waits' });
+  await userEvent.keyboard(`${CODE}{Enter}`);
+  await waitFor(() => expectWaiting(verifyButton(), true));
+
+  await userEvent.click(screen.getByRole('link', { name: 'Back to sign in' }));
+  shell.replies('POST /v1/sessions', challenged);
+  await userEvent.type(passwordField(), `${PASSWORD}{Enter}`);
+  await screen.findByRole('heading', { name: 'Two-step verification' });
+
+  expectWaiting(verifyButton(), false);
+  await userEvent.keyboard(`${CODE}{Enter}`);
+  expect(shell.requestsOf('POST /v1/sessions/second-factor')).toHaveLength(2);
 });
 
 test('sign_in_013_another_failure_shows_the_toast_that_names_the_code_s_check', async () => {

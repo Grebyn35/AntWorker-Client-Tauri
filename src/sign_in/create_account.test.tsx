@@ -71,7 +71,7 @@ test('sign_in_061_create_account_shows_its_form_and_focus_starts_on_the_name', a
   await expectAccessible(root);
 });
 
-test('sign_in_061_the_fields_say_what_they_take_of_the_person_and_the_password_gives_no_copy', async () => {
+test('sign_in_061_the_fields_say_what_they_take_of_the_person', async () => {
   await createShown();
 
   expect(nameField().autocomplete).toBe('name');
@@ -121,9 +121,17 @@ test('sign_in_062_create_account_sends_what_the_fields_hold_by_a_press_and_by_en
   const second = await createShown();
   second.shell.replies(REGISTER, { kind: 'waits' });
   await userEvent.type(nameField(), ' O ');
+  await userEvent.type(emailField(), 'owner');
   await userEvent.type(passwordField(), ' a {Enter}');
   expect(second.shell.requestsOf(REGISTER)).toEqual([
-    { operation: REGISTER, body: { name: ' O ', email: '', password: ' a ' } },
+    { operation: REGISTER, body: { name: ' O ', email: 'owner', password: ' a ' } },
+  ]);
+
+  const third = await createShown();
+  third.shell.replies(REGISTER, { kind: 'waits' });
+  await userEvent.click(createButton());
+  expect(third.shell.requestsOf(REGISTER)).toEqual([
+    { operation: REGISTER, body: { name: '', email: '', password: '' } },
   ]);
 });
 
@@ -264,6 +272,7 @@ test('sign_in_065_terms_that_changed_are_read_again_said_in_their_line_and_accep
   await createAs();
   await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2));
   expectWorking(screen.getByRole('button', { name: 'Creating account' }), true);
+  expect(lineOf(ACCEPTS)).toBeDefined();
   await act(async () => shell.answerWaiting('GET /v1/capabilities', readTermsOf('2027-01-15')));
 
   expectWorking(createButton(), false);

@@ -25,6 +25,7 @@ import {
   withProviders,
   withProvidersAndTerms,
 } from '../../tests/window/providers';
+import type { Reply } from '../../tests/window/shell';
 import { emailField, refusal, signInAs, signInShown } from '../../tests/window/sign_in';
 import { read, TERMS_VERSION, withTerms } from '../../tests/window/start';
 
@@ -122,13 +123,28 @@ test('sign_in_083_the_link_of_the_terms_is_disabled_while_the_sign_in_is_under_w
   expectLinksDisabled(true);
 });
 
-test('sign_in_083_terms_that_changed_are_read_again_said_in_the_line_and_accepted_by_the_next_press', async () => {
-  const { shell } = await signInShown(undefined, [read(withProvidersAndTerms), { kind: 'waits' }]);
+/** Shows Sign in, whose reads of the capabilities answer `reads`. */
+const signInAgainst = (reads?: Reply[]) => signInShown(undefined, reads);
+
+/**
+ * Shows the form of `shown`, whose reads of the capabilities answer `reads`, and has GitHub's page answer a
+ * sign-in that the API refuses since the terms changed.
+ */
+async function termsRefusedOn(shown: typeof signInAgainst, reads: Reply[] = [read(withProvidersAndTerms)]) {
+  const { shell } = await shown(reads);
   const pages = pagesOn(shell);
   shell.replies(THROUGH, refusal(409, 'auth.terms_version_not_current'), { kind: 'waits' });
-
   await providerPressed();
   await pages.came();
+  return { shell, pages };
+}
+
+test('sign_in_083_terms_that_changed_are_read_again_said_in_the_line_and_accepted_by_the_next_press', async () => {
+  const { shell, pages } = await termsRefusedOn(signInAgainst, [
+    read(withProvidersAndTerms),
+    { kind: 'waits' },
+  ]);
+
   await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2));
   expect(screen.getByText('Signing you in')).toBeDefined();
   const changed = readTermsOf('2027-01-15');
@@ -146,16 +162,36 @@ test('sign_in_083_terms_that_changed_are_read_again_said_in_the_line_and_accepte
 });
 
 test('sign_in_083_on_create_account_the_line_of_the_form_says_so_until_another_screen_shows', async () => {
-  const { shell } = await createShown([read(withProvidersAndTerms)]);
-  const pages = pagesOn(shell);
-  shell.replies(THROUGH, refusal(409, 'auth.terms_version_not_current'));
-
-  await providerPressed();
-  await pages.came();
+  await termsRefusedOn(createShown);
 
   await waitFor(() => expect(lineOf(CREATING_CHANGED).getAttribute('role')).toBe('status'));
   await userEvent.click(linkNamed('Sign in'));
   expect(lineOf(ACCEPTS)).toBeDefined();
+});
+
+test('sign_in_083_the_line_of_create_account_doesnt_follow_the_person_to_sign_in_from_the_wait_for_a_page', async () => {
+  await termsRefusedOn(createShown);
+  await waitFor(() => expect(lineOf(CREATING_CHANGED)).toBeDefined());
+
+  await providerPressed();
+  await userEvent.click(linkNamed('Back to sign in'));
+
+  await screen.findByRole('heading', { name: 'Sign in' });
+  expect(lineOf(ACCEPTS)).toBeDefined();
+});
+
+test('sign_in_083_the_line_stays_on_sign_in_after_a_page_that_was_given_up_and_a_sign_in_with_a_password', async () => {
+  const { shell } = await termsRefusedOn(signInAgainst);
+  await waitFor(() => expect(lineOf(CHANGED)).toBeDefined());
+  shell.replies('POST /v1/sessions', refusal(401, 'auth.invalid_credentials'));
+
+  await providerPressed();
+  await userEvent.click(linkNamed('Back to sign in'));
+  expect(lineOf(CHANGED).getAttribute('role')).toBe('status');
+  await signInAs(userEvent);
+
+  await screen.findByText('Wrong email or password. Check both and try again.');
+  expect(lineOf(CHANGED)).toBeDefined();
 });
 
 test('sign_in_083_the_version_that_stood_under_the_button_as_it_was_pressed_is_the_one_that_is_accepted', async () => {

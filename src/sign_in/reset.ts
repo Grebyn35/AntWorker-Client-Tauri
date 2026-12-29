@@ -95,8 +95,10 @@ export function useReset({ email, wait, changed }: ResetProps) {
   };
   const answered = (failure: SendFailure): void => {
     if (refusedAs(failure, 'auth.terms_version_not_current')) {
-      setAccepts(true);
-      readCapabilitiesAgain(() => setWorking(null));
+      readCapabilitiesAgain(() => {
+        setWorking(null);
+        setAccepts(true);
+      });
       return;
     }
     setWorking(null);

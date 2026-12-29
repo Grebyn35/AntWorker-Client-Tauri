@@ -24,7 +24,7 @@ use super::lock::Held;
 use super::log::Log;
 use super::pages::{OpenFailure, opened};
 use super::sender::Sender;
-use listener::{Answered, Expected, answer, shows};
+use listener::{Answered, Expected, answer, written};
 use request::{Asked, Way, ways};
 
 /// How long the shell waits for the provider's answer, from the opening of its page on: a person may
@@ -75,7 +75,7 @@ impl Attempts {
 /// window's language, which the window gives (UI-03).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Page {
+pub struct BackPage {
     /// The language of the words, as HTML's `lang` names it.
     language: String,
     title: String,
@@ -127,7 +127,7 @@ pub async fn continue_with<R: Runtime>(
     app: AppHandle<R>,
     window: WebviewWindow<R>,
     provider: String,
-    page: Page,
+    page: BackPage,
 ) -> Result<ProviderAnswer, ProviderFailure> {
     let attempts = app.state::<Attempts>();
     let (number, mut newest) = attempts.next();
@@ -161,36 +161,40 @@ pub async fn continue_with<R: Runtime>(
         .map_err(|_| ProviderFailure::NotOpened)?;
     *attempts.page.lock().held() = Some(address);
     let expected = Expected::new(way.path(), state);
-    let shows = shows(&app.package_info().name, &page);
+    let page = written(&app.package_info().name, &page);
     let ended = first(
-        answer(listener, expected, shows),
+        answer(listener, expected, page),
         device.wait(ANSWERED_WITHIN),
         async { newest.changed().await.is_ok() },
     )
     .await;
     *attempts.page.lock().held() = None;
-    let ended = match ended {
+    let (how, ended) = match ended {
         Ended::Answered(Ok(answered)) => {
             to_the_front(&window, device.as_ref(), &log).await;
             match answered {
-                Answered::Code(code) => Ok(ProviderAnswer {
-                    provider,
-                    code,
-                    code_verifier,
-                    redirect_uri: way.redirect_uri().to_owned(),
-                }),
-                Answered::Cancelled => Err(ProviderFailure::Cancelled),
-                Answered::Refused => Err(ProviderFailure::Refused),
+                Answered::Code(code) => {
+                    let answer = ProviderAnswer {
+                        provider,
+                        code,
+                        code_verifier,
+                        redirect_uri: way.redirect_uri().to_owned(),
+                    };
+                    ("answered", Ok(answer))
+                }
+                Answered::Cancelled => ("cancelled", Err(ProviderFailure::Cancelled)),
+                Answered::Refused => ("refused", Err(ProviderFailure::Refused)),
             }
         }
         Ended::Answered(Err(kind)) => {
+            // The one line of this failure (CODE-21).
             log.error("provider.not_listening", &[("kind", kind.name())]);
-            Err(ProviderFailure::NotListening)
+            return Err(ProviderFailure::NotListening);
         }
-        Ended::Waited => Err(ProviderFailure::Unanswered),
-        Ended::GivenUp => Err(ProviderFailure::GivenUp),
+        Ended::Waited => ("unanswered", Err(ProviderFailure::Unanswered)),
+        Ended::GivenUp => ("given_up", Err(ProviderFailure::GivenUp)),
     };
-    log.info("provider.ended", &[("how", how(&ended))]);
+    log.info("provider.ended", &[("how", how)]);
     ended
 }
 
@@ -271,23 +275,10 @@ async fn first(
     .await
 }
 
-/// How the attempt ended, as the log says it.
-const fn how(ended: &Result<ProviderAnswer, ProviderFailure>) -> &'static str {
-    match ended {
-        Ok(_) => "answered",
-        Err(ProviderFailure::Cancelled) => "cancelled",
-        Err(ProviderFailure::Refused) => "refused",
-        Err(ProviderFailure::Unanswered) => "unanswered",
-        Err(ProviderFailure::GivenUp) => "given_up",
-        Err(
-            ProviderFailure::Unusable | ProviderFailure::NotListening | ProviderFailure::NotOpened,
-        ) => "failed",
-    }
-}
-
-/// Brings `window` before the browser ([`restored_and_focused`]). Where Tauri says that it can't, the log
-/// gets the line `window.not_in_front`, at `warn`, with the kind of the failure: the person finds the
-/// window by themselves.
+/// Brings `window` before the browser ([`restored_and_focused`]). Where Tauri takes one of its calls no more,
+/// as while the app ends, the log gets the line `window.not_in_front`, at `warn`, with the kind of the
+/// failure. A system that leaves the window where it is tells Tauri nothing, and the person finds the window
+/// by themselves.
 async fn to_the_front<R: Runtime>(window: &WebviewWindow<R>, device: &dyn Device, log: &Log) {
     if let Err(error) = restored_and_focused(window, device).await {
         let kind = FailureKind::of(&error);
@@ -307,10 +298,19 @@ async fn restored_and_focused<R: Runtime>(
     window.app_handle().show()?;
     window.unminimize()?;
     for _ in 0..RESTORED_LOOKS {
-        if !window.is_minimized()? && window.is_visible()? {
+        if shows(window.clone()).await? {
             break;
         }
         device.wait(RESTORED_EVERY).await;
     }
     window.set_focus()
+}
+
+/// Whether `window` is neither minimized nor hidden. Each of the two calls waits for the thread that runs the
+/// windows, so they run where the async runtime puts blocking work (CODE-07).
+async fn shows<R: Runtime>(window: WebviewWindow<R>) -> tauri::Result<bool> {
+    tauri::async_runtime::spawn_blocking(
+        move || Ok(!window.is_minimized()? && window.is_visible()?),
+    )
+    .await?
 }

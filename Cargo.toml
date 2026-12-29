@@ -39,16 +39,21 @@ dbus-secret-service = { version = "4.2.0", default-features = false }
 keyring-core = { version = "1.1.0", default-features = false }
 # Numbers from the system's generator of random numbers: the one that picks the sender's wait
 # between the tries of a request (SHELL-037), the IDs of a try's span (SHELL-047), the
-# installation's ID (SHELL-033) and the key of a request (SHELL-038).
+# installation's ID (SHELL-033), the key of a request (SHELL-038), and the `state` and the code verifier of
+# a provider's page (SHELL-142).
 getrandom = { version = "0.4.3", default-features = false }
+# Writes the window's words into the page that the browser shows once a provider has sent the person back
+# (SHELL-144, SEC-17).
+html-escape = { version = "0.2.15", default-features = false, features = ["std"] }
 # The body of an upload, which the sender reads of the file as it goes and counts, where `reqwest`
 # would take a file whole (SHELL-112). `reqwest` takes the crate already.
-html-escape = { version = "0.2.15", default-features = false, features = ["std"] }
 http-body = { version = "1.1.0", default-features = false }
+# Reads the head of a request that a browser sends the listener of a provider's answer (SHELL-143). hyper,
+# which reqwest takes, reads its own with it.
+httparse = { version = "1.10.1", default-features = false, features = ["std"] }
 # Reads the `date` of an answer, from which the shell counts the time that the session's access
 # token has left (SHELL-053), in each of the three forms of an HTTP date that RFC 9110 has a reader
 # take.
-httparse = { version = "1.10.1", default-features = false, features = ["std"] }
 httpdate = { version = "1.0.3", default-features = false }
 # Signs what a test serves as an update, with a key of the test's own (TEST-03), and opens a
 # private half for the check of the key's secrets (OPS-05).
@@ -82,8 +87,8 @@ regex = { version = "1.13.2", default-features = false, features = ["std"] }
 # does (the `shell` spec's Open design questions): TLS is rustls's, with no provider of
 # reqwest's own, since the sender gives it ring's (SEC-13).
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "system-proxy"] }
-# SHA-256, which hashes an email address beside its device token (SHELL-040). rustls already takes
-# it for TLS (SEC-13).
+# SHA-256, which hashes an email address beside its device token (SHELL-040), and the code verifier of a
+# provider's page into its challenge (SHELL-142). rustls already takes it for TLS (SEC-13).
 ring = { version = "0.17.14", default-features = false }
 # The system's file picker and its save panel, over the app's window (SHELL-111, SHELL-124). On Linux
 # they are GTK's, through the feature `gtk3`, which the window's webview already draws with.
@@ -98,9 +103,11 @@ rustls = { version = "0.23.48", default-features = false, features = ["ring", "s
 rustls-platform-verifier = { version = "0.7.1", default-features = false }
 serde = { version = "1.0.229", default-features = false, features = ["derive", "std"] }
 serde_json = { version = "1.0.157", default-features = false, features = ["std"] }
+# Compares the `state` of a provider's answer in a time that doesn't say where it differs (SHELL-143,
+# SEC-13). rustls takes the crate already.
+subtle = { version = "2.6.1", default-features = false }
 # Tauri's default features but `dynamic-acl`, which compiles the functions that add a grant
 # while the app runs: the window's grants are those of the build (SEC-04).
-subtle = { version = "2.6.1", default-features = false }
 tauri = { version = "2.13.0", default-features = false, features = ["wry", "compression", "common-controls-v6", "x11", "dbus"] }
 tauri-build = { version = "2.8.0", default-features = false, features = ["config-json"] }
 # The updater's default features but `zip`, which unpacks a package that is an archive of the

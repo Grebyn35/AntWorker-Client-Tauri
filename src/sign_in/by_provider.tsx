@@ -2,10 +2,10 @@
 // button of an account that has no password, the wait for the provider's page, and the code of the
 // account's authenticator app that goes with its answer.
 
-import { type ReactNode, type Ref, useEffect, useRef } from 'react';
+import { type ReactNode, type Ref, useEffect, useRef, useState } from 'react';
 import { Button, Modal } from '../components';
 import type { SignInProvider } from '../contract';
-import { InTheBrowser, OpenAgain, ProviderIcon, WaitLine } from '../shell';
+import { FailureLine, InTheBrowser, OpenAgain, ProviderIcon, WaitLine } from '../shell';
 import { CodeField } from './code_field';
 import type { useProviderProof } from './provider_proof';
 import { EndedLine, Providers } from './providers';
@@ -95,21 +95,18 @@ export function ByProviderAlone({
 
 /**
  * The wait for the page of `provider`, and for the API once the page has answered, where `isBack`, with the
- * link that opens the page again, which takes focus (SIGN_IN-088, SIGN_IN-089).
+ * link that opens the page again, which takes focus, and the line that says so where that opened nothing, until
+ * the next press or the page's answer (SIGN_IN-088, SIGN_IN-089).
  */
 export function InBrowser({
   provider,
   isBack,
-  failed,
-  failure,
 }: {
   readonly provider: SignInProvider;
   readonly isBack: boolean;
-  /** Says that the page didn't open again. */
-  readonly failed: () => void;
-  readonly failure: ReactNode;
 }) {
   const again = useRef<HTMLAnchorElement>(null);
+  const [notOpened, setNotOpened] = useState(false);
   // The link is the dialog's first control, to which React Aria too moves the focus that went with the button
   // that was pressed: this has it there whatever stands before it, and whatever React Aria does.
   useEffect(() => again.current?.focus(), []);
@@ -118,9 +115,16 @@ export function InBrowser({
       <Modal.Body className="flex flex-col gap-4">
         <InTheBrowser provider={provider} {...(isBack ? { words: say.confirmingItsYou } : {})} />
         <div className="type-ui">
-          <OpenAgain ref={again} isWaiting={isBack} failed={failed} />
+          <OpenAgain
+            ref={again}
+            isWaiting={isBack}
+            pressed={() => setNotOpened(false)}
+            failed={() => setNotOpened(true)}
+          />
         </div>
-        {failure}
+        {notOpened && !isBack ? (
+          <FailureLine title={say.couldntOpenAgain} failure={{ kind: 'undocumented' }} />
+        ) : null}
       </Modal.Body>
       <Modal.Footer>
         <Cancel isDisabled={isBack} />

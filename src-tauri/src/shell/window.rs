@@ -29,8 +29,8 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, theme: Theme) -> tauri::Result<()> {
         .min_inner_size(NEVER_SMALLER_THAN.0, NEVER_SMALLER_THAN.1)
         // WebView2's keys of a browser, such as F5, which reloaded the page, are no keys of UI-10.
         .browser_accelerator_keys(false)
-        // WebView2 kept a person's name and address and an email's code in a file, and offered them to
-        // whoever used the device next.
+        // WebView2 kept a person's name and address and an email's code in a file, and offered the name and
+        // the address to whoever used the device next.
         .general_autofill_enabled(false)
         .theme(theme::of(theme))
         .visible(false);

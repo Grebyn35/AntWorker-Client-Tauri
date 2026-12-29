@@ -58,6 +58,9 @@ function useSteps(address: string) {
   const giveUp = (): void => {
     // The button that the person pressed takes focus again, so this forgets nothing of the provider.
     setStep(FORM);
+    if (step.kind !== 'form') {
+      setTermsChanged(false);
+    }
     provider.giveUp();
   };
   return {

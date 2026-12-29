@@ -136,10 +136,13 @@ test('sign_in_069_too_many_tries_has_the_button_wait_for_that_address_alone_also
 
 test('sign_in_069_any_other_failure_shows_the_toast_that_names_the_code_and_the_screen_stays', async () => {
   const { shell } = await forgotShown();
-  shell.replies(ASK_FOR_A_CODE, INTERNAL_ERROR, { kind: 'no_answer' });
+  shell.replies(ASK_FOR_A_CODE, INTERNAL_ERROR, fieldErrors('/locale'), { kind: 'no_answer' });
 
   await userEvent.type(emailField(), `${EMAIL}{Enter}`);
   expect(within(toastOf("Couldn't send the code")).getByText(NOTHING_CHANGED)).toBeDefined();
+  await userEvent.click(sendCodeButton());
+  expect(within(screen.getByRole('region')).getAllByText("Couldn't send the code")).toHaveLength(2);
+  expect(emailField().getAttribute('aria-invalid')).toBeNull();
   await userEvent.click(sendCodeButton());
 
   expect(within(screen.getByRole('region')).getByText('No connection')).toBeDefined();

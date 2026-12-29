@@ -58,6 +58,7 @@ fn shell_144_a_person_who_says_no_at_the_provider_cancels_the_attempt() {
 fn shell_144_any_other_answer_of_the_provider_is_refused() {
     let started = started();
     let long = format!("code={}", "c".repeat(2_049));
+    let long_of_two_bytes_each = format!("code={}", "%C3%A9".repeat(2_049));
 
     for parameters in [
         "error=server_error",
@@ -69,6 +70,7 @@ fn shell_144_any_other_answer_of_the_provider_is_refused() {
         "Code=C1",
         "scope=x",
         &long,
+        &long_of_two_bytes_each,
     ] {
         assert_eq!(
             ended_by(&started, parameters),
@@ -78,8 +80,12 @@ fn shell_144_any_other_answer_of_the_provider_is_refused() {
     }
 
     assert_eq!(started.wait_for_line("provider.ended")["how"], "refused");
-    let longest = format!("code={}", "c".repeat(2_048));
-    assert!(ended_by(&started, &longest).is_ok());
+    for code in ["c", &"c".repeat(2_048), &"%C3%A9".repeat(2_048)] {
+        assert!(
+            ended_by(&started, &format!("code={code}")).is_ok(),
+            "{code}"
+        );
+    }
 }
 
 #[test]

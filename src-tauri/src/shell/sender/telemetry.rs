@@ -1,7 +1,7 @@
 //! What the sender does for the shell's telemetry: it tells the telemetry of each try of a
 //! request that it sends and of what the capabilities say of the telemetry (SHELL-046, SHELL-047),
-//! and sends a batch of the telemetry (SHELL-048). Beside what the capabilities say of the
-//! telemetry, it keeps the address of their terms of service for the pages elsewhere (SHELL-072).
+//! and sends a batch of the telemetry (SHELL-048). It keeps the capabilities for the
+//! pages elsewhere too (SHELL-072, SHELL-142).
 
 use std::sync::Arc;
 use std::time::SystemTime;

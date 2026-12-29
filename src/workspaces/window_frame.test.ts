@@ -6,7 +6,7 @@ import { answeredOf, DENIED, GONE } from '../../tests/window/answers';
 import { focusByKeyboard, focusComesBackTo } from '../../tests/window/controls';
 import { expectAccessible, expectInOrder, toastOf, tooltip } from '../../tests/window/page';
 import type { StandInShell } from '../../tests/window/shell';
-import { created, signInAs } from '../../tests/window/sign_in';
+import { signedInAnew } from '../../tests/window/sign_in';
 import { read, signedIn } from '../../tests/window/start';
 import { chooseInTheSwitcher, openSwitcher, tileOf } from '../../tests/window/switcher';
 import { NOTHING_CHOSEN, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
@@ -284,10 +284,7 @@ test('workspaces_011_the_workspace_that_the_switcher_opened_opens_in_the_window_
     ]),
   );
 
-  await act(async () => shell.send('session_ended', null));
-  await screen.findByRole('heading', { name: 'Sign in' });
-  shell.replies('POST /v1/sessions', created);
-  await signInAs(userEvent);
+  await signedInAnew(shell);
 
   // The first of the answer is Acme, and the shell answered Acme Labs as the window started.
   expect(

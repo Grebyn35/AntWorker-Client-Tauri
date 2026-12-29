@@ -3,7 +3,8 @@
 use serde_json::json;
 
 use crate::support::providers::{
-    ANSWERED_WITHIN, begun, begun_on_a_port, connected, exchanged, got, wait_until_nothing_listens,
+    ANSWERED_WITHIN, ENDPOINT, begun, begun_on_a_port, connected, exchanged, free_port, got,
+    list_providers, provider, wait_until_nothing_listens,
 };
 use crate::support::{started, wait_for};
 
@@ -20,6 +21,10 @@ fn shell_143_a_request_of_another_path_or_state_or_method_is_not_the_attempts_wh
     for target in [
         "/".to_owned(),
         format!("/callback/?code=C1&state={state}"),
+        format!("//callback?code=C1&state={state}"),
+        format!("//x/callback?code=C1&state={state}"),
+        format!("/x/../callback?code=C1&state={state}"),
+        format!("http://127.0.0.1:{port}/callback?code=C1&state={state}"),
         format!("/Callback?code=C1&state={state}"),
         "/callback?code=C1".to_owned(),
         "/callback?code=C1&state=".to_owned(),
@@ -52,6 +57,21 @@ fn shell_143_a_request_of_another_path_or_state_or_method_is_not_the_attempts_wh
 
     let answer = got(port, &own);
     assert!(answer.starts_with("HTTP/1.1 200 OK\r\n"), "{answer}");
+    assert_eq!(attempt.ended().expect("the attempt succeeds")["code"], "C1");
+}
+
+#[test]
+fn shell_143_a_path_that_starts_with_two_slashes_takes_its_answer_and_no_other_does() {
+    let started = started();
+    let port = free_port();
+    let listed = format!("http://127.0.0.1:{port}//callback");
+    list_providers(&started, &[provider(ENDPOINT, &[listed])]);
+    let attempt = begun(&started);
+    let query = format!("code=C1&state={}", attempt.state());
+
+    assert!(got(port, &format!("/callback?{query}")).starts_with("HTTP/1.1 404 "));
+    assert!(got(port, &format!("//callback?{query}")).starts_with("HTTP/1.1 200 "));
+
     assert_eq!(attempt.ended().expect("the attempt succeeds")["code"], "C1");
 }
 

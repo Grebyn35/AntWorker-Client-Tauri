@@ -17,12 +17,12 @@ import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, expectRightUnder, tooltip } from '../../tests/window/page';
 import {
   APP_LINE,
+  askedAnew,
   cancelButton,
   codeAsked,
   codeBoxes,
   continueButton,
   dialog,
-  dialogShown,
   ENDED,
   focusedControl,
   LINE,
@@ -45,7 +45,6 @@ import {
 import type { Reply } from '../../tests/window/shell';
 import {
   CODE,
-  created,
   expectCodeRefused,
   expectSixBoxes,
   PASSWORD,
@@ -53,11 +52,10 @@ import {
   RECOVERY,
   refusal,
   START_SETUP,
-  signInAs,
   signInShown,
   typeAndPress,
 } from '../../tests/window/sign_in';
-import { owingTheSetup, read, USER } from '../../tests/window/start';
+import { owingTheSetup, read } from '../../tests/window/start';
 import { shellOfTheWindow, startedPastTheSpinner } from '../../tests/window/window';
 
 /**
@@ -90,15 +88,7 @@ async function twoWaiting(proofs: Reply[]) {
 async function reopenedWithTheProofUnderWay() {
   const drawn = await proofAsked([{ kind: 'waits' }]);
   await proveWith();
-  await act(async () => drawn.shell.send('session_ended', null));
-  await screen.findByRole('heading', { name: 'Sign in' });
-  drawn.shell.replies('POST /v1/sessions', created);
-  await signInAs(userEvent);
-  await screen.findByText(`Signed in as ${USER}`);
-  drawn.shell.replies(OTHERS, PROOF, ENDED);
-  const outcome = sendOthers();
-  await dialogShown();
-  return { ...drawn, outcome };
+  return { ...drawn, outcome: await askedAnew(drawn.shell) };
 }
 
 /** Whether each of `outcomes` has ended. */

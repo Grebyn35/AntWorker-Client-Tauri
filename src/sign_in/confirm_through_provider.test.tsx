@@ -28,6 +28,7 @@ import {
   sendOthers,
 } from '../../tests/window/proof';
 import {
+  expectToPassOnceAnswered,
   factorsOf,
   IDENTITIES,
   identitiesOf,
@@ -47,7 +48,7 @@ const buttons = () =>
     .getAllByRole('button')
     .map((button) => button.getAttribute('aria-label') ?? button.textContent);
 
-const ofDialog = (words: string) => within(dialog()).getByText(words);
+const ofDialog = (words: string | RegExp) => within(dialog()).getByText(words);
 
 test('sign_in_086_while_the_ways_of_the_account_are_read_still_bars_show_and_cancel_alone_takes_a_press', async () => {
   const { shell, root } = await throughAsked({ identities: { kind: 'waits' }, factors: { kind: 'waits' } });
@@ -168,6 +169,7 @@ test('sign_in_087_an_account_with_no_password_and_several_providers_or_none_that
     ofDialog('Confirm through a provider to continue. Your browser opens, then brings you back here.'),
   ).toBeDefined();
   expect(buttons()).toEqual(['Continue with GitHub', 'Continue with Google', 'Cancel']);
+  expectInOrder(ofDialog(/^Confirm through a provider/), first);
   expect(within(dialog()).queryByText('or')).toBeNull();
   await waitFor(() => expect(document.activeElement).toBe(first));
   undrawAndRemoveStandInShell();
@@ -194,21 +196,20 @@ test('sign_in_088_the_dialog_waits_for_the_page_with_the_link_that_opens_it_agai
 
   await userEvent.click(again);
   expect(shell.inputsOf('open_provider_again')).toHaveLength(1);
-  shell.answer('open_provider_again', () => Promise.reject('not_opened'));
-  await userEvent.click(again);
-  expect(await within(dialog()).findByText("Couldn't open the browser again. Try again.")).toBeDefined();
 });
 
 test('sign_in_088_of_several_providers_the_one_that_was_pressed_opens_and_says_how_it_ended', async () => {
   const { shell, pages } = await throughAsked({ identities: identitiesOf(false, 'github', 'google') });
 
-  await userEvent.click(await throughButton('Google'));
-  expect(shell.inputsOf('continue_with')).toMatchObject([{ provider: 'google' }]);
-  await pages.failed('cancelled');
+  for (const [at, name] of ['Google', 'GitHub'].entries()) {
+    await userEvent.click(await throughButton(name));
+    expect(shell.inputsOf('continue_with')[at]).toMatchObject({ provider: name.toLowerCase() });
+    await pages.failed('cancelled');
 
-  const says = await within(dialog()).findByText('Confirming through Google was cancelled.');
-  expectRightUnder(says, await throughButton('Google'));
-  await waitFor(async () => expect(document.activeElement).toBe(await throughButton('Google')));
+    const says = await within(dialog()).findByText(`Confirming through ${name} was cancelled.`);
+    expectRightUnder(says, await throughButton('Google'));
+    await waitFor(async () => expect(document.activeElement).toBe(await throughButton(name)));
+  }
 });
 
 test('sign_in_088_an_answer_of_the_page_that_comes_while_the_dialog_fades_out_sends_nothing', async () => {
@@ -243,13 +244,8 @@ test('sign_in_089_what_the_page_gave_proves_who_the_person_is_and_the_action_is_
   expect(shell.requestsOf(PROVE_THROUGH)).toEqual([{ operation: PROVE_THROUGH, body: answerOf('github') }]);
   expect(ofDialog("Confirming it's you").getAttribute('role')).toBe('status');
   expectWaiting(within(dialog()).getByRole('link', { name: 'Open the browser again' }), true);
-  expectDisabled(cancelButton(), true);
-  await userEvent.keyboard('{Escape}');
-  expect(outcome.ended).toBe(false);
 
-  await act(async () => shell.answerWaiting(PROVE_THROUGH, PROVED));
-  await waitFor(() => expect(outcome.ended).toBe(true));
-  expect(outcome.answer).toMatchObject({ status: 204 });
+  await expectToPassOnceAnswered(shell, outcome);
   expect(await screen.findByText(`Signed in as ${PROVED_USER}`)).toBeDefined();
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });

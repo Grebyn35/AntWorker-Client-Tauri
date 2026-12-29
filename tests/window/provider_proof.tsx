@@ -4,10 +4,13 @@
 
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
+import { act } from 'react';
+import { expect } from 'vitest';
 import { ENDED, OTHERS, PROOF } from './answers';
-import { dialog, dialogShown, focusedControl, sendOthers } from './proof';
+import { expectDisabled } from './controls';
+import { cancelButton, dialog, dialogShown, focusedControl, type Outcome, PROVED, sendOthers } from './proof';
 import { pagesOn, withProviders } from './providers';
-import type { Reply, SessionReply } from './shell';
+import type { Reply, SessionReply, StandInShell } from './shell';
 import { signedInShown } from './sign_in';
 import { read } from './start';
 
@@ -103,4 +106,17 @@ export async function pageCame(of?: Of) {
   const drawn = await pageAsked(of);
   await drawn.pages.came();
   return drawn;
+}
+
+/**
+ * Fails unless the proof that `outcome`'s request waits for is under way, with a dialog that neither `Cancel` nor
+ * Esc closes, and that request goes on once the API has answered the oldest proof that waits.
+ */
+export async function expectToPassOnceAnswered(shell: StandInShell, outcome: Outcome): Promise<void> {
+  expectDisabled(cancelButton(), true);
+  await userEvent.keyboard('{Escape}');
+  expect(outcome.ended).toBe(false);
+  await act(async () => shell.answerWaiting(PROVE_THROUGH, PROVED));
+  await waitFor(() => expect(outcome.ended).toBe(true));
+  expect(outcome.answer).toMatchObject({ status: 204 });
 }

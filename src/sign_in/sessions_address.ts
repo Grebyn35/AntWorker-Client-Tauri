@@ -14,8 +14,8 @@ interface Learned {
 const NOTHING: Learned = { of: null, address: '' };
 
 /**
- * What Sign in shows filled in: the address of the account of the session that ended, where the window
- * learned it, and `''` where it didn't, or where the person signed out; and what takes the address of the
+ * What Sign in shows filled in as it is first drawn: the address of the account of the session that ended,
+ * where the window learned it, and `''` where it didn't, or where the person signed out; and what takes the address of the
  * account of the session that the window holds, as the window's composition file learns it from the area
  * that reads the account (ARCH-12). A session that owes the proof of its address names it itself.
  */
@@ -25,7 +25,8 @@ export function useSessionsAddress(): readonly [string, (address: string) => voi
   const of = held.kind === 'signed_in' ? held.session.id : null;
   const named = held.kind === 'signed_in' ? held.session.email_to_verify : null;
   if (held.kind === 'none' && learned !== NOTHING) {
-    // The address goes with the session of the person who signed out (ARCH-13), though nothing would show it.
+    // The address goes with the session of the person who signed out (ARCH-13), though nothing shows it: Sign
+    // in, which showed it where the session had ended on the sign-out's way, is drawn anew without it.
     setLearned(NOTHING);
   } else if (of !== null && (learned.of !== of || (named !== null && learned.address !== named))) {
     setLearned({ of, address: named ?? '' });

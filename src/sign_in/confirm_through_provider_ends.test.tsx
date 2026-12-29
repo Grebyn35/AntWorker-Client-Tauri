@@ -1,0 +1,177 @@
+import { waitFor, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { act } from 'react';
+import { expect, test } from 'vitest';
+import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
+import { expectWaiting, expectWorking, waitLine } from '../../tests/window/controls';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { deferred, expectInOrder, expectRightUnder } from '../../tests/window/page';
+import {
+  askedAnew,
+  cancelButton,
+  codeBoxes,
+  continueButton,
+  dialog,
+  PROVED,
+  passwordOf,
+  recoveryField,
+} from '../../tests/window/proof';
+import {
+  expectToPassOnceAnswered,
+  factorsOf,
+  identitiesOf,
+  PROVE_THROUGH,
+  pageAsked,
+  pageCame,
+  throughButton,
+} from '../../tests/window/provider_proof';
+import { GOOGLE, withProviders } from '../../tests/window/providers';
+import type { Reply } from '../../tests/window/shell';
+import { CODE, fieldErrors, RECOVERY, refusal } from '../../tests/window/sign_in';
+import { read } from '../../tests/window/start';
+
+const linkOf = (name: string) => within(dialog()).getByRole('link', { name });
+const againLink = () => linkOf('Open the browser again');
+
+/** The line of a link that opened nothing, and those of a proof that failed with nothing to fix. */
+const NOT_OPENED = "Couldn't open the browser again. Try again.";
+const REFUSED = /^Couldn't confirm it's you\. Try again, or quote reference /;
+
+/** Shows the code boxes of an account that has an authenticator app, whose proofs answer `proofs`, and gives them focus. */
+async function codeAsked(...proofs: Reply[]) {
+  const drawn = await pageCame({ factors: factorsOf(true), proofs });
+  await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
+  return drawn;
+}
+
+/** Sends a code, and fails unless the dialog says that the proof failed, and the code boxes keep the code, unmarked. */
+async function expectFailureWithTheCodeKept(): Promise<void> {
+  await userEvent.keyboard(`${CODE}{Enter}`);
+  expect(await within(dialog()).findByText(REFUSED)).toBeDefined();
+  expect(codeBoxes().value).toBe(CODE);
+  expect(codeBoxes().getAttribute('aria-invalid')).not.toBe('true');
+}
+
+test('sign_in_088_a_link_that_opened_nothing_says_so_above_the_buttons_until_the_next_press', async () => {
+  const { shell } = await pageAsked();
+  shell.answer('open_provider_again', () => Promise.reject('not_opened'));
+
+  await userEvent.click(againLink());
+  const says = await within(dialog()).findByText(NOT_OPENED);
+  expect(says.closest('[role="alert"]')).not.toBeNull();
+  expectInOrder(againLink(), says, cancelButton());
+
+  shell.answer('open_provider_again', () => null);
+  await userEvent.click(againLink());
+  expect(within(dialog()).queryByText(NOT_OPENED)).toBeNull();
+});
+
+test('sign_in_088_the_line_of_a_link_that_opened_nothing_goes_once_the_page_has_ended', async () => {
+  for (const ends of ['came', 'came for an app', 'cancelled'] as const) {
+    const { shell, pages } = await pageAsked({ factors: factorsOf(ends === 'came for an app') });
+    shell.answer('open_provider_again', () => Promise.reject('not_opened'));
+    await userEvent.click(againLink());
+    await within(dialog()).findByText(NOT_OPENED);
+
+    await (ends === 'cancelled' ? pages.failed(ends) : pages.came());
+
+    expect(within(dialog()).queryByText(NOT_OPENED), ends).toBeNull();
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('sign_in_088_a_link_whose_failure_comes_once_the_page_has_answered_says_nothing', async () => {
+  for (const app of [false, true]) {
+    const { shell, pages } = await pageAsked({ factors: factorsOf(app) });
+    const opening = deferred<null>();
+    shell.answer('open_provider_again', () => opening.promise);
+    await userEvent.click(againLink());
+    await pages.came();
+
+    await act(async () => opening.reject('not_opened'));
+
+    expect(within(dialog()).queryByText(NOT_OPENED)).toBeNull();
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('sign_in_089_the_answer_of_a_proof_whose_dialog_closed_leaves_the_next_dialog_s_proof_under_way', async () => {
+  const { shell, pages } = await pageCame();
+  const outcome = await askedAnew(shell);
+  shell.replies(PROVE_THROUGH, { kind: 'waits' });
+  await userEvent.click(await throughButton());
+  await pages.came();
+  expect(shell.requestsOf(PROVE_THROUGH)).toHaveLength(2);
+
+  // The oldest proof that waits is the one of the dialog that closed.
+  await act(async () => shell.answerWaiting(PROVE_THROUGH, PROVED));
+
+  await expectToPassOnceAnswered(shell, outcome);
+});
+
+test('sign_in_091_field_errors_of_the_code_that_doesnt_show_are_a_failure_with_nothing_to_fix', async () => {
+  await codeAsked(fieldErrors('/recovery_code'), fieldErrors('/second_factor_code'));
+  await expectFailureWithTheCodeKept();
+
+  await userEvent.click(linkOf('Use a recovery code'));
+  await waitFor(() => expect(document.activeElement).toBe(recoveryField()));
+  await userEvent.keyboard(`${RECOVERY}{Enter}`);
+
+  await waitFor(() => expectWorking(continueButton(), false));
+  expect(within(dialog()).getByText(REFUSED)).toBeDefined();
+  expect(recoveryField().value).toBe(RECOVERY);
+  expect(recoveryField().getAttribute('aria-invalid')).toBeNull();
+});
+
+test('sign_in_092_the_line_of_a_provider_that_the_api_doesnt_know_shows_once_the_capabilities_are_read_again', async () => {
+  for (const app of [false, true]) {
+    const { shell } = await pageCame({
+      factors: factorsOf(app),
+      proofs: [refusal(404, 'auth.provider_not_found')],
+      reads: [read(withProviders), { kind: 'waits' }],
+    });
+    if (app) {
+      await userEvent.keyboard(`${CODE}{Enter}`);
+    }
+    await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2));
+
+    expect(within(dialog()).queryByText("Confirming it's you") === null).toBe(app);
+    expect(within(dialog()).queryByRole('alert')).toBeNull();
+    const left = read({ ...withProviders, sign_in_providers: [GOOGLE] });
+    await act(async () => shell.answerWaiting('GET /v1/capabilities', left));
+
+    expectInOrder(passwordOf(), await within(dialog()).findByText(REFUSED), cancelButton());
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('sign_in_093_an_account_with_no_password_reads_a_failure_above_the_buttons', async () => {
+  for (const providers of [['github'], ['github', 'google']]) {
+    const { pages } = await pageCame({
+      identities: identitiesOf(false, ...providers),
+      proofs: [INTERNAL_ERROR],
+    });
+    expectInOrder(await within(dialog()).findByText(REFUSED), cancelButton());
+
+    await userEvent.click(await throughButton());
+    await pages.failed('refused');
+    const says = await within(dialog()).findByText("Couldn't confirm it's you. Try again.");
+    expectInOrder(says, cancelButton());
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('sign_in_093_too_many_tries_have_each_of_several_providers_of_an_account_with_no_password_wait', async () => {
+  await pageCame({ identities: identitiesOf(false, 'github', 'google'), proofs: [TOO_MANY] });
+
+  expectWaiting(await throughButton('GitHub'), true);
+  expectWaiting(await throughButton('Google'), true);
+  expect(waitLine().textContent).toMatch(/^Too many tries\. Try again in \d+ minutes\.$/);
+  expectRightUnder(waitLine(), await throughButton('Google'));
+});
+
+test('sign_in_093_a_code_stays_where_the_api_asks_for_one_beside_the_one_that_it_got', async () => {
+  await codeAsked(refusal(403, 'auth.second_factor_required'));
+
+  await expectFailureWithTheCodeKept();
+});
