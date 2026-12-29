@@ -19,8 +19,10 @@ import {
   codeBoxes,
   continueButton,
   dialog,
+  PROVE,
   PROVED,
   passwordOf,
+  proveWith,
   recoveryField,
   WRONG_CODE,
   WRONG_RECOVERY,
@@ -129,9 +131,14 @@ test('sign_in_090_where_the_api_asks_for_a_code_that_the_dialog_didnt_know_of_th
 test('sign_in_091_a_wrong_code_is_emptied_and_said_and_the_next_goes_with_the_same_answer', async () => {
   const { shell } = await codeAsked(WRONG, fieldErrors('/second_factor_code'), { kind: 'waits' });
 
-  for (const press of [1, 2]) {
-    await userEvent.keyboard(`${CODE}{Enter}`);
-    await waitFor(() => expect(shell.requestsOf(PROVE_THROUGH)).toHaveLength(press));
+  // By Enter in the boxes, which keep the focus, and by a press of the button, which takes it.
+  for (const [at, sends] of [
+    () => userEvent.keyboard('{Enter}'),
+    () => userEvent.click(continueButton()),
+  ].entries()) {
+    await userEvent.keyboard(CODE);
+    await sends();
+    await waitFor(() => expect(shell.requestsOf(PROVE_THROUGH)).toHaveLength(at + 1));
     await expectCodeRefused(codeBoxes, WRONG_CODE);
   }
   await userEvent.keyboard(CODE);
@@ -142,15 +149,31 @@ test('sign_in_091_a_wrong_code_is_emptied_and_said_and_the_next_goes_with_the_sa
   expect(shell.requestsOf(PROVE_THROUGH)).toEqual([request, request, request]);
 });
 
+test('sign_in_091_the_field_that_the_link_shows_after_a_wrong_code_is_empty_and_unmarked', async () => {
+  await codeAsked(WRONG);
+  await userEvent.keyboard(`${CODE}{Enter}`);
+  await expectCodeRefused(codeBoxes, WRONG_CODE);
+  await userEvent.keyboard('12');
+
+  await userEvent.click(linkOf('Use a recovery code'));
+
+  await waitFor(() => expect(document.activeElement).toBe(recoveryField()));
+  expect(recoveryField().value).toBe('');
+  expect(recoveryField().getAttribute('aria-invalid')).toBeNull();
+  expect(within(dialog()).queryByRole('alert')).toBeNull();
+});
+
 test('sign_in_091_a_wrong_recovery_code_says_so_and_a_wrong_code_where_none_showed_shows_the_boxes_so', async () => {
   await codeAsked(WRONG, fieldErrors('/recovery_code'));
   await userEvent.click(linkOf('Use a recovery code'));
   for (const _ of [1, 2]) {
     await waitFor(() => expect(document.activeElement).toBe(recoveryField()));
-    await userEvent.keyboard(`${RECOVERY}{Enter}`);
+    await userEvent.keyboard(RECOVERY);
+    await userEvent.click(continueButton());
     expect((await within(dialog()).findByRole('alert')).textContent).toBe(WRONG_RECOVERY);
     expect(recoveryField().value).toBe('');
   }
+  await waitFor(() => expect(document.activeElement).toBe(recoveryField()));
   undrawAndRemoveStandInShell();
 
   await pageCame({ proofs: [WRONG] });
@@ -192,6 +215,29 @@ test('sign_in_092_a_page_that_gave_nothing_offers_the_provider_again_and_says_wh
   await userEvent.click(await throughButton());
   expect(within(dialog()).queryByText(FAILED)).toBeNull();
   expect(cancelled.outcome.ended).toBe(false);
+});
+
+test('sign_in_092_beside_a_password_which_stays_as_typed_the_one_of_two_providers_that_was_pressed_has_focus_again', async () => {
+  const { pages } = await throughAsked({ identities: identitiesOf(true, 'github', 'google') });
+  await throughButton('Google');
+  await userEvent.type(passwordOf(), 'half a pass');
+  await userEvent.click(await throughButton('Google'));
+
+  await pages.failed('cancelled');
+
+  await waitFor(async () => expect(document.activeElement).toBe(await throughButton('Google')));
+  expect(passwordOf().value).toBe('half a pass');
+});
+
+test('sign_in_092_the_line_of_a_page_that_gave_nothing_stays_at_a_letter_and_at_a_press_of_continue', async () => {
+  const { shell, pages } = await pageAsked();
+  shell.replies(PROVE, { kind: 'waits' });
+  await pages.failed('cancelled');
+
+  await proveWith();
+
+  expectWorking(continueButton(), true);
+  expect(ofDialog(CANCELLED)).toBeDefined();
 });
 
 test('sign_in_092_an_account_with_no_password_reads_the_line_above_the_buttons', async () => {
@@ -340,6 +386,9 @@ test('sign_in_093_any_other_failure_says_so_above_the_buttons_and_a_code_that_sh
   const says = await within(dialog()).findByText(REFUSED);
   expectInOrder(codeBoxes(), says, cancelButton());
   expect(codeBoxes().value).toBe(CODE);
+  await userEvent.type(codeBoxes(), '{Backspace}');
+  expect(ofDialog(REFUSED)).toBeDefined();
+  await userEvent.keyboard('7');
 
   await userEvent.click(continueButton());
   expect(await within(dialog()).findByText(gone)).toBeDefined();

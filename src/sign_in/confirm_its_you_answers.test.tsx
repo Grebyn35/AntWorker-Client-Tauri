@@ -153,6 +153,10 @@ test('sign_in_027_the_next_press_of_continue_takes_the_marks_and_the_lines_away'
     await userEvent.type(field(), `${typed}{Enter}`);
     await within(dialog()).findByRole('alert');
     expect(field().getAttribute('aria-invalid')).toBe('true');
+    // A letter takes neither away.
+    await userEvent.type(field(), '1');
+    expect(within(dialog()).getByRole('alert')).toBeDefined();
+    expect(field().getAttribute('aria-invalid')).toBe('true');
 
     await userEvent.keyboard('{Enter}');
 
@@ -160,6 +164,18 @@ test('sign_in_027_the_next_press_of_continue_takes_the_marks_and_the_lines_away'
     expect(field().getAttribute('aria-invalid')).not.toBe('true');
     undrawAndRemoveStandInShell();
   }
+});
+
+test('sign_in_027_the_mark_of_the_password_stays_as_the_link_shows_the_other_code', async () => {
+  await codeAsked([refusal(403, 'auth.wrong_password')]);
+  await userEvent.click(continueButton());
+  await waitFor(() => expect(within(dialog()).getByRole('alert').textContent).toBe(WRONG_PASSWORD));
+
+  await userEvent.click(within(dialog()).getByRole('link', { name: 'Use a recovery code' }));
+
+  expect(recoveryField()).toBeDefined();
+  expect(within(dialog()).getByRole('alert').textContent).toBe(WRONG_PASSWORD);
+  expect(passwordOf().getAttribute('aria-invalid')).toBe('true');
 });
 
 /**
@@ -263,6 +279,8 @@ test('sign_in_029_another_refusal_shows_the_line_above_the_buttons_with_the_refe
   expect(passwordOf().value).toBe(PASSWORD);
   await expectAccessible(dialog());
 
+  await userEvent.type(passwordOf(), 'x');
+  expect(within(dialog()).getByRole('alert')).toBeDefined();
   await userEvent.keyboard('{Enter}');
   expect(within(dialog()).queryByRole('alert')).toBeNull();
 });

@@ -2,7 +2,7 @@
 // authenticator app or a recovery code once the API asks for one,
 // `POST /v1/users/me/sessions/current/reauthenticate`.
 
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { Button, Modal } from '../components';
 import { type SendFailure, send, useLostFocus, useWait, WaitLine } from '../shell';
 import { useHoldSession } from '../startup';
@@ -154,6 +154,8 @@ interface ByPasswordProps {
   readonly working: boolean;
   /** Whether the password takes focus as the form shows. */
   readonly autoFocus: boolean;
+  /** Whether `Cancel` held focus before the form showed, which takes it then, once. */
+  readonly cancelHeld: RefObject<boolean>;
   /** The buttons of the providers under the fields, where the account has one too (SIGN_IN-087). */
   readonly providers: ProvidersProps;
   /** The line of a failure, above the buttons. */
@@ -161,14 +163,18 @@ interface ByPasswordProps {
 }
 
 /** The form of the proof: its line, its fields, its line of a wait or of a failure, and its buttons. */
-export function ByPassword({ proof, working, autoFocus, providers, failure }: ByPasswordProps) {
+export function ByPassword({ proof, working, autoFocus, cancelHeld, providers, failure }: ByPasswordProps) {
   const { kind, until, passwordField } = proof;
   // A provider's button can go while it holds focus, as once the capabilities list the provider no more.
   const focus = useLostFocus(() => passwordField.current?.focus());
   // The form takes the place of still bars in a dialog that is open. A field's own `autoFocus` waits a while
   // after a screen reader's press, until the dialog has taken focus itself, and then leaves it there.
+  const cancel = useRef<HTMLButtonElement>(null);
   useOnceShown(() => {
-    if (autoFocus) {
+    if (cancelHeld.current) {
+      cancelHeld.current = false;
+      cancel.current?.focus();
+    } else if (autoFocus) {
       passwordField.current?.focus();
     }
   });
@@ -209,7 +215,7 @@ export function ByPassword({ proof, working, autoFocus, providers, failure }: By
         {failure}
       </Modal.Body>
       <Modal.Footer>
-        <Button slot="close" variant="secondary" isDisabled={working}>
+        <Button ref={cancel} slot="close" variant="secondary" isDisabled={working}>
           {say.cancel}
         </Button>
         <Button type="submit" variant="primary" isPending={working} isWaiting={until !== null}>

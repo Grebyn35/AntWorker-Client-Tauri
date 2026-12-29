@@ -3,9 +3,17 @@
 // one of its recovery codes, which opens where a request is refused with
 // `request.reauthentication_required` (UI-06, ADR-0041).
 
-import { type ReactNode, useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import {
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { Button, Icons, Modal, Skeleton } from '../components';
-import { FailureLine, type LineFailure, type SendFailure, toastFailure } from '../shell';
+import { FailureLine, type LineFailure, type SendFailure, toastFailure, useLosesFocus } from '../shell';
 import { useSession } from '../startup';
 import { asks } from './asks';
 import { ByProviderAlone, CodeAfterProvider, InBrowser } from './by_provider';
@@ -100,6 +108,8 @@ function Proof({ working, onWorking }: ProofProps) {
     },
   };
   const ways = useWays();
+  // Whether `Cancel` held focus as the still bars went, which the form that takes their place gives it again.
+  const cancelHeld = useRef(false);
   const byPassword = usePasswordProof(state);
   const byProvider = useProviderProof(ways?.app ?? false, state);
   const line = failed === null ? null : <FailureLine {...failed} />;
@@ -110,7 +120,7 @@ function Proof({ working, onWorking }: ProofProps) {
     : null;
   let proof: ReactNode;
   if (ways === null) {
-    proof = <Reading />;
+    proof = <Reading cancelHeld={cancelHeld} />;
   } else if (back?.kind === 'code') {
     proof = (
       <CodeAfterProvider proof={byProvider} working={working} failure={line} provider={back.provider} />
@@ -123,6 +133,7 @@ function Proof({ working, onWorking }: ProofProps) {
     proof = (
       <ByPassword
         proof={byPassword}
+        cancelHeld={cancelHeld}
         working={working}
         autoFocus={focusOn === null}
         providers={{
@@ -136,7 +147,9 @@ function Proof({ working, onWorking }: ProofProps) {
       />
     );
   } else {
-    proof = <ByProviderAlone proof={byProvider} failure={line} providers={ways.providers} />;
+    proof = (
+      <ByProviderAlone proof={byProvider} failure={line} providers={ways.providers} cancelHeld={cancelHeld} />
+    );
   }
   return (
     <>
@@ -151,8 +164,15 @@ function Proof({ working, onWorking }: ProofProps) {
   );
 }
 
-/** Still bars in the shape of the line and of the field that the read of the account's ways gives, over `Cancel` (SIGN_IN-086). */
-function Reading() {
+/**
+ * Still bars in the shape of the line and of the field that the read of the account's ways gives, over `Cancel`
+ * (SIGN_IN-086), which notes in `cancelHeld` where the person had moved focus to `Cancel` by the read's end.
+ */
+function Reading({ cancelHeld }: { readonly cancelHeld: RefObject<boolean> }) {
+  const lose = useCallback(() => {
+    cancelHeld.current = true;
+  }, [cancelHeld]);
+  const cancel = useLosesFocus({ lost: false, lose });
   return (
     <>
       <Modal.Body>
@@ -162,7 +182,7 @@ function Reading() {
         </div>
       </Modal.Body>
       <Modal.Footer>
-        <Button slot="close" variant="secondary">
+        <Button ref={cancel} slot="close" variant="secondary">
           {say.cancel}
         </Button>
       </Modal.Footer>

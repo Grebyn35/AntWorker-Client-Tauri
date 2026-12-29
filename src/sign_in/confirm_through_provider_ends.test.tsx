@@ -302,6 +302,12 @@ test('sign_in_091_field_errors_of_the_code_that_doesnt_show_are_a_failure_with_n
   expect(within(dialog()).getByText(REFUSED)).toBeDefined();
   expect(recoveryField().value).toBe(RECOVERY);
   expect(recoveryField().getAttribute('aria-invalid')).toBeNull();
+  undrawAndRemoveStandInShell();
+
+  // Nor does a proof that held no code show the boxes for one that names their field.
+  await pageCame({ proofs: [fieldErrors('/second_factor_code')] });
+  expect(await within(dialog()).findByText(REFUSED)).toBeDefined();
+  expect(within(dialog()).queryByLabelText('Code from your authenticator app')).toBeNull();
 });
 
 test('sign_in_092_the_line_of_a_provider_that_the_api_doesnt_know_shows_once_the_capabilities_are_read_again', async () => {

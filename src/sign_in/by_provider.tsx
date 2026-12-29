@@ -2,7 +2,7 @@
 // button of an account that has no password, the wait for the provider's page, and the code of the
 // account's authenticator app that goes with its answer.
 
-import { type ReactNode, type Ref, useEffect, useRef, useState } from 'react';
+import { type ReactNode, type Ref, type RefObject, useEffect, useRef, useState } from 'react';
 import { Button, Modal } from '../components';
 import type { SignInProvider } from '../contract';
 import { FailureLine, InTheBrowser, OpenAgain, useLostFocus, WaitLine } from '../shell';
@@ -44,18 +44,28 @@ export function ByProviderAlone({
   proof,
   failure,
   providers,
-}: Omit<ByProviderProps, 'working'> & { readonly providers: readonly SignInProvider[] }) {
+  cancelHeld,
+}: Omit<ByProviderProps, 'working'> & {
+  readonly providers: readonly SignInProvider[];
+  /** Whether `Cancel` held focus before the form showed, which takes it then, once. */
+  readonly cancelHeld: RefObject<boolean>;
+}) {
   const { until, line, open } = proof;
   const [first, ...others] = providers;
   /** The one provider, whose button stands beside `Cancel`, or `null` where there are several or none. */
   const only = first !== undefined && others.length === 0 ? first : null;
-  /** The control where focus starts: the first provider's button, or `Cancel` where there is none. */
+  const cancel = useRef<HTMLButtonElement>(null);
+  /** The first provider's button, where focus starts, or on `Cancel` where there is none. */
   const start = useRef<HTMLButtonElement>(null);
+  const giveFocus = (): void => (start.current ?? cancel.current)?.focus();
   // A provider's button can go while it holds focus, as once the capabilities list the provider no more.
-  const focus = useLostFocus(() => start.current?.focus());
+  const focus = useLostFocus(giveFocus);
   useOnceShown(() => {
-    if (others.length === 0) {
-      start.current?.focus();
+    if (cancelHeld.current) {
+      cancelHeld.current = false;
+      cancel.current?.focus();
+    } else if (others.length === 0) {
+      giveFocus();
     }
   });
   return (
@@ -86,7 +96,7 @@ export function ByProviderAlone({
         {failure}
       </Modal.Body>
       <Modal.Footer>
-        <Cancel {...(first === undefined ? { ref: start } : {})} />
+        <Cancel ref={cancel} />
         {only === null ? null : (
           <ProviderButton
             provider={only}

@@ -3,8 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
-import { closedFading, expectDisabled, expectWaiting, focusComesBackTo } from '../../tests/window/controls';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import {
+  closedFading,
+  expectDisabled,
+  expectWaiting,
+  focusComesBackTo,
+  tabTo,
+} from '../../tests/window/controls';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
   expectInOrder,
@@ -65,6 +71,45 @@ test('sign_in_086_while_the_ways_of_the_account_are_read_still_bars_show_and_can
   await act(async () => shell.answerWaiting(SECOND_FACTORS, factorsOf(false)));
   expectNoBars(dialog());
   await waitFor(() => expect(document.activeElement).toBe(passwordOf()));
+});
+
+test('sign_in_086_the_still_bars_show_until_the_identities_are_read_too', async () => {
+  const { shell } = await throughAsked({
+    identities: { kind: 'waits' },
+    session: { kind: 'signed_in', session: { ...aSession, provider: 'github' } },
+  });
+  await waitFor(() => expect(shell.requestsOf(SECOND_FACTORS)).toHaveLength(1));
+  await settled();
+
+  expectStillBars(dialog());
+  expect(buttons()).toEqual(['Cancel']);
+  await act(async () => shell.answerWaiting(IDENTITIES, identitiesOf(false, 'github')));
+  expect(buttons()).toEqual(['Cancel', 'Continue with GitHub']);
+});
+
+test('sign_in_086_cancel_that_has_focus_as_the_reads_end_keeps_it', async () => {
+  for (const identities of [
+    identitiesOf(true, 'github'),
+    identitiesOf(false, 'github'),
+    identitiesOf(false, 'github', 'google'),
+    identitiesOf(false),
+  ]) {
+    const { shell, pages } = await throughAsked({ identities: { kind: 'waits' } });
+    await tabTo(cancelButton());
+
+    await act(async () => shell.answerWaiting(IDENTITIES, identities));
+    await settled();
+
+    expectNoBars(dialog());
+    expect(document.activeElement).toBe(cancelButton());
+    if (buttons().includes('Continue with GitHub')) {
+      // Once alone: after a page that gave nothing, focus is on the provider's button.
+      await userEvent.click(await throughButton());
+      await pages.failed('refused');
+      await waitFor(async () => expect(document.activeElement).toBe(await throughButton()));
+    }
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('sign_in_086_cancel_gives_the_action_up_while_the_ways_are_read', async () => {
