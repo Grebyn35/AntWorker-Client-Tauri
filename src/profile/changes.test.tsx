@@ -100,7 +100,7 @@ test('profile_005_after_the_photo_was_removed_the_area_holds_none_and_the_versio
 });
 
 test('profile_005_after_a_new_address_the_area_holds_it_and_reads_the_account_again', async () => {
-  const shell = await profileShown([versionOf(1), { kind: 'waits' }]);
+  const shell = await profileShown([WITH_PHOTO, { kind: 'waits' }]);
   await codeTyped(shell);
   shell.replies(CONFIRM_CHANGE, EMAIL_CHANGED);
 
@@ -108,6 +108,7 @@ test('profile_005_after_a_new_address_the_area_holds_it_and_reads_the_account_ag
 
   await waitFor(() => expect(section('Email').textContent).toContain(NEW_EMAIL));
   expect(nameField().value).toBe('Olivia Owner');
+  expect(button('Remove')).toBeDefined();
   await readsSent(shell, 2);
 });
 

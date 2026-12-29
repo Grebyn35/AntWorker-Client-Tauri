@@ -48,12 +48,8 @@ export function Name({ field }: { readonly field: RefObject<HTMLInputElement | n
   };
   const failed = async (failure: SendFailure): Promise<void> => {
     if (isOutdated(failure)) {
-      const unread = await readAgain();
+      await readAgain();
       const held = now();
-      if (unread !== null) {
-        toastFailure(say.couldntSaveName, unread);
-        return;
-      }
       if (drawn.current && held !== null && held.account.name !== typed.over) {
         setDraft(null);
         refused(say.renamedElsewhere);

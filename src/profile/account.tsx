@@ -5,7 +5,7 @@
 
 import { createContext, type ReactNode, use, useCallback, useEffect, useMemo, useState } from 'react';
 import type { Frame, Profile } from '../contract';
-import { type SendFailure, send } from '../shell';
+import { send } from '../shell';
 import { useFrames } from '../startup';
 
 /** The account as the area holds it. */
@@ -21,11 +21,8 @@ type AccountState =
   | { readonly state: 'failed' }
   | ({ readonly state: 'read' } & Account);
 
-/**
- * Takes the end of what waits for a read of the account: the failure of that read, or `null` where it was
- * answered, or never began, since `HeldAccount` had gone.
- */
-type Told = (failure: SendFailure | null) => void;
+/** Is called once a read of the account has ended, however it did, or once none begins any more, since `HeldAccount` has gone. */
+type Told = () => void;
 
 /**
  * The account, as the area holds it, which `draw` draws at each change, and its reads, of which one is
@@ -55,7 +52,7 @@ class HeldReads {
   readonly goes = (): void => {
     this.drawn = false;
     for (const tell of this.waiting) {
-      tell(null);
+      tell();
     }
   };
 
@@ -76,18 +73,17 @@ class HeldReads {
   };
 
   /**
-   * Reads the account again, and resolves once a read that began after this was called has ended:
-   * with its failure where it failed, and otherwise with `null`, once the area holds what it answered,
-   * while `HeldAccount` is drawn. Where that has gone before the read began, it reads nothing, and
-   * resolves with `null` too.
+   * Reads the account again, and resolves once a read that began after this was called has ended, after
+   * which the area holds what it answered, or what it held before, where it failed. Where `HeldAccount`
+   * has gone before that read began, it reads nothing, and resolves all the same.
    */
-  readonly readAgain = (): Promise<SendFailure | null> =>
+  readonly readAgain = (): Promise<void> =>
     new Promise((told) => {
       if (this.drawn) {
         this.waiting.push(told);
         this.follow();
       } else {
-        told(null);
+        told();
       }
     });
 
@@ -123,29 +119,29 @@ class HeldReads {
         if (changes !== this.changes && this.drawn) {
           // The answer to a change overtook this one, so what waits for the account waits for the read after it.
           this.waiting.push(...waiting);
-          this.ended([], null);
+          this.ended([]);
           return;
         }
         this.show({ state: 'read', account: body, etag });
-        this.ended(waiting, null);
+        this.ended(waiting);
       },
-      (failure: SendFailure) => {
+      () => {
         if (first) {
           this.show({ state: 'failed' });
         }
-        this.ended(waiting, failure);
+        this.ended(waiting);
       },
     );
   }
 
-  /** Tells `waiting` how the read ended, and reads the account again, where that was asked for meanwhile. */
-  private ended(waiting: readonly Told[], failure: SendFailure | null): void {
+  /** Tells `waiting` that the read has ended, and reads the account again, where that was asked for meanwhile. */
+  private ended(waiting: readonly Told[]): void {
     this.reading = false;
     if (this.more) {
       this.follow();
     }
     for (const tell of waiting) {
-      tell(failure);
+      tell();
     }
   }
 
@@ -171,7 +167,7 @@ interface Does {
   readonly readAgain: HeldReads['readAgain'];
   /** The changes that are under way, also where the page that began one has gone since. */
   readonly changing: ReadonlySet<Change>;
-  /** Whether the shell couldn't read the file that the person chose last for a photo, also where the page that had them choose it has gone since. */
+  /** Whether the shell couldn't read the last file for a photo as it was chosen, until the next press of `Upload photo`, also where the page has gone since. */
   readonly unreadable: boolean;
   readonly setUnreadable: (unreadable: boolean) => void;
   /** Has `change` be under way until what `begins` gives has ended. */

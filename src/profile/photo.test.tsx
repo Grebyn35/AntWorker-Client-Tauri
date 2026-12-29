@@ -23,6 +23,7 @@ import {
   frameGoes,
   leaves,
   NEW_AVATAR_PATH,
+  nameField,
   OUTDATED,
   profileShown,
   REMOVE_AVATAR,
@@ -247,7 +248,7 @@ test('profile_010_a_file_that_the_shell_cant_read_has_its_line_as_it_is_chosen_a
 
 test('profile_010_the_line_of_a_file_that_cant_be_read_shows_also_once_the_page_shows_again', async () => {
   for (const back of [true, false]) {
-    const { chosen } = await picking();
+    const { shell, chosen } = await picking();
     await leaves(back);
 
     await act(async () => chosen.reject('unreadable'));
@@ -258,6 +259,9 @@ test('profile_010_the_line_of_a_file_that_cant_be_read_shows_also_once_the_page_
     await waitFor(() => expect(fault()).toBe("That file can't be read. Choose another."));
     expect(screen.queryByRole('alertdialog')).toBeNull();
     await leaves(true);
+    expect(fault()).toBe("That file can't be read. Choose another.");
+    shell.replies(REMOVE_AVATAR, { kind: 'waits' });
+    await userEvent.click(button('Remove'));
     expect(fault()).toBe("That file can't be read. Choose another.");
     undrawAndRemoveStandInShell();
   }
@@ -274,6 +278,17 @@ test('profile_010_the_line_of_an_upload_stays_while_another_page_shows_until_the
   await userEvent.click(button('Remove'));
   expect(fault()).toContain('larger than 1 MiB');
   await expectLineGoneWhilePicking(shell);
+});
+
+test('profile_010_the_line_of_a_file_that_the_api_refuses_while_another_page_shows_stands_there_afterwards', async () => {
+  const shell = await uploads({ kind: 'waits' });
+  await leaves();
+
+  await act(async () => shell.answerWaiting(SET_AVATAR, TOO_LARGE));
+  await userEvent.click(screen.getByRole('button', { name: 'Back to Profile' }));
+
+  expect(fault()).toBe('That image is larger than 1 MiB. Choose a smaller one.');
+  expect(screen.queryByRole('alertdialog')).toBeNull();
 });
 
 test('profile_010_the_line_is_that_of_the_last_file_alone', async () => {
@@ -352,14 +367,20 @@ test('profile_011_remove_works_on_once_the_page_shows_again_and_takes_no_press',
   );
 });
 
-test('profile_011_where_the_photo_was_removed_on_another_device_the_focus_of_remove_goes_to_upload_photo', async () => {
-  const shell = await profileShown([WITH_PHOTO, versionOf(2)]);
-  button('Remove').focus();
+test('profile_011_where_the_photo_was_removed_on_another_device_the_focus_of_remove_alone_goes_to_upload_photo', async () => {
+  for (const [held, goesTo] of [
+    [() => button('Remove'), () => button('Upload photo')],
+    [nameField, nameField],
+  ] as const) {
+    const shell = await profileShown([WITH_PHOTO, versionOf(2)]);
+    held().focus();
 
-  await act(() => shell.frame(userUpdated));
+    await act(() => shell.frame(userUpdated));
 
-  await waitFor(() => expect(buttons()).toEqual(['Upload photo']));
-  expect(document.activeElement).toBe(button('Upload photo'));
+    await waitFor(() => expect(buttons()).toEqual(['Upload photo']));
+    expect(document.activeElement).toBe(goesTo());
+    undrawAndRemoveStandInShell();
+  }
 });
 
 /** The two buttons, each with its operation and the title of the toast of a failure. */

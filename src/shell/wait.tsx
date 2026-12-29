@@ -30,10 +30,9 @@ export function waitAfter(failure: SendFailure): Date | null {
  * `request.rate_limited` that gave a `Retry-After`, or `null` while it waits for none, and what
  * takes such a refusal: it answers whether `failure` is one. Where the screen names, as `of`, what the
  * API counts by, such as the address that the person gives now, each such thing has a wait of its
- * own. The screen gives the button
- * `isWaiting` until then (COMPONENTS-040), and draws itself again each second meanwhile, so that
- * the line of the wait, `WaitLine`, says how far off the time is where the screen draws it, and
- * once the time has come, the button waits no more (UI-06).
+ * own. The screen gives the button `isWaiting` until then (COMPONENTS-040), and draws itself again
+ * each second meanwhile, so that the line of the wait, `WaitLine`, says how far off the time is where
+ * the screen draws it, and once the time has come, the button waits no more (UI-06).
  */
 export function useWait(of = ''): readonly [Date | null, (failure: SendFailure) => boolean] {
   const [waits, setWaits] = useState<ReadonlyMap<string, Date>>(new Map());

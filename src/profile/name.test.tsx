@@ -229,14 +229,19 @@ test('profile_016_where_the_name_was_changed_elsewhere_the_field_shows_the_lates
   expect(invalid()).toBe(false);
 });
 
-test('profile_016_a_newer_name_that_the_area_read_before_the_press_shows_so_too', async () => {
-  const shell = await typedWhile(versionOf(2, { name: 'Olivia Jones' }));
-  shell.replies(RENAME, OUTDATED);
+test('profile_016_a_newer_name_that_the_area_read_before_the_press_shows_so_too_also_where_the_next_read_fails', async () => {
+  const newer = versionOf(2, { name: 'Olivia Jones' });
+  for (const next of [newer, { kind: 'no_answer' }] as const) {
+    const shell = await typedWhile(newer);
+    shell.replies(RENAME, OUTDATED);
+    shell.replies(ACCOUNT, next);
 
-  await userEvent.click(button('Save'));
+    await userEvent.click(button('Save'));
 
-  await waitFor(() => expect(line()).toBe(RENAMED_ELSEWHERE));
-  expect(nameField().value).toBe('Olivia Jones');
+    await waitFor(() => expect(line()).toBe(RENAMED_ELSEWHERE));
+    expect(nameField().value).toBe('Olivia Jones');
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('profile_016_the_read_after_the_refusal_follows_one_that_was_under_way_which_may_be_older', async () => {
@@ -257,32 +262,31 @@ test('profile_016_the_read_after_the_refusal_follows_one_that_was_under_way_whic
   expect(nameField().value).toBe('Olivia Jones');
 });
 
-test('profile_016_where_the_name_is_the_same_the_field_keeps_what_was_typed_and_the_next_press_names_the_new_version', async () => {
-  const shell = await saves(
-    [OUTDATED, { kind: 'waits' }],
-    [versionOf(1), versionOf(2, { email: 'olivia@example.com' })],
-  );
+/**
+ * Has a save refused since another change came first, whose read of the account then gives `second`, and
+ * fails unless a toast says the refusal, the field keeps what was typed, and the next press names the
+ * version `named`.
+ */
+async function expectSavedAgain(second: Reply, named: string): Promise<void> {
+  const shell = await saves([OUTDATED, { kind: 'waits' }], [versionOf(1), second]);
 
   await expectToastOf(OUTDATED, TITLE);
 
   expect(line()).toBeNull();
   expect(nameField().value).toBe('Olivia Smith');
   await userEvent.click(button('Save'));
-  expect(renames(shell)[1]).toEqual({
-    operation: RENAME,
-    body: { name: 'Olivia Smith' },
-    if_match: '"2"',
-  });
+  expect(renames(shell)[1]).toEqual({ operation: RENAME, body: { name: 'Olivia Smith' }, if_match: named });
+  undrawAndRemoveStandInShell();
+}
+
+test('profile_016_where_the_name_is_the_same_the_field_keeps_what_was_typed_and_the_next_press_names_the_new_version', async () => {
+  await expectSavedAgain(versionOf(2, { email: 'olivia@example.com' }), '"2"');
 });
 
-test('profile_016_where_the_account_cant_be_read_again_the_toast_shows_that_failure', async () => {
-  await saves([OUTDATED], [versionOf(1), { kind: 'no_answer' }]);
-
-  await expectToastOf({ kind: 'no_answer' }, TITLE);
-
-  expect(line()).toBeNull();
-  expect(nameField().value).toBe('Olivia Smith');
-  expectWorking(button('Save'), false);
+test('profile_016_where_the_account_cant_be_read_again_the_toast_says_the_refusal_and_the_next_press_tries_again', async () => {
+  for (const failure of failuresOfEachKind('request.email_unverified')) {
+    await expectSavedAgain(failure, '"1"');
+  }
 });
 
 test('profile_017_any_other_failure_shows_the_toast_and_the_field_keeps_what_was_typed', async () => {
@@ -338,6 +342,18 @@ test('profile_017_where_the_window_s_frame_has_gone_a_toast_says_the_refusal_and
 
   expect(within(await waitFor(() => toastOf(TITLE))).getByText(NOTHING_CHANGED)).toBeDefined();
   expect(shell.requestsOf(ACCOUNT)).toHaveLength(1);
+});
+
+test('profile_017_where_the_page_goes_before_the_read_after_a_refusal_has_ended_a_toast_says_the_refusal', async () => {
+  const shell = await saves([OUTDATED], [versionOf(1), { kind: 'waits' }]);
+  await waitFor(() => expect(shell.requestsOf(ACCOUNT)).toHaveLength(2));
+  await leaves(true);
+
+  await act(async () => shell.answerWaiting(ACCOUNT, versionOf(2, { name: 'Olivia Jones' })));
+
+  expect(within(await waitFor(() => toastOf(TITLE))).getByText(NOTHING_CHANGED)).toBeDefined();
+  expect(line()).toBeNull();
+  expect(nameField().value).toBe('Olivia Jones');
 });
 
 test('profile_017_where_the_page_has_gone_a_toast_says_each_failure', async () => {

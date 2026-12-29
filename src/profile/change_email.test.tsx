@@ -251,6 +251,32 @@ test('profile_021_use_a_different_address_shows_the_first_step_with_the_address_
   expect(shell.requestsOf(SEND_CODE)[1]).toEqual({ operation: SEND_CODE, body: { email: TYPED } });
 });
 
+test('profile_022_each_request_of_the_second_step_names_the_address_that_the_last_code_went_to', async () => {
+  const other = 'olivia@other.example';
+  const shell = await profileShown([versionOf(1), versionOf(2, { email: other })]);
+  await codeTyped(shell, { kind: 'success', status: 202, body: { email: other } });
+  shell.replies(CONFIRM_CHANGE, EMAIL_CHANGED);
+  await userEvent.click(dialogs('link', 'Use a different address'));
+  await waitFor(() => expect(document.activeElement).toBe(newEmailField()));
+  await userEvent.clear(newEmailField());
+  await userEvent.keyboard('Olivia@Other.example{Enter}');
+
+  await waitFor(() => expect(document.activeElement).toBe(codeField()));
+  expect(
+    within(dialog()).getByText(`A code was sent to ${other}. It works once, for 10 minutes.`),
+  ).toBeDefined();
+  await userEvent.click(dialogs('link', 'Send another code'));
+  await waitFor(() => expect(shell.requestsOf(SEND_CODE)).toHaveLength(3));
+  expect(shell.requestsOf(SEND_CODE)[2]).toEqual({ operation: SEND_CODE, body: { email: other } });
+  await waitFor(() => expect(toastOf('A new code is on its way')).toBeDefined());
+  await userEvent.type(codeField(), `${TYPED_CODE}{Enter}`);
+  await waitFor(() => expect(shell.requestsOf(CONFIRM_CHANGE)).toHaveLength(1));
+  expect(shell.requestsOf(CONFIRM_CHANGE)).toEqual([
+    { operation: CONFIRM_CHANGE, body: { email: other, code: TYPED_CODE } },
+  ]);
+  await waitFor(() => expect(screen.getByText(`You now sign in with ${other}.`)).toBeDefined());
+});
+
 test('profile_021_the_toast_of_another_code_leaves_by_itself_as_that_of_the_new_address_does', async () => {
   const person = personWithClock();
   const shell = await profileShown([versionOf(1), versionOf(2, { email: NEW_EMAIL })]);

@@ -22,7 +22,7 @@ type Working = 'send' | 'confirm' | null;
 
 /** A field of the dialog. */
 interface Field {
-  /** What the person typed in it. */
+  /** What it holds of what the person typed: the field of the address leaves out the spaces around it. */
   readonly typed: string;
   readonly type: (typed: string) => void;
   /** Why the API refused that, or `null`. */
@@ -50,11 +50,11 @@ export interface Change {
   readonly sendUntil: Date | null;
   /** Until when no more code is tried, or `null`. */
   readonly confirmUntil: Date | null;
-  /** Has a code sent: to the address that was typed, or another to the one that the last went to. */
+  /** Has a code sent: to the address that the field of the first step holds, or another to the one that the last went to. */
   readonly send: () => void;
   /** Changes the address with the code that was typed. */
   readonly confirm: () => void;
-  /** Goes back to the address that was typed. */
+  /** Goes back to the first step, whose field holds the address that it held before. */
   readonly toAddress: () => void;
 }
 

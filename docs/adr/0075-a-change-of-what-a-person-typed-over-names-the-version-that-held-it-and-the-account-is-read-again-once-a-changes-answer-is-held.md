@@ -27,11 +27,11 @@ The other designs:
 - **The field takes the newer name as the frame comes.** What the person is typing would vanish under their hands, for a change that they may never have collided with.
 - **The window sends the refused request again by itself where the value is the same.** It happens only where another thing of the record changed and the area hasn't read it yet: within the second that a frame takes, until the read ends that follows a change of the window's own whose answer carries no `ETag`, and, until the next read, where a read again failed or the stream is down. A second request, with a bound on how often, would stand in the code for a case that a second press ends.
 - **`profile` holds the answer alone, and leaves the rest to the frame.** Two of its four answers carry no `ETag` of the account, the stream may be down, and a read that began before the change would put the old value back.
-- **`profile` only reads the account again.** The window would show the old value until then, and for good where that read fails, beside a toast that says it changed.
+- **`profile` only reads the account again.** The window would show the old value until then, and where that read fails, until the next one, beside a toast that says it changed.
 
 ## Consequences
 
-- ARCH-13 states which version a request names, and the `profile` spec how its fields and its area follow it (PROFILE-005, PROFILE-014, PROFILE-016).
+- ARCH-13 states which version a request names, and the `profile` spec how the field of the name and the area follow it (PROFILE-005, PROFILE-014, PROFILE-016).
 - Each change of the account costs one read more, beside the one that the frame of the change brings.
 - `workspaces` is the next area with such a field, for a workspace's name, and follows ARCH-13. What it holds of a change's answer is for the working session that builds it to weigh, as is what `invitations` holds, and `members`, whose list a frame changes row by row (ADR-0061).
 
