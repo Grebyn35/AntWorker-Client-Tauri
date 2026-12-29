@@ -15,7 +15,8 @@
 // on; the panel that takes the place of the screens once one threw; the pictures that the screens
 // show, which the window holds by their path; the uploads and the downloads of files, which the window
 // holds while its frame is drawn, with the dialog that begins an upload and what a list draws of them;
-// the wait of a button after a refusal of
+// the page of a provider in the system's browser, with what a screen draws while it waits for it; the wait
+// of a button after a refusal of
 // `request.rate_limited`, with its line; where a right-click shows a menu; and the keys of the
 // window's zoom.
 //
@@ -27,7 +28,17 @@ import { zoomByKeys } from './zoom';
 
 export { answerWith } from './answers';
 export { BeforeTheApp, FailedPanel, Panel } from './before_the_app';
-export type { Choice, Chosen, ChosenFile, DownloadFailure, SendFailure, SessionRead, Theme } from './bridge';
+export type {
+  Choice,
+  Chosen,
+  ChosenFile,
+  DownloadFailure,
+  ProviderAnswer,
+  ProviderFailure,
+  SendFailure,
+  SessionRead,
+  Theme,
+} from './bridge';
 export {
   choose,
   chooseFile,
@@ -64,6 +75,14 @@ export { CellBar, ListCard, ListFoot, ListSearching, NoneMatch, NothingFound } f
 export { write } from './logger';
 export { PersonPicture } from './person_picture';
 export { HeldPictures, PicturesWithin, usePicture } from './pictures';
+export {
+  InTheBrowser,
+  OpenAgain,
+  ProviderIcon,
+  type ProviderPage,
+  usableProviders,
+  useProviderPage,
+} from './provider';
 export { type Moving, RowMoves, rowMotion } from './row_moves';
 export { copyLink, Toasts, toastDone, toastFailed, toastFailure, toastNews } from './toasts';
 export { listened, type Told, useToldOrAsked } from './told';

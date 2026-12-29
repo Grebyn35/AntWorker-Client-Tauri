@@ -1,0 +1,170 @@
+// What Confirm it's you shows of the proof through a provider (`Dlg-02-Confirm-its-you.dc.html`): the
+// button of an account that has no password, the wait for the provider's page, and the code of the
+// account's authenticator app that goes with its answer.
+
+import { type ReactNode, useEffect, useRef } from 'react';
+import { Button, Modal } from '../components';
+import type { SignInProvider } from '../contract';
+import { InTheBrowser, OpenAgain, ProviderIcon, WaitLine } from '../shell';
+import { CodeField } from './code_field';
+import type { useProviderProof } from './provider_proof';
+import { EndedLine, Providers } from './providers';
+import { say } from './words';
+
+/** What each part takes: the proof, whether its request is under way, and the line of a failure. */
+interface ByProviderProps {
+  readonly proof: ReturnType<typeof useProviderProof>;
+  readonly working: boolean;
+  /** The line of a failure, above the buttons. */
+  readonly failure: ReactNode;
+}
+
+/** `Cancel`, which closes the dialog, but while a request is under way. */
+function Cancel({
+  isDisabled = false,
+  autoFocus = false,
+}: {
+  readonly isDisabled?: boolean;
+  readonly autoFocus?: boolean;
+}) {
+  return (
+    <Button slot="close" variant="secondary" isDisabled={isDisabled} autoFocus={autoFocus}>
+      {say.cancel}
+    </Button>
+  );
+}
+
+/**
+ * The proof of an account that has no password, through one of `providers`: the button of the one, which
+ * takes focus, beside `Cancel`, or a button for each of several, or neither where this app can ask none
+ * of the account's (SIGN_IN-087).
+ */
+export function ByProviderAlone({
+  proof,
+  failure,
+  providers,
+}: Omit<ByProviderProps, 'working'> & { readonly providers: readonly SignInProvider[] }) {
+  const { until, line, open } = proof;
+  const [only, ...others] = providers;
+  const first = useRef<HTMLButtonElement>(null);
+  useEffect(() => first.current?.focus(), []);
+  if (only === undefined || others.length > 0) {
+    return (
+      <>
+        <Modal.Body className="flex flex-col gap-4">
+          <p className="type-body text-ink-2">
+            {only === undefined ? say.cantConfirmHere : say.confirmThroughOne}
+          </p>
+          <Providers
+            providers={providers}
+            until={until}
+            line={line}
+            focusOn={
+              providers.find(({ provider }) => provider === proof.focusOn)?.provider ?? only?.provider ?? null
+            }
+            onPress={open}
+            isDisabled={false}
+            hasRule={false}
+          />
+          {failure}
+        </Modal.Body>
+        <Modal.Footer>
+          <Cancel autoFocus={only === undefined} />
+        </Modal.Footer>
+      </>
+    );
+  }
+  return (
+    <>
+      <Modal.Body className="flex flex-col gap-4">
+        <p className="type-body text-ink-2">{say.confirmThrough(only.name)}</p>
+        {until === null ? null : <WaitLine until={until} words={say.tooManyTriesYouCan} />}
+        {line === null || until !== null ? null : <EndedLine {...line} />}
+        {failure}
+      </Modal.Body>
+      <Modal.Footer>
+        <Cancel />
+        <Button ref={first} variant="primary" isWaiting={until !== null} onPress={() => open(only)}>
+          <ProviderIcon provider={only} />
+          {say.continueWith(only.name)}
+        </Button>
+      </Modal.Footer>
+    </>
+  );
+}
+
+/**
+ * The wait for the page of `provider`, and for the API once the page has answered, where `isBack`, with the
+ * link that opens the page again, which takes focus (SIGN_IN-088, SIGN_IN-089).
+ */
+export function InBrowser({
+  provider,
+  isBack,
+  failed,
+  failure,
+}: {
+  readonly provider: SignInProvider;
+  readonly isBack: boolean;
+  /** Says that the page didn't open again. */
+  readonly failed: () => void;
+  readonly failure: ReactNode;
+}) {
+  const again = useRef<HTMLAnchorElement>(null);
+  useEffect(() => again.current?.focus(), []);
+  return (
+    <>
+      <Modal.Body className="flex flex-col gap-4">
+        <InTheBrowser provider={provider} {...(isBack ? { words: say.confirmingItsYou } : {})} />
+        <div className="type-ui">
+          <OpenAgain ref={again} isWaiting={isBack} failed={failed} />
+        </div>
+        {failure}
+      </Modal.Body>
+      <Modal.Footer>
+        <Cancel isDisabled={isBack} />
+      </Modal.Footer>
+    </>
+  );
+}
+
+/**
+ * The code of the account's authenticator app, or a recovery code, which goes with what the page of
+ * `provider` gave, in one request (SIGN_IN-090, SIGN_IN-091).
+ */
+export function CodeAfterProvider({
+  proof,
+  working,
+  failure,
+  provider,
+}: ByProviderProps & { readonly provider: SignInProvider }) {
+  const { code, until } = proof;
+  return (
+    // The form holds the buttons, so that Enter in the field sends it, and lays out nothing itself.
+    <form className="contents" noValidate onSubmit={proof.submit}>
+      <Modal.Body className="flex flex-col gap-4">
+        <p className="type-body text-ink-2">
+          {code.kind === 'app'
+            ? say.confirmedEnterAppCode(provider.name)
+            : say.confirmedEnterRecoveryCode(provider.name)}
+        </p>
+        <CodeField
+          kind={code.kind}
+          code={code.typed}
+          onCode={code.type}
+          wrong={code.wrong}
+          isWaiting={working || until !== null}
+          fieldRef={code.field}
+          onSwitch={code.switchTo}
+        />
+        {until === null ? null : <WaitLine until={until} words={say.tooManyTriesYouCan} />}
+        {failure}
+      </Modal.Body>
+      <Modal.Footer>
+        <Cancel isDisabled={working} />
+        <Button type="submit" variant="primary" isPending={working} isWaiting={until !== null}>
+          {say.continue}
+        </Button>
+      </Modal.Footer>
+    </form>
+  );
+}

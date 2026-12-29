@@ -18,9 +18,12 @@ url = { workspace = true }
 
 [dependencies]
 arboard = { workspace = true }
+base64 = { workspace = true }
 bytes = { workspace = true }
 getrandom = { workspace = true }
+html-escape = { workspace = true }
 http-body = { workspace = true }
+httparse = { workspace = true }
 httpdate = { workspace = true }
 open = { workspace = true }
 percent-encoding = { workspace = true }
@@ -32,11 +35,12 @@ rustls = { workspace = true }
 rustls-platform-verifier = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+subtle = { workspace = true }
 tauri = { workspace = true }
 tauri-plugin-updater = { workspace = true }
 tempfile = { workspace = true }
 time = { workspace = true, features = ["formatting", "parsing", "serde"] }
-tokio = { workspace = true, features = ["rt", "sync", "time"] }
+tokio = { workspace = true, features = ["io-util", "net", "rt", "sync", "time"] }
 url = { workspace = true }
 uuid = { workspace = true }
 zeroize = { workspace = true }

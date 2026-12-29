@@ -10,6 +10,7 @@ import { EmailField } from './email_field';
 import { registeredWith } from './first_code';
 import { LineWithLink } from './line_with_link';
 import { PasswordField } from './password_field';
+import { Providers, type ProvidersProps } from './providers';
 import { names, refusedAs, refusedPassword } from './refusals';
 import { TermsLine } from './terms';
 import type { Wait } from './waits';
@@ -49,6 +50,11 @@ interface CreateAccountProps {
   readonly signedIn: (session: Session) => void;
   /** Goes back to the sign-in's form. */
   readonly toSignIn: () => void;
+  /** The buttons of the providers (SIGN_IN-078). */
+  readonly providers: ProvidersProps;
+  /** Whether the terms of service changed since the form showed, and what says that they did (SIGN_IN-065, SIGN_IN-083). */
+  readonly termsChanged: boolean;
+  readonly onTermsChanged: () => void;
 }
 
 /**
@@ -56,7 +62,16 @@ interface CreateAccountProps {
  * terms of service that the line under it names, and shows what the API answered (SIGN_IN-061 to
  * SIGN_IN-066).
  */
-export function CreateAccount({ email, onEmail, wait, signedIn, toSignIn }: CreateAccountProps) {
+export function CreateAccount({
+  email,
+  onEmail,
+  wait,
+  signedIn,
+  toSignIn,
+  providers,
+  termsChanged,
+  onTermsChanged,
+}: CreateAccountProps) {
   const terms = useCapabilities().terms_of_service;
   const readCapabilitiesAgain = useReadCapabilitiesAgain();
   const [until, waitOn] = wait;
@@ -64,14 +79,13 @@ export function CreateAccount({ email, onEmail, wait, signedIn, toSignIn }: Crea
   const [password, setPassword] = useState('');
   const [working, setWorking] = useState(false);
   const [refused, setRefused] = useState(NONE);
-  const [termsChanged, setTermsChanged] = useState(false);
   const nameField = useRef<HTMLInputElement>(null);
   const emailField = useRef<HTMLInputElement>(null);
   const passwordField = useRef<HTMLInputElement>(null);
 
   const answered = (failure: SendFailure): void => {
     if (refusedAs(failure, 'auth.terms_version_not_current')) {
-      setTermsChanged(true);
+      onTermsChanged();
       readCapabilitiesAgain(() => setWorking(false));
       return;
     }
@@ -115,7 +129,7 @@ export function CreateAccount({ email, onEmail, wait, signedIn, toSignIn }: Crea
             isWaiting={working}
             isInvalid={refused.name !== null}
             validationBehavior="aria"
-            autoFocus
+            autoFocus={providers.focusOn === null}
           >
             <Label>{say.name}</Label>
             <Input ref={nameField} placeholder={say.nameExample} />
@@ -146,6 +160,7 @@ export function CreateAccount({ email, onEmail, wait, signedIn, toSignIn }: Crea
           {until === null ? null : <WaitLine until={until} words={say.tooManyTries} />}
         </div>
       </form>
+      <Providers {...providers} isDisabled={working} />
       {terms === null ? null : (
         <TermsLine
           line={termsChanged ? say.termsChangedMeanwhile : say.creatingAccepts}

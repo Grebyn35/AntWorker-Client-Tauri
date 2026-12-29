@@ -1,6 +1,6 @@
 # Starting a product
 
-How a repository that is made from the template becomes a product of its own: its name, the API that it reaches, what that API's deployment keeps of its telemetry, its icon, its look, its language, the key of its updates, and the files in which the template speaks for itself. Each step leaves a repository that passes the checks. The guide holds what is built of the client, and grows with it.
+How a repository that is made from the template becomes a product of its own: its name, the API that it reaches, what that API's deployment keeps of its telemetry, the providers that its people sign in through, its icon, its look, its language, the key of its updates, and the files in which the template speaks for itself. Each step leaves a repository that passes the checks. The guide holds what is built of the client, and grows with it.
 
 An ID in parentheses names what a sentence follows: a rule of the [standards](../standards/README.md), such as OPS-04, or an architecture decision record (ADR), such as ADR-0009, in [docs/adr/](../adr/). The [glossary](../architecture.md#glossary) defines the terms.
 
@@ -50,6 +50,15 @@ Run `just checks`, then commit.
 ## Telemetry
 
 The app sends its telemetry to its API while the deployment offers the clients' telemetry and the person has agreed ([the `shell` spec](../spec/shell.md#telemetry)). The API's contract says that the deployment's collector keeps the telemetry of a client whose `service.name` its configuration of clients' telemetry lists, and of the metrics only those that the configuration lists, in the unit and the buckets that it gives, and of each point only the attributes and the values that it lists. The app's `service.name` is the identifier that `just rename` writes into the build's settings, and its metrics, with the unit, the buckets and the attributes of each, and the values that each attribute holds, are those of `src-tauri/src/shell/telemetry/names.rs`. List both in the deployment's configuration, which is kept with the API and outside this repository, and list them again where a change of the client adds a metric to that file, or the identifier changes.
+
+## Signing in through a provider
+
+The app shows a button for each provider that the API's capabilities list and that it can ask, such as GitHub. It opens the provider's page in the system's browser, and takes the answer on an address of the device itself (SHELL-142, ADR-0076). So a client of the provider lists that address among those that the provider sends a browser back to, both in the provider's own settings and in the deployment's configuration, which is kept with the API and outside this repository:
+
+- It is of `http`, on `127.0.0.1` or `[::1]`, and names its port, as `http://127.0.0.1:47123/callback`. The app passes over any other, `localhost` and an address with no port among them.
+- Several, each with another port, let a person sign in where another program holds the first port. The app takes the first on which it can listen, in the order in which the capabilities list them.
+
+A provider of which no client lists such an address shows no button, so a deployment can list one for a page of the web alone. The buttons draw the marks of GitHub and of Google for the keys `github` and `google`, and a key for any other, which `ProviderIcon` in `src/shell/provider.tsx` chooses.
 
 ## The icon
 

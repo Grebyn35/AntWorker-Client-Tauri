@@ -3,7 +3,15 @@
 
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import type { AnswerTo, DownloadRequest, Frame, OperationRequest, Session, UploadRequest } from '../contract';
+import type {
+  AnswerTo,
+  DownloadRequest,
+  Frame,
+  OperationRequest,
+  ProviderLinkRequest,
+  Session,
+  UploadRequest,
+} from '../contract';
 import { endOf, proven } from './answers';
 
 /** An update that is downloaded and ready to install. */
@@ -358,6 +366,53 @@ export function copySecret(text: string): Promise<void> {
  */
 export function openTerms(): Promise<void> {
   return invoke<void>('plugin:shell|open_terms');
+}
+
+/** The words of the page that the browser shows once a provider has sent the person back, with their language. */
+export interface BackPage {
+  readonly language: string;
+  readonly title: string;
+  readonly line: string;
+}
+
+/** What a provider's page gave: the fields that each operation takes that goes through a provider. */
+export type ProviderAnswer = ProviderLinkRequest;
+
+/**
+ * How the ask for a provider's page ends where it gives none, as SHELL-143, SHELL-144 and SHELL-146 say:
+ * after the first three, the shell's log has a line of why.
+ */
+export type ProviderFailure =
+  | 'unusable'
+  | 'not_listening'
+  | 'not_opened'
+  | 'cancelled'
+  | 'refused'
+  | 'unanswered'
+  | 'given_up';
+
+/**
+ * Asks the shell to open the page of the provider whose key is `provider` in the system's browser, and
+ * to take what the provider sends back, after which the browser shows `page`, and the window comes to
+ * the front. Resolves with what came, and rejects with a {@link ProviderFailure}. It ends the ask
+ * before it that is under way.
+ */
+export function continueWith(provider: string, page: BackPage): Promise<ProviderAnswer> {
+  return invoke<ProviderAnswer>('plugin:shell|continue_with', { provider, page });
+}
+
+/**
+ * Asks the shell to open once more the page that {@link continueWith} opened, while it waits. Rejects
+ * with `no_page` where none waits, and with `not_opened` where the system's opener doesn't take it, of
+ * each of which the shell's log has a line (SHELL-145).
+ */
+export function openProviderAgain(): Promise<void> {
+  return invoke<void>('plugin:shell|open_provider_again');
+}
+
+/** Asks the shell to give up the ask of {@link continueWith} that is under way, where one is (SHELL-143). */
+export function giveUpProvider(): Promise<void> {
+  return invoke<void>('plugin:shell|give_up_provider');
 }
 
 /** Gives the shell's log a line. Rejects where the shell refuses the line. */

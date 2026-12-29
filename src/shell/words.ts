@@ -9,7 +9,9 @@
 // `Desk-04-Update.dc.html`, of the dialog that uploads a file, of the uploads and of the downloads, which are those of
 // `Dlg-08-Upload.dc.html`, `App-06-Files-states.dc.html` and `Acct-08-Your-files-states.dc.html`,
 // with those that the spec's Design says the boards leave out, and of the panel that shows once a
-// screen threw, which are the owner's (ADR-0007, ADR-0064).
+// screen threw, which are the owner's (ADR-0007, ADR-0064), and of the wait for a provider's page, which are
+// those of `Screen-12-Provider.dc.html` and `Dlg-02-Confirm-its-you.dc.html`, with the owner's of the page
+// that the browser shows after it.
 
 import { words } from '../components';
 
@@ -83,6 +85,10 @@ export const say = words({
     couldntSave: (name: string) => `Couldn't save ${name}`,
     couldntShow: (name: string) => `Couldn't show ${name} in its folder`,
     restart: 'Restart',
+    goBackToTheApp: 'Go back to the app',
+    youCanCloseThis: 'You can close this page.',
+    waitingInBrowser: (provider: string) => `Waiting for ${provider} in your browser.`,
+    openAgain: 'Open the browser again',
     couldntRestart: "Couldn't restart the app",
   },
 });

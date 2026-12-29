@@ -23,7 +23,7 @@ Each row names where its area is decided: a rule of [docs/standards/](standards/
 | Each requirement of the bar's two levels, in its six chapters | [The map of the security bar](operations/security-bar.md), which gives each its place (SEC-16, the plan's last step) |
 | The threats to the client, and where trust changes | [The threat model](operations/threat-model.md) (SEC-16) |
 | The window and its webview, which no requirement of the bar names | SEC-02 to SEC-05, ARCH-01, ARCH-02 (ADR-0015) |
-| A sign-in through a provider, which no requirement of the bar names | SEC-07, SEC-08, and [On the device](plan.md#on-the-device) (ADR-0015) |
+| A sign-in through a provider, which no requirement of the bar names | SEC-07, SEC-08, SHELL-142 to SHELL-144 of [the `shell` spec](spec/shell.md#a-providers-page) (ADR-0015, ADR-0076) |
 
 ## The accessibility bar
 
@@ -71,7 +71,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | A request's `traceparent` | SHELL-056 and SHELL-047 of [the `shell` spec](spec/shell.md#telemetry). ADR-0036, for when a request carries it, and for the link of a span to the API's trace |
 | What a newer contract adds within its version | ARCH-07, and [The copy of the contract](operations/ci.md#the-copy-of-the-contract) |
 | The device's name, the installation's ID and the device tokens | SHELL-033 to SHELL-035 of [the `shell` spec](spec/shell.md#the-device), and SHELL-039 to SHELL-043 of [its device tokens](spec/shell.md#the-device-tokens). ADR-0032 for what the store keeps beside each device token |
-| A provider's sign-in | SEC-07, SEC-08, and [On the device](plan.md#on-the-device): A provider's sign-in |
+| A provider's sign-in | SEC-07, SEC-08, ADR-0076, SHELL-142 to SHELL-148 of [the `shell` spec](spec/shell.md#a-providers-page), and [On the device](plan.md#on-the-device): A provider's sign-in |
 | The API's address | [On the device](plan.md#on-the-device): Requests to the API, and the API's address in [the `shell` spec](spec/shell.md#design)'s Design. OPS-08 for the address that a product's installers reach, and [Running the app against an API](operations/ci.md#running-the-app-against-an-api) for the address of the app that `just dev` runs |
 
 ## The design
@@ -121,7 +121,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | `plugin/file-system.mdx`, `plugin/upload.mdx` | SHELL-112 to SHELL-116 of [the `shell` spec](spec/shell.md#the-files-that-go-to-the-api), and SHELL-125 to SHELL-130 and SHELL-139 of [its files from the API](spec/shell.md#the-files-that-come-from-the-api). Its [Design](spec/shell.md#design), The transfers that the window holds, for what is under way when the app closes. SHELL-006 for the log file |
 | `plugin/http-client.mdx` | ARCH-03, SEC-06, SEC-18, and ADR-0025: through the proxy that the system names |
 | `plugin/logging.mdx` | ADR-0019, CODE-15, CODE-21 |
-| `plugin/opener.mdx` | SEC-07, and [On the device](plan.md#on-the-device): Pages elsewhere, and for what is built, SHELL-131 of [the `shell` spec](spec/shell.md#the-files-that-come-from-the-api), for a saved file shown in its folder, and [SHELL-072](spec/shell.md#pages-elsewhere), whose Design says what the system's opener is and what a run showed of each system |
+| `plugin/opener.mdx` | SEC-07, and SHELL-131 of [the `shell` spec](spec/shell.md#the-files-that-come-from-the-api), for a saved file shown in its folder, and [SHELL-072](spec/shell.md#pages-elsewhere), whose Design says what the system's opener is and what a run showed of each system |
 | `plugin/os-info.mdx` | SHELL-034 of [the `shell` spec](spec/shell.md#the-device), whose Design says what each system gives as the device's name |
 | `plugin/process.mdx` | SHELL-014: the restart that installs an update. SHELL-106: the opening of the app again |
 | `plugin/single-instance.mdx` | [On the device](plan.md#on-the-device): One instance |

@@ -392,11 +392,12 @@ export function expectTermsNoteInPlace(): void {
 }
 
 /**
- * Draws the start as `screensShown` does, where the ask for the session answers {@link signedIn},
- * and waits until what shows of a session whose account owes nothing shows.
+ * Draws the start as `screensShown` does, where the ask for the session answers {@link signedIn}, or
+ * `session`, and the reads of the capabilities `reads`, and waits until what shows of a session whose
+ * account owes nothing shows.
  */
-export async function signedInShown() {
-  const drawn = screensShown([signedIn]);
+export async function signedInShown(reads?: Reply[], session: SessionReply = signedIn) {
+  const drawn = screensShown([session], reads);
   await screen.findByText(`Signed in as ${newSession.user_id}`);
   return drawn;
 }

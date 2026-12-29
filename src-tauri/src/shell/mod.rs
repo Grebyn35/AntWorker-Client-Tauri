@@ -1,6 +1,7 @@
 //! The `shell` area's part of the shell: the window with its limits, its theme and its zoom, the
 //! log, the updates, the device's region and name, the system's clipboard, the pages elsewhere,
-//! which are the deployment's terms of service that the system's opener opens, the files that go
+//! which are the deployment's terms of service that the system's opener opens, the page of a provider
+//! that the person signs in through, with the loopback address that takes its answer, the files that go
 //! between the device and the API, which the person chooses in the system's picker or saves where they choose in its panel, the pictures that
 //! the screens show, which the window asks for by their paths, the opening of the app again, the
 //! system's store of secrets, the device store, which keeps the installation's ID, what the person
@@ -25,6 +26,7 @@ mod log;
 mod machine_info;
 mod pages;
 mod pictures;
+mod provider;
 mod region;
 mod restart;
 mod saves;
@@ -241,6 +243,9 @@ fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R, Settings> {
             window_line::log,
             pages::open_terms,
             pictures::picture,
+            provider::continue_with,
+            provider::give_up_provider,
+            provider::open_provider_again,
             region::region,
             restart::restart,
             sender::send,
@@ -277,6 +282,7 @@ fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R, Settings> {
             app.manage(uploads::Uploads::default());
             app.manage(downloads::Downloads::default());
             app.manage(Saves::default());
+            app.manage(provider::Attempts::default());
             app.manage(device);
             Ok(())
         })

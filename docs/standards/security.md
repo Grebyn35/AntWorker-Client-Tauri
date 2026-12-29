@@ -53,8 +53,8 @@ The shell opens in the system's browser only an address that the capabilities ga
 - Check: `review`.
 
 ### SEC-08 A provider's sign-in follows RFC 8252
-A provider's sign-in never opens the provider's page inside the app. With its request to the provider it sends the two values that RFC 8252 names for an installed app: a code challenge of the method `S256`, made from a random verifier, and a random `state`, each made for that one sign-in. Its listener takes only the request whose path and `state` are its own, and stops listening when that request has come, when the person gives up, or when its time runs out.
-- Why: the listener of [On the device](../plan.md#on-the-device)'s line A provider's sign-in is open to every program on the device while it listens (ADR-0005), and RFC 8252 says what an installed app does about that.
+A provider's sign-in never opens the provider's page inside the app. With its request to the provider it sends the two values that RFC 8252 names for an installed app: a code challenge of the method `S256`, made from a random verifier, and a random `state`, each made for that one sign-in. Its listener takes only the request whose path and `state` are its own, and stops listening when that request has come, when the person gives up, or when its time runs out. What proves who the person is, and what adds a provider to an account, go the same way.
+- Why: the listener is open to every program on the device while it listens (ADR-0005), and RFC 8252 says what an installed app does about that (ADR-0076).
 - Check: `review`.
 
 ## What comes from outside
@@ -96,7 +96,7 @@ CI fails while a dependency of either half has an advisory that a database lists
 - Check: `ci: advisories`.
 
 ### SEC-13 No cryptography of the client's own
-The code implements no cipher, hash, signature or exchange of keys itself: each comes from a dependency. A value that must not be guessed comes from the system's generator of random numbers. A comparison with a secret takes the same time wherever the two values differ, as the listener's comparison of a sign-in's `state` with its own does (SEC-08). The TLS of the shell's connections is `rustls`'s, with `ring`: `deny.toml` bans the crates `openssl`, `openssl-sys`, `native-tls`, `aws-lc-rs` and `aws-lc-sys`, so a dependency that would bring one of them fails `just licenses`.
+The code implements no cipher, hash, signature or exchange of keys itself: each comes from a dependency. A value that must not be guessed comes from the system's generator of random numbers. A comparison with a secret takes the same time wherever the two values differ, as the listener's comparison of a sign-in's `state` with its own does, by the crate `subtle` (SEC-08). The TLS of the shell's connections is `rustls`'s, with `ring`: `deny.toml` bans the crates `openssl`, `openssl-sys`, `native-tls`, `aws-lc-rs` and `aws-lc-sys`, so a dependency that would bring one of them fails `just licenses`.
 - Why: cryptography that is written for one app is reviewed by nobody else (ADR-0015), and one library of TLS is one to follow the advisories of. ring has no post-quantum key exchange, for which rustls marks ring's provider as deprecated, and ring stays until rustls removes that provider, or the API's deployments offer such an exchange (ADR-0035).
 - Check: `ci: licenses`, for the crates that `deny.toml` bans, and `review`.
 

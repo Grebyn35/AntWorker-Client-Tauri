@@ -4,7 +4,7 @@
 //! store for its tests, the files that the person chooses and their uploads, the places that they
 //! choose and the downloads into them, the lines that the shell gave its log by a point of a test,
 //! what the system's own programs print and whom the system lets at a file, and what the tests of the
-//! requests to the API, of the pictures, of the session's tokens and the device tokens, of the
+//! requests to the API, of the pictures, of a provider's page, of the session's tokens and the device tokens, of the
 //! stream and of the telemetry share.
 
 mod apart;
@@ -16,6 +16,7 @@ mod downloads;
 mod ended;
 mod lines;
 mod pictures;
+pub mod providers;
 mod quiet;
 mod requests;
 mod session;

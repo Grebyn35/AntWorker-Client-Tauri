@@ -1,0 +1,87 @@
+// The buttons of the providers that a person signs in through, which Sign in and Create account draw
+// under their forms, with the line that says how the last attempt ended (`Screen-03-Sign-in.dc.html`,
+// `Screen-04-Create-account.dc.html`, `Screen-12-Provider.dc.html`).
+
+import { useEffect, useRef } from 'react';
+import { Button } from '../components';
+import type { SignInProvider } from '../contract';
+import { ProviderIcon, WaitLine } from '../shell';
+import { say } from './words';
+
+/** How the last attempt through a provider ended, where a line under the buttons says it: the line, and whether something went wrong. */
+export interface ProviderLine {
+  readonly words: string;
+  readonly isAlert: boolean;
+}
+
+/** The line of {@link ProviderLine}, as an alert where something went wrong, and as a status otherwise. */
+export function EndedLine({ words, isAlert }: ProviderLine) {
+  return (
+    <p
+      role={isAlert ? 'alert' : 'status'}
+      className={`type-table m-0 ${isAlert ? 'text-red' : 'text-ink-2'}`}
+    >
+      {words}
+    </p>
+  );
+}
+
+/** What the buttons take. */
+export interface ProvidersProps {
+  /** The providers that a person can sign in through here. */
+  readonly providers: readonly SignInProvider[];
+  /** Until when the API takes no more attempts, or `null`. */
+  readonly until: Date | null;
+  readonly line: ProviderLine | null;
+  /** The key of the provider whose button takes focus as the buttons show, or `null`, where none does. */
+  readonly focusOn: string | null;
+  readonly onPress: (provider: SignInProvider) => void;
+}
+
+/** What the buttons take beside what the attempts hold. */
+interface Placed extends ProvidersProps {
+  readonly isDisabled: boolean;
+  /** Whether the rule stands over the buttons, as under a form that is the other way. */
+  readonly hasRule?: boolean;
+}
+
+/**
+ * The rule under the form, and a button for each provider, with the line of the last attempt or of a wait
+ * under them (SIGN_IN-078, SIGN_IN-081, SIGN_IN-082, SIGN_IN-087). It draws nothing where there is no
+ * provider.
+ */
+export function Providers({ providers, until, line, focusOn, onPress, isDisabled, hasRule = true }: Placed) {
+  const pressed = useRef<HTMLButtonElement>(null);
+  useEffect(() => pressed.current?.focus(), []);
+  if (providers.length === 0) {
+    return null;
+  }
+  return (
+    <>
+      {hasRule ? (
+        <div className="type-meta flex items-center gap-3 text-ink-2">
+          <span aria-hidden="true" className="h-px flex-1 bg-line" />
+          {say.or}
+          <span aria-hidden="true" className="h-px flex-1 bg-line" />
+        </div>
+      ) : null}
+      <div className="flex flex-col gap-2">
+        {providers.map((provider) => (
+          <Button
+            key={provider.provider}
+            {...(provider.provider === focusOn ? { ref: pressed } : {})}
+            variant="secondary"
+            isDisabled={isDisabled}
+            isWaiting={until !== null}
+            onPress={() => onPress(provider)}
+          >
+            <ProviderIcon provider={provider} />
+            {say.continueWith(provider.name)}
+          </Button>
+        ))}
+        {until === null ? null : <WaitLine until={until} words={say.tooManyTries} />}
+        {line === null || until !== null ? null : <EndedLine {...line} />}
+      </div>
+    </>
+  );
+}

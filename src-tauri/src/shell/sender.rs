@@ -210,8 +210,8 @@ pub struct Sender {
     /// The shell's telemetry, which holds the span and the measure of each try of a request but
     /// a try of a batch of the telemetry, the open of the stream among them (SHELL-047).
     telemetry: Arc<Telemetry>,
-    /// The address of the terms of service of the last capabilities that the sender read
-    /// (SHELL-072).
+    /// The last capabilities that the sender read, for the pages that open elsewhere (SHELL-072,
+    /// SHELL-142).
     pages: Pages,
 }
 
@@ -269,8 +269,8 @@ impl Sender {
         })
     }
 
-    /// The address of the terms of service of the last capabilities that the sender read
-    /// (SHELL-072).
+    /// What the last capabilities that the sender read say of the pages that open elsewhere
+    /// (SHELL-072, SHELL-142).
     pub const fn pages(&self) -> &Pages {
         &self.pages
     }

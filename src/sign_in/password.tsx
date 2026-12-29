@@ -5,15 +5,26 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Button, Link } from '../components';
 import type { Session } from '../contract';
 import { Panel, type SendFailure, send, toastFailure, WaitLine } from '../shell';
+import { useCapabilities } from '../startup';
 import { EmailField } from './email_field';
 import { LineWithLink } from './line_with_link';
 import { PasswordField } from './password_field';
+import { Providers, type ProvidersProps } from './providers';
 import { names, refusedAs } from './refusals';
+import { TermsLine } from './terms';
 import type { Wait } from './waits';
 import { say } from './words';
 
 /** The line under the title that says why the person is here, where one does. */
-type Why = 'signed_out' | 'took_too_long' | null;
+type Why = 'signed_out' | 'took_too_long' | { readonly inUseThrough: string } | null;
+
+/** The words of that line. */
+function whyWords(why: Exclude<Why, null>): string {
+  if (typeof why === 'object') {
+    return say.addressInUseThrough(why.inUseThrough);
+  }
+  return why === 'signed_out' ? say.signedOut : say.tookTooLong;
+}
 
 /** What the API refused of the form: its email address and its password, by their fields' errors, or both together. */
 interface Refused {
@@ -55,6 +66,10 @@ interface PasswordFormProps {
   readonly toForgotPassword: (() => void) | null;
   /** Goes to Create account (SIGN_IN-059). */
   readonly toCreateAccount: () => void;
+  /** The buttons of the providers (SIGN_IN-078). */
+  readonly providers: ProvidersProps;
+  /** Whether the terms of service changed since the form showed (SIGN_IN-083). */
+  readonly termsChanged: boolean;
 }
 
 /**
@@ -73,7 +88,10 @@ export function PasswordForm({
   challenged,
   toForgotPassword,
   toCreateAccount,
+  providers,
+  termsChanged,
 }: PasswordFormProps) {
+  const terms = useCapabilities().terms_of_service;
   const [password, setPassword] = useState('');
   const [working, setWorking] = useState(false);
   const [refused, setRefused] = useState(NONE);
@@ -131,7 +149,7 @@ export function PasswordForm({
         {why === null ? null : (
           // The line appears by itself, so a screen reader hears it as an alert (UI-10).
           <p role="alert" className="type-body text-ink-2">
-            {why === 'signed_out' ? say.signedOut : say.tookTooLong}
+            {whyWords(why)}
           </p>
         )}
       </div>
@@ -171,6 +189,15 @@ export function PasswordForm({
           {until === null ? null : <WaitLine until={until} words={say.tooManyTries} />}
         </div>
       </form>
+      <Providers {...providers} isDisabled={working} />
+      {terms === null || providers.providers.length === 0 ? null : (
+        <TermsLine
+          line={termsChanged ? say.termsChangedForProvider : say.providerAccepts}
+          isStatus={termsChanged}
+          isStrong={termsChanged}
+          isDisabled={working}
+        />
+      )}
       <p className="type-body m-0 text-ink-2">
         <LineWithLink
           line={say.newHere}

@@ -6,6 +6,8 @@ mod log;
 #[cfg(any(target_os = "linux", windows))]
 mod pictures;
 #[cfg(target_os = "linux")]
+mod provider;
+#[cfg(target_os = "linux")]
 mod region;
 #[cfg(any(target_os = "linux", windows))]
 mod restart;

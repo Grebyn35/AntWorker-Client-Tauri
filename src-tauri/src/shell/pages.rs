@@ -1,6 +1,7 @@
-//! Pages elsewhere: the deployment's terms of service, which the `open_terms` command gives the
-//! system's opener at the address of the last capabilities that the sender read, and at no address
-//! that the window gives (SHELL-072, SEC-07).
+//! Pages elsewhere: what the last capabilities that the sender read say of them, the deployment's
+//! terms of service and the providers that a person signs in through, and the opening of one in the
+//! system's browser, at no address that the window gives (SEC-07): the terms by the `open_terms`
+//! command (SHELL-072), and a provider's page by [`provider`](super::provider).
 
 use std::sync::{Arc, Mutex};
 
@@ -12,24 +13,32 @@ use super::failure::FailureKind;
 use super::lock::Held;
 use super::log::Log;
 use super::sender::{Sender, is_loopback};
+use crate::contract::schemas::{Capabilities, SignInProvider};
 
-/// The `url` of the `terms_of_service` of the last answer of 200 to `GET /v1/capabilities` that
-/// the sender read, as the answer gave it, or none, where that answer named no terms or the sender
-/// read none. A thread that panicked while it held the lock left an address or none, each of which
-/// is a whole value.
+/// The last answer of 200 to `GET /v1/capabilities` that the sender read, or none, where it read none.
+/// A thread that panicked while it held the lock left an answer or none, each of which is a whole
+/// value.
 #[derive(Default)]
-pub struct Pages(Mutex<Option<String>>);
+pub struct Pages(Mutex<Option<Capabilities>>);
 
 impl Pages {
-    /// Keeps `terms`, the address of the terms of an answer of the capabilities that the sender
-    /// read, or none, in the place of what it kept.
-    pub fn noted(&self, terms: Option<&str>) {
-        *self.0.lock().held() = terms.map(str::to_owned);
+    /// Keeps `capabilities`, an answer that the sender read, in the place of the one before.
+    pub fn noted(&self, capabilities: &Capabilities) {
+        *self.0.lock().held() = Some(capabilities.clone());
     }
 
-    /// What [`Pages::noted`] kept last.
+    /// The `url` of the terms of service, as the answer gave it, where it names terms.
     fn terms(&self) -> Option<String> {
-        self.0.lock().held().clone()
+        let kept = self.0.lock().held();
+        let terms = kept.as_ref()?.terms_of_service.as_ref()?;
+        Some(terms.url.clone())
+    }
+
+    /// The provider whose key is `key`, where the answer lists one.
+    pub fn provider(&self, key: &str) -> Option<SignInProvider> {
+        let kept = self.0.lock().held();
+        let listed = &kept.as_ref()?.sign_in_providers;
+        listed.iter().find(|each| each.provider == key).cloned()
     }
 }
 
@@ -67,7 +76,18 @@ pub async fn open_terms(
         log.error("page.refused", &[]);
         return Err(OpenFailure::NoPage);
     };
-    let device = Arc::clone(device.inner());
+    opened(&address, device.inner(), log.inner()).await
+}
+
+/// Gives the system's opener `address`, one that [`openable`] gave, where the async runtime puts blocking
+/// work. Where the opener doesn't take it, `log` gets the line `page.failed`, at `error`, with the kind
+/// of the failure and none of the address.
+///
+/// # Errors
+///
+/// Fails, as [`OpenFailure::NotOpened`], where the opener doesn't take it.
+pub async fn opened(address: &Url, device: &Arc<dyn Device>, log: &Log) -> Result<(), OpenFailure> {
+    let (address, device) = (address.clone(), Arc::clone(device));
     tauri::async_runtime::spawn_blocking(move || device.open_page(&address))
         .await
         .unwrap_or_else(|error| Err(FailureKind::of(&error)))

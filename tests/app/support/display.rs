@@ -29,6 +29,23 @@ const TYPED: usize = 3;
 #[cfg(target_os = "linux")]
 const CLOSES: Duration = Duration::from_secs(10);
 
+/// The title of the window of [`Display::covered`].
+#[cfg(target_os = "linux")]
+const COVERS: &str = "Another program";
+
+/// Another program's window over the app's, until this is dropped.
+#[cfg(target_os = "linux")]
+pub struct Covering(Child);
+
+#[cfg(target_os = "linux")]
+impl Drop for Covering {
+    fn drop(&mut self) {
+        // One that has ended already is as well.
+        drop(self.0.kill());
+        drop(self.0.wait());
+    }
+}
+
 /// A display, until it is dropped.
 pub struct Display {
     #[cfg_attr(
@@ -140,17 +157,20 @@ impl Display {
     #[cfg(target_os = "linux")]
     #[must_use]
     pub fn window_titles(&self) -> Vec<String> {
-        self.windows()
-            .iter()
-            .map(|id| {
-                // As in `_NET_WM_NAME(UTF8_STRING) = "The Product"`.
-                let name = self.property(&["-id", id, "_NET_WM_NAME"]);
-                name.split_once('"')
-                    .and_then(|(_, rest)| rest.rsplit_once('"'))
-                    .map(|(title, _)| title.to_owned())
-                    .unwrap_or_default()
-            })
-            .collect()
+        self.windows().iter().map(|id| self.title_of(id)).collect()
+    }
+
+    /// The title that the system holds of the window `id`, or nothing where it holds none.
+    #[cfg(target_os = "linux")]
+    fn title_of(&self, id: &str) -> String {
+        // As in `_NET_WM_NAME(UTF8_STRING) = "The Product"`, or `WM_NAME(STRING)` of a window that
+        // holds no other.
+        let names = self.property(&["-id", id, "_NET_WM_NAME", "WM_NAME"]);
+        let title = names.lines().find_map(|name| {
+            let (_, rest) = name.split_once('"')?;
+            rest.rsplit_once('"').map(|(title, _)| title.to_owned())
+        });
+        title.unwrap_or_default()
     }
 
     /// Types `path`, and then Enter, into the system's file picker or its save panel, which opens over
@@ -226,6 +246,53 @@ impl Display {
         let answer =
             output_of(program).expect("xdotool runs: tools/linux/packages.txt names its package");
         assert!(answer.status.success(), "xdotool types: {answer:?}");
+    }
+
+    /// Opens another program's window over the app's, as a browser's is, until this is dropped, and waits
+    /// until it has the keyboard.
+    ///
+    /// # Panics
+    ///
+    /// Panics where `xev`, of the system's package `x11-utils`, doesn't run, and where its window doesn't
+    /// come to the front within the bound.
+    #[cfg(target_os = "linux")]
+    #[must_use]
+    pub fn covered(&self) -> Covering {
+        let window = Command::new("xev")
+            .args(["-name", COVERS, "-geometry", "1920x1200+0+0"])
+            .stdout(std::process::Stdio::null())
+            .envs(self.env.iter().cloned())
+            .spawn()
+            .expect("xev runs: tools/linux/packages.txt names its package");
+        let covering = Covering(window);
+        super::wait_for("the other window is in front", || {
+            (self.title_in_front() == COVERS).then_some(())
+        });
+        covering
+    }
+
+    /// Minimizes the window in front, and waits until none is.
+    ///
+    /// # Panics
+    ///
+    /// Panics where `xdotool` doesn't run, and where the window stays.
+    #[cfg(target_os = "linux")]
+    pub fn minimize_the_front(&self) {
+        let title = self.title_in_front();
+        self.keys(&["getactivewindow", "windowminimize"]);
+        super::wait_for("the window is minimized", || {
+            (self.title_in_front() != title).then_some(())
+        });
+    }
+
+    /// The title of the window that has the keyboard, or nothing where none has.
+    #[cfg(target_os = "linux")]
+    #[must_use]
+    pub fn title_in_front(&self) -> String {
+        // As in `_NET_ACTIVE_WINDOW(WINDOW): window id # 0x1200003`.
+        let active = self.property(&["-root", "_NET_ACTIVE_WINDOW"]);
+        let id = active.rsplit_once("# ").map(|(_, id)| id.trim());
+        id.map(|id| self.title_of(id)).unwrap_or_default()
     }
 
     /// The themes that the one window on this display gives the window manager for its frame, from

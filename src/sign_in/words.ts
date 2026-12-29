@@ -1,7 +1,7 @@
 // The `sign_in` area's words (UI-03): those of `Screen-02-Start-up.dc.html`,
 // `Screen-03-Sign-in.dc.html`, `Screen-04-Create-account.dc.html`, `Screen-05-Two-step-code.dc.html`,
 // `Screen-06-Forgot-password.dc.html`, `Screen-07-Reset-password.dc.html`, `Screen-08-Verify-email.dc.html`,
-// `Screen-09-Set-up-authenticator.dc.html`, `Screen-10-Accept-terms.dc.html`,
+// `Screen-09-Set-up-authenticator.dc.html`, `Screen-10-Accept-terms.dc.html`, `Screen-12-Provider.dc.html`,
 // `Dlg-02-Confirm-its-you.dc.html` and
 // `Dlg-12-Failures-and-answers.dc.html`, and the owner's for what no board gives words for
 // (ADR-0007), as the spec's Boards and Design say.
@@ -25,6 +25,23 @@ export const say = words({
     tooManyTries: (until: string) => `Too many tries. Try again ${until}.`,
     couldntSignIn: "Couldn't sign in",
     forgotPassword: 'Forgot password?',
+    or: 'or',
+    continueWith: (provider: string) => `Continue with ${provider}`,
+    providerAccepts: (terms: string) =>
+      `No account yet? Continuing with a provider creates one and accepts the ${terms}.`,
+    termsChangedForProvider: (terms: string) =>
+      `The ${terms} changed while this form was open. Continuing with a provider accepts the new version.`,
+    finishOnPage: (provider: string) =>
+      `Finish signing in on ${provider}'s page. This window carries on by itself.`,
+    signingYouIn: 'Signing you in',
+    didNotAnswer: (provider: string) => `${provider} did not answer. Try again, or sign in another way.`,
+    wasCancelled: (provider: string) => `Sign-in through ${provider} was cancelled.`,
+    gaveNoAddress: (provider: string) =>
+      `${provider} gave no email address of yours, which an account here needs. Sign in another way.`,
+    addressInUseThrough: (provider: string) =>
+      `An account already uses the email address of your ${provider} account. Sign in with its password, then connect ${provider} under Security.`,
+    couldntContinueWith: (provider: string) => `Couldn't continue with ${provider}`,
+    couldntOpenAgain: "Couldn't open the browser again",
     newHere: (link: string) => `New here? ${link}`,
     createAccount: 'Create account',
     creatingAccount: 'Creating account',
@@ -94,6 +111,20 @@ export const say = words({
     enterPasswordAndAppCode: 'Enter your password and the 6-digit code from your authenticator app.',
     enterPasswordAndRecoveryCode: 'Enter your password and one of your recovery codes.',
     appCode: 'Code from your authenticator app',
+    confirmThrough: (provider: string) =>
+      `Confirm through ${provider} to continue. Your browser opens, then brings you back here.`,
+    confirmThroughOne:
+      'Confirm through a provider to continue. Your browser opens, then brings you back here.',
+    cantConfirmHere: 'Nothing that this account signs in with can be used in this app.',
+    confirmingItsYou: "Confirming it's you",
+    confirmedEnterAppCode: (provider: string) =>
+      `${provider} confirmed it's you. Enter the 6-digit code from your authenticator app to finish.`,
+    confirmedEnterRecoveryCode: (provider: string) =>
+      `${provider} confirmed it's you. Enter one of your recovery codes to finish.`,
+    confirmingCancelled: (provider: string) => `Confirming through ${provider} was cancelled.`,
+    didNotAnswerHere: (provider: string) => `${provider} did not answer. Try again.`,
+    anotherAccount: (provider: string) =>
+      `That is another ${provider} account than the one connected here. Continue with the connected one.`,
     cancel: 'Cancel',
     continue: 'Continue',
     wrongPassword: 'That password is not right.',
