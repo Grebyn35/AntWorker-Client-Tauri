@@ -344,6 +344,13 @@ test('sign_in_093_too_many_tries_without_a_code_have_the_provider_s_button_wait_
   expect(shell.inputsOf('continue_with')).toHaveLength(1);
   expectWaiting(continueButton(), false);
   expectWaiting(passwordOf(), false);
+  shell.replies(PROVE, { kind: 'waits' });
+  await person.type(passwordOf(), 'x{Enter}');
+  expect(waitLine().textContent).toBe('Too many tries. Try again in 12 minutes.');
+  await act(async () => shell.answerWaiting(PROVE, refusal(403, 'auth.wrong_password')));
+  expect(ofDialog('That password is not right.')).toBeDefined();
+  expect(waitLine().textContent).toBe('Too many tries. Try again in 12 minutes.');
+  expectWaiting(button, true);
 
   moveClock(720_000);
   expectNoWaitLine();

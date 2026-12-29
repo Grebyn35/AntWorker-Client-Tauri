@@ -28,7 +28,7 @@ import {
   throughAsked,
   throughButton,
 } from '../../tests/window/provider_proof';
-import { COMPANY, GITHUB, GOOGLE, providerOf, withProviders } from '../../tests/window/providers';
+import { COMPANY, GITHUB, GOOGLE, type Pages, providerOf, withProviders } from '../../tests/window/providers';
 import type { Reply, StandInShell } from '../../tests/window/shell';
 import { CODE, fieldErrors, RECOVERY, refusal } from '../../tests/window/sign_in';
 import { read } from '../../tests/window/start';
@@ -332,11 +332,60 @@ test('sign_in_092_the_line_of_a_provider_that_the_api_doesnt_know_shows_once_the
   }
 });
 
-test('sign_in_028_the_providers_buttons_take_a_press_while_continue_waits_after_too_many_passwords', async () => {
-  const { shell } = await throughAsked();
-  shell.replies(PROVE, TOO_MANY);
+/** Has the password's proof get `reply` beside GitHub's button, and gives the dialog as {@link throughAsked} does. */
+async function passwordAnswered(...replies: Reply[]) {
+  const drawn = await throughAsked();
+  drawn.shell.replies(PROVE, ...replies);
   await throughButton();
   await proveWith();
+  return drawn;
+}
+
+/** Presses GitHub's button, whose page the person then cancels, and waits for the line that says so. */
+async function pageCancelled({ pages }: { readonly pages: Pages }): Promise<void> {
+  await userEvent.click(await throughButton());
+  await pages.failed('cancelled');
+  await within(dialog()).findByText('Confirming through GitHub was cancelled.');
+}
+
+test('sign_in_027_the_mark_of_the_password_is_there_again_after_a_page_that_gave_nothing', async () => {
+  const drawn = await passwordAnswered(refusal(403, 'auth.wrong_password'));
+  await within(dialog()).findByText('That password is not right.');
+
+  await pageCancelled(drawn);
+
+  expect(within(dialog()).getByText('That password is not right.')).toBeDefined();
+  expect(passwordOf().getAttribute('aria-invalid')).toBe('true');
+});
+
+test('sign_in_028_the_password_and_continue_wait_on_after_a_page_that_gave_nothing', async () => {
+  const drawn = await passwordAnswered(TOO_MANY);
+  await waitFor(() => expectWaiting(continueButton(), true));
+
+  await pageCancelled(drawn);
+
+  expect(waitLine().textContent).toMatch(/^Too many tries\. You can try again in \d+ minutes\.$/);
+  expectWaiting(continueButton(), true);
+  expectWaiting(passwordOf(), true);
+});
+
+test('sign_in_029_the_next_press_of_either_proof_takes_the_line_of_a_failure_away', async () => {
+  const drawn = await passwordAnswered(INTERNAL_ERROR, { kind: 'waits' });
+  await within(dialog()).findByText(REFUSED);
+
+  await pageCancelled(drawn);
+  expect(within(dialog()).queryByText(REFUSED)).toBeNull();
+
+  await userEvent.click(await throughButton());
+  await drawn.pages.failed('refused');
+  await within(dialog()).findByText("Couldn't confirm it's you. Try again.");
+  await userEvent.click(continueButton());
+  expectWorking(continueButton(), true);
+  expect(within(dialog()).queryByRole('alert')).toBeNull();
+});
+
+test('sign_in_028_the_providers_buttons_take_a_press_while_continue_waits_after_too_many_passwords', async () => {
+  const { shell } = await passwordAnswered(TOO_MANY);
   await waitFor(() => expectWaiting(continueButton(), true));
 
   expectWaiting(await throughButton(), false);

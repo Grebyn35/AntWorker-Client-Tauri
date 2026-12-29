@@ -167,9 +167,9 @@ export function ByPassword({ proof, working, autoFocus, cancelHeld, providers, f
   const { kind, until, passwordField } = proof;
   // A provider's button can go while it holds focus, as once the capabilities list the provider no more.
   const focus = useLostFocus(() => passwordField.current?.focus());
+  const cancel = useRef<HTMLButtonElement>(null);
   // The form takes the place of still bars in a dialog that is open. A field's own `autoFocus` waits a while
   // after a screen reader's press, until the dialog has taken focus itself, and then leaves it there.
-  const cancel = useRef<HTMLButtonElement>(null);
   useOnceShown(() => {
     if (cancelHeld.current) {
       cancelHeld.current = false;

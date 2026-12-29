@@ -55,8 +55,9 @@ export function ByProviderAlone({
   /** The one provider, whose button stands beside `Cancel`, or `null` where there are several or none. */
   const only = first !== undefined && others.length === 0 ? first : null;
   const cancel = useRef<HTMLButtonElement>(null);
-  /** The first provider's button, where focus starts, or on `Cancel` where there is none. */
+  /** The first provider's button, or `null` where there is none. */
   const start = useRef<HTMLButtonElement>(null);
+  /** Gives focus to where it starts: the first provider's button, or `Cancel` where there is none. */
   const giveFocus = (): void => (start.current ?? cancel.current)?.focus();
   // A provider's button can go while it holds focus, as once the capabilities list the provider no more.
   const focus = useLostFocus(giveFocus);
