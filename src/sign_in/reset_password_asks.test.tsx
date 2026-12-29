@@ -2,9 +2,10 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
-import { expectWorking } from '../../tests/window/controls';
+import { expectWaiting, expectWorking } from '../../tests/window/controls';
 import {
   expectFieldRefused,
+  expectLinksDisabled,
   IS_RESET,
   linkNamed,
   NEW_PASSWORD,
@@ -59,9 +60,9 @@ test('sign_in_073_a_missing_second_factor_shows_its_field_which_takes_focus_and_
   expect(screen.queryByRole('alert')).toBeNull();
   expect([resetCodeField().value, newPasswordField().value]).toEqual([RESET_CODE, NEW_PASSWORD]);
   await expectAccessible(root);
-  await userEvent.keyboard(`${CODE}{Enter}`);
+  await userEvent.keyboard(` ${CODE} {Enter}`);
 
-  expect(shell.requestsOf(RESET)[1]).toEqual(requestOf({ second_factor_code: CODE }));
+  expect(shell.requestsOf(RESET)[1]).toEqual(requestOf({ second_factor_code: ` ${CODE} ` }));
   expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeDefined();
 });
 
@@ -81,9 +82,24 @@ test('sign_in_073_a_recovery_code_goes_in_the_app_s_place_and_each_link_empties_
 
   await userEvent.click(linkNamed('Use a recovery code'));
   await waitFor(() => expect(document.activeElement).toBe(recoveryField()));
-  await userEvent.keyboard(`${RECOVERY}{Enter}`);
-  expect(shell.requestsOf(RESET)[1]).toEqual(requestOf({ recovery_code: RECOVERY }));
+  await userEvent.keyboard(` ${RECOVERY} {Enter}`);
+  expect(shell.requestsOf(RESET)[1]).toEqual(requestOf({ recovery_code: ` ${RECOVERY} ` }));
   expect(linkNamed('Use the authenticator app').getAttribute('aria-disabled')).toBe('true');
+  expectWaiting(recoveryField(), true);
+});
+
+test('sign_in_073_the_field_of_the_code_stays_and_keeps_what_was_typed_where_the_api_refuses_another_field', async () => {
+  const { shell } = await resetShown();
+  shell.replies(RESET, MISSING, refusal(401, 'auth.invalid_reset_code'), { kind: 'waits' });
+  await resetAs();
+  await waitFor(() => expect(document.activeElement).toBe(appField()));
+
+  await userEvent.keyboard(`${CODE}{Enter}`);
+  await expectFieldRefused(resetCodeField, 'This code is wrong or has expired. Check it, or send another.');
+  expect(appField().value).toBe(CODE);
+
+  await userEvent.click(resetButton());
+  expectWaiting(appField(), true);
 });
 
 test('sign_in_073_a_wrong_code_of_either_kind_is_emptied_marked_and_said_and_the_next_press_takes_that_away', async () => {
@@ -160,6 +176,7 @@ test('sign_in_074_the_terms_are_accepted_once_the_api_asks_for_them_by_the_line_
 
   await userEvent.click(resetButton());
   expect(shell.requestsOf(RESET)[1]).toEqual(requestOf({ terms_version: '2027-01-15' }));
+  expectLinksDisabled(true);
 });
 
 test('sign_in_074_where_the_capabilities_name_no_terms_any_more_no_line_shows_and_none_is_accepted', async () => {

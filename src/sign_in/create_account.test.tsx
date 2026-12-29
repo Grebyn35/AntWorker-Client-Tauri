@@ -16,6 +16,7 @@ import {
   createButton,
   createShown,
   expectFieldRefused,
+  expectLinesKeptAtTyping,
   expectLinksDisabled,
   expectToWaitTwelveMinutes,
   linkNamed,
@@ -199,6 +200,7 @@ test('sign_in_064_an_address_in_use_says_so_under_its_field_and_the_next_press_t
   expect([nameField().value, emailField().value, passwordField().value]).toEqual([NAME, EMAIL, PASSWORD]);
   await expectAccessible(root);
 
+  await expectLinesKeptAtTyping(nameField(), emailField(), passwordField());
   await userEvent.click(createButton());
   expect(screen.queryByRole('alert')).toBeNull();
   expect(emailField().getAttribute('aria-invalid')).toBeNull();

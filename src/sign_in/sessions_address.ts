@@ -25,6 +25,7 @@ export function useSessionsAddress(): readonly [string, (address: string) => voi
   const of = held.kind === 'signed_in' ? held.session.id : null;
   const named = held.kind === 'signed_in' ? held.session.email_to_verify : null;
   if (held.kind === 'none' && learned !== NOTHING) {
+    // The address goes with the session of the person who signed out (ARCH-13), though nothing would show it.
     setLearned(NOTHING);
   } else if (of !== null && (learned.of !== of || (named !== null && learned.address !== named))) {
     setLearned({ of, address: named ?? '' });

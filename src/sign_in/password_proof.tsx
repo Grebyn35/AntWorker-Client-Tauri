@@ -8,6 +8,7 @@ import { type SendFailure, send, useWait, WaitLine } from '../shell';
 import { useHoldSession } from '../startup';
 import { asks } from './asks';
 import { CodeField, type CodeKind } from './code_field';
+import { useOnceShown } from './once_shown';
 import { PasswordField } from './password_field';
 import { say } from './words';
 
@@ -160,7 +161,14 @@ interface ByPasswordProps {
 
 /** The form of the proof: its line, its fields, its line of a wait or of a failure, and its buttons. */
 export function ByPassword({ proof, working, autoFocus, providers, failure }: ByPasswordProps) {
-  const { kind, until } = proof;
+  const { kind, until, passwordField } = proof;
+  // The form takes the place of still bars in a dialog that is open. A field's own `autoFocus` waits a while
+  // after a screen reader's press, until the dialog has taken focus itself, and then leaves it there.
+  useOnceShown(() => {
+    if (autoFocus) {
+      passwordField.current?.focus();
+    }
+  });
   const line =
     kind === 'none'
       ? say.enterPassword
@@ -179,8 +187,8 @@ export function ByPassword({ proof, working, autoFocus, providers, failure }: By
           onChange={proof.setPassword}
           isWaiting={isWaiting}
           error={proof.refused.password}
-          autoFocus={autoFocus}
-          inputRef={proof.passwordField}
+          autoFocus={false}
+          inputRef={passwordField}
         />
         {kind === 'none' ? null : (
           <CodeField

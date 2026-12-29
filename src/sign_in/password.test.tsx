@@ -15,6 +15,7 @@ import {
 } from '../../tests/window/controls';
 import { expectNoCopyAndNoCut } from '../../tests/window/copy';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { expectLinesKeptAtTyping } from '../../tests/window/new_account';
 import { expectAccessible, expectRightUnder, toastOf, tooltip } from '../../tests/window/page';
 import {
   CODE,
@@ -255,6 +256,7 @@ test('sign_in_005_the_next_sign_in_clears_what_the_api_refused', async () => {
     shell.replies('POST /v1/sessions', refused, { kind: 'waits' });
     await signInAs(userEvent);
     await screen.findAllByRole('alert');
+    await expectLinesKeptAtTyping(emailField(), passwordField());
 
     await typeAndPress(passwordField(), PASSWORD, () => screen.getByRole('button', { name: 'Sign in' }));
 

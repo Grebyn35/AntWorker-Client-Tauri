@@ -96,6 +96,16 @@ export async function expectFieldRefused(field: () => HTMLInputElement, line: st
   await waitFor(() => expect(document.activeElement).toBe(field()));
 }
 
+/** Types a letter into each of `fields`, and fails unless the lines of what the API refused all show on after it. */
+export async function expectLinesKeptAtTyping(...fields: HTMLInputElement[]): Promise<void> {
+  const lines = () => screen.getAllByRole('alert').map((alert) => alert.textContent);
+  const before = lines();
+  for (const field of fields) {
+    await userEvent.type(field, 'x');
+    expect(lines()).toEqual(before);
+  }
+}
+
 /** Fails unless `button` waits with the line of 12 minutes right under it. */
 export function expectToWaitTwelveMinutes(button: HTMLElement): void {
   expect(waitLine().textContent).toBe('Too many tries. Try again in 12 minutes.');

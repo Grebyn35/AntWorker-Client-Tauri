@@ -83,9 +83,9 @@ test('sign_in_090_a_recovery_code_goes_in_the_place_of_the_app_s_and_the_link_le
   await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
   expect(codeBoxes().value).toBe('');
   await userEvent.click(linkOf('Use a recovery code'));
-  await userEvent.type(recoveryField(), `${RECOVERY}{Enter}`);
+  await userEvent.type(recoveryField(), ` ${RECOVERY} {Enter}`);
 
-  expect(shell.requestsOf(PROVE_THROUGH)).toEqual([requestOf({ recovery_code: RECOVERY })]);
+  expect(shell.requestsOf(PROVE_THROUGH)).toEqual([requestOf({ recovery_code: ` ${RECOVERY} ` })]);
 });
 
 test('sign_in_090_where_the_api_asks_for_a_code_that_the_dialog_didnt_know_of_the_same_answer_goes_with_it', async () => {
@@ -107,7 +107,9 @@ test('sign_in_091_a_wrong_code_is_emptied_and_said_and_the_next_goes_with_the_sa
     await waitFor(() => expect(shell.requestsOf(PROVE_THROUGH)).toHaveLength(press));
     await expectCodeRefused(codeBoxes, WRONG_CODE);
   }
-  await userEvent.keyboard(`${CODE}{Enter}`);
+  await userEvent.keyboard(CODE);
+  expect(ofDialog(WRONG_CODE)).toBeDefined();
+  await userEvent.keyboard('{Enter}');
   expect(within(dialog()).queryByRole('alert')).toBeNull();
   expect(shell.requestsOf(PROVE_THROUGH)).toHaveLength(3);
 });
@@ -157,6 +159,7 @@ test('sign_in_092_a_page_that_gave_nothing_offers_the_provider_again_and_says_wh
   await userEvent.click(await throughButton());
   expect(within(dialog()).queryByText(NO_ANSWER)).toBeNull();
   await cancelled.pages.failed('refused');
+  expect(within(dialog()).queryByText(NO_ANSWER)).toBeNull();
   expectInOrder(await throughButton(), ofDialog(FAILED), cancelButton());
   await userEvent.click(await throughButton());
   expect(within(dialog()).queryByText(FAILED)).toBeNull();
@@ -193,6 +196,32 @@ test('sign_in_092_an_answer_of_the_page_that_proves_nothing_offers_the_provider_
   expect(await within(dialog()).findByText(REFUSED)).toBeDefined();
   expect(await throughButton()).toBeDefined();
   expect(within(dialog()).queryByLabelText('Code from your authenticator app')).toBeNull();
+});
+
+test('sign_in_090_the_code_boxes_show_for_the_next_page_too_where_a_recovery_code_went_with_the_last', async () => {
+  const { pages } = await codeAsked(refusal(403, 'auth.provider_proof_rejected'));
+  await userEvent.click(linkOf('Use a recovery code'));
+  await userEvent.type(recoveryField(), `${RECOVERY}{Enter}`);
+
+  await userEvent.click(await throughButton());
+  await pages.came();
+
+  await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
+});
+
+test('sign_in_092_while_the_capabilities_are_read_again_after_a_code_the_dialog_takes_no_press_and_no_esc', async () => {
+  const { shell, outcome } = await pageCame({
+    factors: factorsOf(true),
+    proofs: [refusal(404, 'auth.provider_not_found')],
+    reads: [read(withProviders), { kind: 'waits' }],
+  });
+  await userEvent.keyboard(`${CODE}{Enter}`);
+
+  await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2));
+  expectWorking(continueButton(), true);
+  expectDisabled(cancelButton(), true);
+  await userEvent.keyboard('{Escape}');
+  expect(outcome.ended).toBe(false);
 });
 
 test('sign_in_092_a_provider_that_the_api_doesnt_know_any_more_has_the_capabilities_read_again', async () => {
@@ -234,6 +263,15 @@ test('sign_in_093_too_many_tries_without_a_code_have_the_provider_s_button_wait_
   moveClock(720_000);
   expectNoWaitLine();
   expectWaiting(await throughButton(), false);
+});
+
+test('sign_in_093_too_many_tries_of_an_account_with_no_password_have_the_button_beside_cancel_wait', async () => {
+  await pageCame({ identities: identitiesOf(false, 'github'), proofs: [TOO_MANY] });
+
+  const button = await throughButton();
+  expect(waitLine().textContent).toMatch(/^Too many tries\. You can try again in \d+ minutes\.$/);
+  expectInOrder(waitLine(), cancelButton(), button);
+  expectWaiting(button, true);
 });
 
 test('sign_in_093_too_many_tries_with_a_code_have_continue_and_the_code_wait', async () => {

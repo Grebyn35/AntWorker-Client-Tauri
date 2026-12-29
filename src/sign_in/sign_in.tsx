@@ -43,7 +43,7 @@ function useSteps(address: string) {
   const signIn = useWait(email);
   const create = useWait(email);
   const forgot = useWait(email);
-  const reset = useWait(step.kind === 'reset' ? step.email : '');
+  const reset = useWait(email);
   const provider = useProviderSignIn({
     signedIn: hold,
     challenged: (challenge) => go({ kind: 'code', challenge }),

@@ -2,7 +2,7 @@
 // button of an account that has no password, the wait for the provider's page, and the code of the
 // account's authenticator app that goes with its answer.
 
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, type Ref, useEffect, useRef } from 'react';
 import { Button, Modal } from '../components';
 import type { SignInProvider } from '../contract';
 import { InTheBrowser, OpenAgain, ProviderIcon, WaitLine } from '../shell';
@@ -22,13 +22,13 @@ interface ByProviderProps {
 /** `Cancel`, which closes the dialog, but while a request is under way. */
 function Cancel({
   isDisabled = false,
-  autoFocus = false,
+  ref,
 }: {
   readonly isDisabled?: boolean;
-  readonly autoFocus?: boolean;
+  readonly ref?: Ref<HTMLButtonElement>;
 }) {
   return (
-    <Button slot="close" variant="secondary" isDisabled={isDisabled} autoFocus={autoFocus}>
+    <Button {...(ref === undefined ? {} : { ref })} slot="close" variant="secondary" isDisabled={isDisabled}>
       {say.cancel}
     </Button>
   );
@@ -69,7 +69,7 @@ export function ByProviderAlone({
           {failure}
         </Modal.Body>
         <Modal.Footer>
-          <Cancel autoFocus={only === undefined} />
+          <Cancel {...(only === undefined ? { ref: first } : {})} />
         </Modal.Footer>
       </>
     );
@@ -79,7 +79,7 @@ export function ByProviderAlone({
       <Modal.Body className="flex flex-col gap-4">
         <p className="type-body text-ink-2">{say.confirmThrough(only.name)}</p>
         {until === null ? null : <WaitLine until={until} words={say.tooManyTriesYouCan} />}
-        {line === null || until !== null ? null : <EndedLine {...line} />}
+        {line === null ? null : <EndedLine {...line} />}
         {failure}
       </Modal.Body>
       <Modal.Footer>
@@ -110,6 +110,8 @@ export function InBrowser({
   readonly failure: ReactNode;
 }) {
   const again = useRef<HTMLAnchorElement>(null);
+  // The link is the dialog's first control, to which React Aria too moves the focus that went with the button
+  // that was pressed: this has it there whatever stands before it, and whatever React Aria does.
   useEffect(() => again.current?.focus(), []);
   return (
     <>

@@ -52,6 +52,8 @@ interface Of {
   readonly proofs?: Reply[];
   readonly session?: SessionReply;
   readonly reads?: Reply[];
+  /** Whether a screen reader presses the control that sends the request, and not a pointer or a key. */
+  readonly byScreenReader?: boolean;
 }
 
 /**
@@ -66,6 +68,7 @@ export async function throughAsked({
   proofs = [{ kind: 'waits' }],
   session,
   reads = [read(withProviders)],
+  byScreenReader = false,
 }: Of = {}) {
   const drawn = await signedInShown(reads, session);
   drawn.shell.replies(OTHERS, PROOF, ENDED);
@@ -74,6 +77,10 @@ export async function throughAsked({
   drawn.shell.replies(PROVE_THROUGH, ...proofs);
   const pages = pagesOn(drawn.shell);
   const control = focusedControl();
+  if (byScreenReader) {
+    // A click that no pointer made, as a screen reader's.
+    control.click();
+  }
   const outcome = sendOthers();
   await dialogShown();
   return { ...drawn, pages, outcome, control };

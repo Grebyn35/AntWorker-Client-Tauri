@@ -9,6 +9,7 @@ import {
   createAs,
   createButton,
   createShown,
+  expectLinksDisabled,
   linkNamed,
   REGISTER,
   readTermsOf,
@@ -108,6 +109,15 @@ test('sign_in_083_the_line_under_sign_in_s_buttons_says_that_a_new_account_accep
   await userEvent.click(linkNamed('Terms of Service'));
 
   expect(shell.inputsOf('open_terms')).toEqual([{}]);
+});
+
+test('sign_in_083_the_link_of_the_terms_is_disabled_while_the_sign_in_is_under_way', async () => {
+  const { shell } = await signInShown(undefined, [read(withProvidersAndTerms)]);
+  shell.replies('POST /v1/sessions', { kind: 'waits' });
+
+  await signInAs(userEvent);
+
+  expectLinksDisabled(true);
 });
 
 test('sign_in_083_terms_that_changed_are_read_again_said_in_the_line_and_accepted_by_the_next_press', async () => {

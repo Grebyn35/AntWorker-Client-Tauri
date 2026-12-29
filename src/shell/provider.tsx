@@ -17,21 +17,21 @@ import {
 import { write } from './logger';
 import { say } from './words';
 
-/** An address of `http` in its parts: its host, and its port where it names one, before its path or its query. */
-const ADDRESS = /^http:\/\/([\d.]+|\[[^\]]*\])(?::(\d*))?(?:[/?][^#]*)?$/i;
+/** An address of `http` on a loopback address of IP: its host, and its port where it names one, before its path or its query. */
+const ADDRESS = /^http:\/\/(127(?:\.\d+){3}|\[::1\])(?::(\d*))?(?:[/?][^#]*)?$/i;
 
 /**
  * Whether `uri` is an address on which the shell can take an answer (SHELL-142): of `http`, on a loopback
  * address of IP, whose port isn't 0, with no name, no password and no fragment.
  */
 function isOfThisDevice(uri: string): boolean {
-  const [, host, port] = ADDRESS.exec(uri) ?? [];
-  if (host === undefined || !/^(127\.\d+\.\d+\.\d+|\[::1\])$/.test(host) || Number(port || 1) === 0) {
+  const address = ADDRESS.exec(uri);
+  if (address === null || Number(address[2] || 1) === 0) {
     return false;
   }
   try {
     // The host as its standard writes it, which holds each number of the address to its bounds.
-    return new URL(uri).hostname === host;
+    return new URL(uri).hostname === address[1];
   } catch {
     return false;
   }

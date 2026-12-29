@@ -46,6 +46,7 @@ import type { Reply } from '../../tests/window/shell';
 import {
   CODE,
   created,
+  expectCodeRefused,
   expectSixBoxes,
   PASSWORD,
   passwordRow,
@@ -289,9 +290,14 @@ test('sign_in_026_the_six_boxes_take_six_characters_and_no_seventh', async () =>
 });
 
 test('sign_in_026_the_links_show_the_field_of_a_recovery_code_and_the_boxes_again_and_focus_goes_to_the_field_that_shows', async () => {
-  await codeAsked([{ kind: 'waits' }]);
+  await codeAsked([refusal(403, 'auth.wrong_second_factor'), { kind: 'waits' }]);
+  await userEvent.keyboard(`${CODE}{Enter}`);
+  await expectCodeRefused(codeBoxes, WRONG_CODE);
+  await userEvent.keyboard('12');
 
   await userEvent.click(within(dialog()).getByRole('link', { name: 'Use a recovery code' }));
+  expect(recoveryField().value).toBe('');
+  expect(within(dialog()).queryByRole('alert')).toBeNull();
   expectLineInPlace(RECOVERY_LINE);
   expect(within(dialog()).queryByText(APP_LINE)).toBeNull();
   expect(recoveryField().placeholder).toBe('XXXX-XXXX-XXXX-XXXX-XXXX-XXXX');

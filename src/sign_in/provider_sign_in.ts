@@ -67,7 +67,6 @@ export function useProviderSignIn({ signedIn, challenged, inUse, termsChanged }:
     setBack(null);
     const said = lineOf(failure, name);
     if (refusedAs(failure, 'auth.email_in_use')) {
-      setFocusOn(null);
       inUse(name);
     } else if (said !== null) {
       setLine(said);

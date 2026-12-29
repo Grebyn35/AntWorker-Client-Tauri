@@ -15,6 +15,7 @@ import {
   ASK_FOR_A_CODE,
   ASKED,
   expectFieldRefused,
+  expectLinesKeptAtTyping,
   expectLinksDisabled,
   expectToWaitTwelveMinutes,
   IS_RESET,
@@ -55,6 +56,15 @@ async function answeredOnTheClock(reply: typeof IS_RESET | typeof TOO_MANY) {
   await resetAs(person);
   await act(async () => shell.answerWaiting(RESET, reply));
   return { shell, person };
+}
+
+/** Fails unless the toast `title`, which shows, leaves by itself after 4 seconds. */
+async function expectToLeaveAfterFourSeconds(title: string): Promise<void> {
+  moveClock(3_999);
+  expect(screen.queryByText(title)).not.toBeNull();
+  moveClock(1);
+  await act(async () => moveClock(1_000));
+  expect(screen.queryByText(title)).toBeNull();
 }
 
 /** Fails unless the fields hold what {@link resetAs} typed. */
@@ -104,9 +114,10 @@ test('sign_in_071_reset_password_sends_what_was_typed_by_a_press_and_by_enter_an
 
   const second = await resetShown();
   second.shell.replies(RESET, { kind: 'waits' });
-  await userEvent.type(resetCodeField(), ' k {Enter}');
+  await userEvent.type(resetCodeField(), ' k ');
+  await userEvent.type(newPasswordField(), ' p {Enter}');
   expect(second.shell.requestsOf(RESET)).toEqual([
-    { operation: RESET, body: { email: EMAIL, code: ' k ', password: '' } },
+    { operation: RESET, body: { email: EMAIL, code: ' k ', password: ' p ' } },
   ]);
 });
 
@@ -131,11 +142,7 @@ test('sign_in_071_once_the_password_is_reset_sign_in_shows_with_the_address_and_
   expect(emailField().value).toBe(EMAIL);
   expect(document.activeElement).toBe(passwordField());
   expect(within(toastOf('Password changed')).getByText('Sign in with the new password.')).toBeDefined();
-  moveClock(3_999);
-  expect(screen.queryByText('Password changed')).not.toBeNull();
-  moveClock(1);
-  await act(async () => moveClock(1_000));
-  expect(screen.queryByText('Password changed')).toBeNull();
+  await expectToLeaveAfterFourSeconds('Password changed');
 });
 
 test('sign_in_072_a_code_that_the_api_refuses_says_so_under_its_field_and_the_next_press_takes_that_away', async () => {
@@ -149,6 +156,7 @@ test('sign_in_072_a_code_that_the_api_refuses_says_so_under_its_field_and_the_ne
     expectKept();
     await expectAccessible(root);
 
+    await expectLinesKeptAtTyping(resetCodeField(), newPasswordField());
     await userEvent.click(resetButton());
     expect(screen.queryByRole('alert')).toBeNull();
     expect(resetCodeField().getAttribute('aria-invalid')).toBeNull();
@@ -166,7 +174,13 @@ test('sign_in_072_a_refused_password_says_so_in_the_place_of_its_line_and_after_
 
   await userEvent.click(resetButton());
   await expectFieldRefused(resetCodeField, WRONG);
-  expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([WRONG, GUESSED]);
+  const lines = () => screen.getAllByRole('alert').map((alert) => alert.textContent);
+  expect(lines()).toEqual([WRONG, GUESSED]);
+
+  shell.replies(ASK_FOR_A_CODE, ASKED);
+  await userEvent.click(linkNamed('Send another code'));
+  await waitFor(() => expect(toastOf('Check your email')).toBeDefined());
+  expect(lines()).toEqual([WRONG, GUESSED]);
 });
 
 test('sign_in_075_send_another_code_asks_for_one_for_the_same_address_and_says_so_and_the_fields_keep_what_they_hold', async () => {
@@ -191,6 +205,16 @@ test('sign_in_075_send_another_code_asks_for_one_for_the_same_address_and_says_s
   expect(within(toastOf('Check your email')).getByText(line)).toBeDefined();
   expectWaiting(linkNamed('Send another code'), false);
   expectKept();
+});
+
+test('sign_in_075_the_toast_of_another_code_leaves_by_itself', async () => {
+  const { shell } = await resetShown();
+  shell.replies(ASK_FOR_A_CODE, { kind: 'waits' });
+  await personWithClock().click(linkNamed('Send another code'));
+
+  await act(async () => shell.answerWaiting(ASK_FOR_A_CODE, ASKED));
+
+  await expectToLeaveAfterFourSeconds('Check your email');
 });
 
 test('sign_in_075_another_code_that_isnt_sent_shows_the_toast_that_names_it_also_after_too_many', async () => {

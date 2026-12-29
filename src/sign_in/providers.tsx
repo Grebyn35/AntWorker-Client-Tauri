@@ -80,7 +80,7 @@ export function Providers({ providers, until, line, focusOn, onPress, isDisabled
           </Button>
         ))}
         {until === null ? null : <WaitLine until={until} words={say.tooManyTries} />}
-        {line === null || until !== null ? null : <EndedLine {...line} />}
+        {line === null ? null : <EndedLine {...line} />}
       </div>
     </>
   );

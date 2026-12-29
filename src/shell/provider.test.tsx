@@ -22,7 +22,7 @@ import { InTheBrowser, OpenAgain, ProviderIcon, usableProviders, useProviderPage
 test('shell_147_a_provider_is_usable_where_a_client_lists_a_loopback_address_of_ip', () => {
   const usable = [
     'http://127.0.0.1:47123/callback',
-    'http://127.0.0.2:1',
+    'http://127.10.20.30:1',
     'http://[::1]:65535/a?b=c',
     'HTTP://127.0.0.1:47123/callback',
     'http://127.0.0.1/callback',
@@ -31,6 +31,7 @@ test('shell_147_a_provider_is_usable_where_a_client_lists_a_loopback_address_of_
   ];
   const others = [
     'https://127.0.0.1:47123/callback',
+    'xhttp://127.0.0.1:47123/callback',
     'http://127.0.0.1:0/callback',
     'http://me@127.0.0.1:47123/callback',
     'http://:secret@127.0.0.1:47123/callback',

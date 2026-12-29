@@ -2,9 +2,15 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
-import { expectDisabled, expectWaiting, focusComesBackTo } from '../../tests/window/controls';
+import { closedFading, expectDisabled, expectWaiting, focusComesBackTo } from '../../tests/window/controls';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible, expectInOrder, expectNoBars, expectStillBars } from '../../tests/window/page';
+import {
+  expectAccessible,
+  expectInOrder,
+  expectNoBars,
+  expectRightUnder,
+  expectStillBars,
+} from '../../tests/window/page';
 import {
   cancelButton,
   codeBoxes,
@@ -113,6 +119,20 @@ test('sign_in_087_an_account_with_a_password_and_providers_shows_those_under_it_
   await expectAccessible(root, true);
 });
 
+test('sign_in_087_focus_goes_where_it_starts_also_where_a_screen_reader_pressed_what_asks_for_the_proof', async () => {
+  for (const [identities, focused] of [
+    [identitiesOf(true, 'github'), passwordOf],
+    [identitiesOf(false, 'github'), () => within(dialog()).getByRole('button', { name: /^Continue with/ })],
+    [identitiesOf(false), cancelButton],
+  ] as const) {
+    await throughAsked({ identities, byScreenReader: true });
+    await waitFor(() => expectNoBars(dialog()));
+
+    await waitFor(() => expect(document.activeElement).toBe(focused()));
+    undrawAndRemoveStandInShell();
+  }
+});
+
 test('sign_in_087_an_account_with_a_password_alone_shows_no_provider', async () => {
   await throughAsked({ identities: identitiesOf(true) });
 
@@ -169,6 +189,28 @@ test('sign_in_088_the_dialog_waits_for_the_page_with_the_link_that_opens_it_agai
   shell.answer('open_provider_again', () => Promise.reject('not_opened'));
   await userEvent.click(again);
   expect(await within(dialog()).findByText("Couldn't open the browser again. Try again.")).toBeDefined();
+});
+
+test('sign_in_088_of_several_providers_the_one_that_was_pressed_opens_and_says_how_it_ended', async () => {
+  const { shell, pages } = await throughAsked({ identities: identitiesOf(false, 'github', 'google') });
+
+  await userEvent.click(await throughButton('Google'));
+  expect(shell.inputsOf('continue_with')).toMatchObject([{ provider: 'google' }]);
+  await pages.failed('cancelled');
+
+  const says = await within(dialog()).findByText('Confirming through Google was cancelled.');
+  expectRightUnder(says, await throughButton('Google'));
+  await waitFor(async () => expect(document.activeElement).toBe(await throughButton('Google')));
+});
+
+test('sign_in_088_an_answer_of_the_page_that_comes_while_the_dialog_fades_out_sends_nothing', async () => {
+  const { shell, pages } = await pageAsked();
+  const endTheFade = await closedFading(() => userEvent.keyboard('{Escape}'));
+
+  await pages.came();
+
+  expect(shell.requestsOf(PROVE_THROUGH)).toEqual([]);
+  await endTheFade();
 });
 
 test('sign_in_088_cancel_and_esc_give_the_page_and_the_action_up_and_focus_goes_back', async () => {

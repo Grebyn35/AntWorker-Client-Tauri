@@ -14,6 +14,7 @@ import {
   ASK_FOR_A_CODE,
   ASKED,
   expectFieldRefused,
+  expectLinesKeptAtTyping,
   expectLinksDisabled,
   expectToWaitTwelveMinutes,
   forgotShown,
@@ -84,6 +85,7 @@ test('sign_in_069_a_refused_address_says_so_under_its_field_and_the_next_press_t
   await expectFieldRefused(emailField, 'Enter a valid email address.');
   expect(emailField().value).toBe('owner');
 
+  await expectLinesKeptAtTyping(emailField());
   await userEvent.click(sendCodeButton());
   expect(screen.queryByRole('alert')).toBeNull();
   expect(emailField().getAttribute('aria-invalid')).toBeNull();
