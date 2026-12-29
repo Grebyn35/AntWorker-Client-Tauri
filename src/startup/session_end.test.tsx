@@ -179,6 +179,19 @@ test('startup_035_a_function_for_the_end_of_a_session_that_the_window_holds_no_m
   }
 });
 
+test('startup_035_a_part_that_stays_drawn_into_the_next_session_gives_a_function_for_the_end_of_that_one', async () => {
+  const shell = await asked([signedIn], next);
+  await sessionEnds(shell);
+  await presses('Give');
+  called = [];
+
+  await presses('Ask');
+  expect(called).toEqual([]);
+
+  await sessionEnds(shell);
+  expect(called).toEqual([1, 2]);
+});
+
 test('startup_035_a_function_that_a_part_gives_which_was_drawn_while_no_session_was_held_is_called_at_once', async () => {
   const shell = await asked([signedIn]);
   await sessionEnds(shell);
