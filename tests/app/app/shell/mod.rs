@@ -15,6 +15,8 @@ mod restart;
 mod theme;
 #[cfg(target_os = "linux")]
 mod transfers;
+#[cfg(windows)]
+mod typed;
 #[cfg(target_os = "linux")]
 mod window;
 #[cfg(target_os = "linux")]

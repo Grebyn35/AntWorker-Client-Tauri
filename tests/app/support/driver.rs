@@ -124,7 +124,7 @@ impl Driver {
             _said: said_dir,
         };
         let capabilities = json!({
-            "capabilities": { "alwaysMatch": { "tauri:options": { "application": app.program() } } },
+            "capabilities": { "alwaysMatch": { "tauri:options": app.driven() } },
         });
         // The last thing that went wrong, which says why where no session opens.
         let mut wrong = String::from("nothing answered");

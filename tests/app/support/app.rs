@@ -5,9 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
-use serde_json::Value;
-#[cfg(any(target_os = "linux", windows))]
-use serde_json::json;
+use serde_json::{Value, json};
 use test_support::{PROGRAM_BOUND, status_within};
 
 use crate::display::Display;
@@ -123,6 +121,9 @@ pub struct App {
     home: PathBuf,
     _own_home: Option<tempfile::TempDir>,
     pub(crate) env: Vec<(String, String)>,
+    /// The directory that a driver gives WebView2 for its files, where a test gives it one.
+    #[cfg(windows)]
+    webview_files: Option<PathBuf>,
 }
 
 impl App {
@@ -180,6 +181,8 @@ impl App {
                 home,
                 _own_home: Some(own),
                 env,
+                #[cfg(windows)]
+                webview_files: None,
             };
         }
         let variable = if cfg!(windows) {
@@ -196,6 +199,8 @@ impl App {
             home,
             _own_home: None,
             env: Vec::new(),
+            #[cfg(windows)]
+            webview_files: None,
         };
         // On these systems the log is in the system's own place, so a test starts from none.
         if app.log_file().exists() {
@@ -214,6 +219,28 @@ impl App {
         self.env.retain(|(held, _)| held != name);
         self.env.push((name.to_owned(), value.to_owned()));
         self
+    }
+
+    /// This app with `directory` for WebView2's files, which stay there once the app has ended: a
+    /// driver otherwise gives WebView2 a directory that it removes then.
+    #[cfg(windows)]
+    #[must_use]
+    pub fn with_webview_files_in(mut self, directory: &Path) -> Self {
+        self.webview_files = Some(directory.to_owned());
+        self
+    }
+
+    /// What a driver takes of this app: its program, and the directory of WebView2's files, where a test
+    /// gives one.
+    pub(crate) fn driven(&self) -> Value {
+        #[cfg(windows)]
+        if let Some(directory) = &self.webview_files {
+            return json!({
+                "application": self.program,
+                "webviewOptions": { "userDataFolder": directory },
+            });
+        }
+        json!({ "application": self.program })
     }
 
     /// The directory of the app's data, which holds its device store (SHELL-033).
