@@ -43,6 +43,8 @@ export interface ProvidersProps {
 interface Placed extends ProvidersProps {
   /** What the form holds of the focus of a button that goes, as where the capabilities list its provider no more (UI-10). */
   readonly focus: LostFocus;
+  /** The button of the first provider, where the form gives focus to it. */
+  readonly firstRef?: RefObject<HTMLButtonElement | null>;
   readonly isDisabled: boolean;
   /** Whether the rule stands over the buttons, as under a form that is the other way. */
   readonly hasRule?: boolean;
@@ -50,8 +52,8 @@ interface Placed extends ProvidersProps {
 
 /**
  * The rule under the form, and a button for each provider, with the line of the last attempt or of a wait
- * under them (SIGN_IN-078, SIGN_IN-081, SIGN_IN-082, SIGN_IN-087). It draws nothing where there is no
- * provider.
+ * under them (SIGN_IN-078, SIGN_IN-081, SIGN_IN-082, SIGN_IN-087). Where there is no provider, as where the
+ * capabilities list none any more, it draws the line of the last attempt alone.
  */
 export function Providers({
   providers,
@@ -60,13 +62,15 @@ export function Providers({
   focusOn,
   onPress,
   focus,
+  firstRef,
   isDisabled,
   hasRule = true,
 }: Placed) {
   const pressed = useRef<HTMLButtonElement>(null);
   useEffect(() => pressed.current?.focus(), []);
+  const ended = line === null ? null : <EndedLine {...line} />;
   if (providers.length === 0) {
-    return null;
+    return ended;
   }
   return (
     <>
@@ -78,11 +82,19 @@ export function Providers({
         </div>
       ) : null}
       <div className="flex flex-col gap-2">
-        {providers.map((provider) => (
+        {providers.map((provider, at) => (
           <ProviderButton
             key={provider.provider}
             provider={provider}
-            {...(provider.provider === focusOn ? { ref: pressed } : {})}
+            variant="secondary"
+            drawn={(button) => {
+              if (provider.provider === focusOn) {
+                pressed.current = button;
+              }
+              if (at === 0 && firstRef !== undefined) {
+                firstRef.current = button;
+              }
+            }}
             focus={focus}
             isDisabled={isDisabled}
             isWaiting={until !== null}
@@ -90,7 +102,7 @@ export function Providers({
           />
         ))}
         {until === null ? null : <WaitLine until={until} words={say.tooManyTries} />}
-        {line === null ? null : <EndedLine {...line} />}
+        {ended}
       </div>
     </>
   );
@@ -99,7 +111,9 @@ export function Providers({
 /** What the button of a provider takes. */
 interface ProviderButtonProps {
   readonly provider: SignInProvider;
-  readonly ref?: RefObject<HTMLButtonElement | null>;
+  readonly variant: 'primary' | 'secondary';
+  /** Takes the button as it is drawn, and `null` as it goes. */
+  readonly drawn: (button: HTMLButtonElement | null) => void;
   readonly focus: LostFocus;
   readonly isDisabled: boolean;
   readonly isWaiting: boolean;
@@ -107,16 +121,16 @@ interface ProviderButtonProps {
 }
 
 /** The button of a provider, which tells `focus` where it goes while it holds focus. */
-function ProviderButton({ provider, ref, focus, isDisabled, isWaiting, onPress }: ProviderButtonProps) {
-  const button = useLosesFocus(focus);
-  const both = (drawn: HTMLButtonElement | null): void => {
-    button.current = drawn;
-    if (ref !== undefined) {
-      ref.current = drawn;
-    }
-  };
+export function ProviderButton({ provider, drawn, focus, ...button }: ProviderButtonProps) {
+  const own = useLosesFocus(focus);
   return (
-    <Button ref={both} variant="secondary" isDisabled={isDisabled} isWaiting={isWaiting} onPress={onPress}>
+    <Button
+      ref={(shown: HTMLButtonElement | null) => {
+        own.current = shown;
+        drawn(shown);
+      }}
+      {...button}
+    >
       <ProviderIcon provider={provider} />
       {say.continueWith(provider.name)}
     </Button>

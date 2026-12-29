@@ -122,6 +122,7 @@ test('sign_in_027_field_errors_of_the_password_and_of_the_code_mark_both_and_foc
   expectRightUnder(within(dialog()).getByText(WRONG_CODE), codeBoxes());
   expect(passwordOf().getAttribute('aria-invalid')).toBe('true');
   expect(codeBoxes().getAttribute('aria-invalid')).toBe('true');
+  expect([passwordOf().value, codeBoxes().value]).toEqual([PASSWORD, '']);
   await waitFor(() => expect(document.activeElement).toBe(passwordOf()));
 });
 

@@ -194,6 +194,17 @@ test('sign_in_083_the_line_stays_on_sign_in_after_a_page_that_was_given_up_and_a
   expect(lineOf(CHANGED)).toBeDefined();
 });
 
+test('sign_in_083_the_line_of_sign_in_goes_with_another_screen_too', async () => {
+  await termsRefusedOn(signInAgainst);
+  await waitFor(() => expect(lineOf(CHANGED)).toBeDefined());
+
+  await userEvent.click(linkNamed('Create account'));
+  expect(lineOf('By creating an account you accept the Terms of Service.')).toBeDefined();
+  await userEvent.click(linkNamed('Sign in'));
+
+  expect(lineOf(ACCEPTS)).toBeDefined();
+});
+
 test('sign_in_083_the_line_stays_on_sign_in_where_the_next_page_leads_to_an_address_in_use', async () => {
   const { shell, pages } = await termsRefusedOn(signInAgainst);
   await waitFor(() => expect(lineOf(CHANGED)).toBeDefined());

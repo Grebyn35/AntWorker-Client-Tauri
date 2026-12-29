@@ -218,6 +218,7 @@ test('sign_in_088_of_several_providers_the_one_that_was_pressed_opens_and_says_h
   for (const [at, name] of ['Google', 'GitHub'].entries()) {
     await userEvent.click(await throughButton(name));
     expect(shell.inputsOf('continue_with')[at]).toMatchObject({ provider: name.toLowerCase() });
+    expect(ofDialog(`Waiting for ${name} in your browser.`)).toBeDefined();
     await pages.failed('cancelled');
 
     const says = await within(dialog()).findByText(`Confirming through ${name} was cancelled.`);

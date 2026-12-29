@@ -5,7 +5,18 @@ import { expect, test } from 'vitest';
 import { TOO_MANY } from '../../tests/window/answers';
 import { moveClock, personWithClock } from '../../tests/window/clock';
 import { expectNoWaitLine, expectWaiting } from '../../tests/window/controls';
-import { expectLinksDisabled, expectToWaitTwelveMinutes, linkNamed } from '../../tests/window/new_account';
+import {
+  ASK_FOR_A_CODE,
+  ASKED,
+  createAs,
+  createButton,
+  expectLinksDisabled,
+  expectToWaitTwelveMinutes,
+  linkNamed,
+  REGISTER,
+  resetButton,
+  sendCodeButton,
+} from '../../tests/window/new_account';
 import { expectInOrder } from '../../tests/window/page';
 import { EMAIL, emailField, passwordField, signInAs, signInShown } from '../../tests/window/sign_in';
 import { emailOff, read } from '../../tests/window/start';
@@ -35,6 +46,26 @@ test('sign_in_006_too_many_tries_has_the_button_wait_for_that_address_alone_also
   moveClock(720_000);
   expectNoWaitLine();
   expectWaiting(signInButton(), false);
+});
+
+test('sign_in_066_the_wait_of_create_account_is_no_other_buttons', async () => {
+  const { shell } = await signInShown();
+  shell.replies(REGISTER, TOO_MANY);
+  shell.replies(ASK_FOR_A_CODE, ASKED);
+  await userEvent.click(linkNamed('Create account'));
+  await createAs();
+  await waitFor(() => expectWaiting(createButton(), true));
+
+  await userEvent.click(linkNamed('Sign in'));
+  expectWaiting(signInButton(), false);
+  await userEvent.click(linkNamed('Forgot password?'));
+  expect(emailField().value).toBe(EMAIL);
+  expectNoWaitLine();
+  await userEvent.click(sendCodeButton());
+  await screen.findByRole('heading', { name: 'Reset password' });
+
+  expectNoWaitLine();
+  expectWaiting(resetButton(), false);
 });
 
 test('sign_in_058_forgot_password_shows_under_the_password_and_leads_there_with_the_address', async () => {

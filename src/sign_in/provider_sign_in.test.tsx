@@ -197,6 +197,20 @@ test('sign_in_081_a_page_that_ended_otherwise_shows_the_toast_that_names_the_pro
   }
 });
 
+test('sign_in_081_where_no_provider_is_left_the_line_says_so_under_the_form', async () => {
+  const { shell, pages } = await pressed([read(withProviders), read()]);
+  await act(async () => shell.send('feature_disabled', null));
+  await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2));
+
+  await pages.failed('unanswered');
+
+  const line = await screen.findByText(DID_NOT_ANSWER[0]);
+  expect(line.getAttribute('role')).toBe('alert');
+  expectInOrder(screen.getByRole('button', { name: 'Sign in' }), line, linkNamed('Create account'));
+  expect(screen.queryByRole('button', { name: /^Continue with/ })).toBeNull();
+  expect(screen.queryByText('or')).toBeNull();
+});
+
 test('sign_in_081_on_create_account_the_line_shows_under_its_own_buttons', async () => {
   const { shell } = await createShown([read(withProviders)]);
   const pages = pagesOn(shell);
@@ -220,10 +234,14 @@ test('sign_in_082_a_provider_that_doesnt_answer_the_api_or_gives_no_address_has_
 test('sign_in_082_a_provider_that_the_api_doesnt_know_any_more_goes_with_the_capabilities_read_again', async () => {
   const { shell } = await answeredWith(refusal(404, 'auth.provider_not_found'), [
     read(withProviders),
-    read({ ...withProviders, sign_in_providers: [GOOGLE] }),
+    { kind: 'waits' },
   ]);
 
   expect(within(toastOf("Couldn't continue with GitHub")).getByText(NOTHING_CHANGED)).toBeDefined();
+  expect(screen.getByText('Signing you in')).toBeDefined();
+  expect(screen.queryByRole('button', { name: /^Continue with/ })).toBeNull();
+  const left = read({ ...withProviders, sign_in_providers: [GOOGLE] });
+  await act(async () => shell.answerWaiting('GET /v1/capabilities', left));
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Continue with GitHub' })).toBeNull());
   expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeDefined();
   expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2);

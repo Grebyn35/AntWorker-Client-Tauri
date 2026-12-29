@@ -132,16 +132,21 @@ test('sign_in_073_a_wrong_code_of_either_kind_is_emptied_marked_and_said_and_the
 });
 
 test('sign_in_073_a_code_that_is_refused_with_another_field_is_marked_too_and_focus_goes_to_the_first', async () => {
-  const { shell } = await resetShown();
-  shell.replies(RESET, MISSING, fieldErrors('/second_factor_code', '/password'));
-  await resetAs();
-  await waitFor(() => expect(document.activeElement).toBe(appField()));
+  for (const [refused, field, line] of [
+    ['/password', newPasswordField, 'This password is too easy to guess. Choose another.'],
+    ['/code', resetCodeField, 'This code is wrong or has expired. Check it, or send another.'],
+  ] as const) {
+    const { shell } = await resetShown();
+    shell.replies(RESET, MISSING, fieldErrors('/second_factor_code', refused));
+    await resetAs();
+    await waitFor(() => expect(document.activeElement).toBe(appField()));
 
-  await userEvent.keyboard(`${CODE}{Enter}`);
+    await userEvent.keyboard(`${CODE}{Enter}`);
 
-  await expectFieldRefused(newPasswordField, 'This password is too easy to guess. Choose another.');
-  expect(screen.getByText(WRONG_APP).getAttribute('role')).toBe('alert');
-  expect(appField().value).toBe('');
+    await expectFieldRefused(field, line);
+    expect(screen.getByText(WRONG_APP).getAttribute('role')).toBe('alert');
+    expect(appField().value).toBe('');
+  }
 });
 
 test('sign_in_073_a_wrong_second_factor_where_no_field_showed_shows_the_app_s_field_so', async () => {

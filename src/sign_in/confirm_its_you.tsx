@@ -136,9 +136,7 @@ function Proof({ working, onWorking }: ProofProps) {
       />
     );
   } else {
-    // Drawn anew where the providers change, so that focus starts again: the control that held it can have gone.
-    const providers = ways.providers.map(({ provider }) => provider).join(' ');
-    proof = <ByProviderAlone key={providers} proof={byProvider} failure={line} providers={ways.providers} />;
+    proof = <ByProviderAlone proof={byProvider} failure={line} providers={ways.providers} />;
   }
   return (
     <>

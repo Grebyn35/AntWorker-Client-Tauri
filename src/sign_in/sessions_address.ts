@@ -15,9 +15,10 @@ const NOTHING: Learned = { of: null, address: '' };
 
 /**
  * What Sign in shows filled in as it is first drawn: the address of the account of the session that ended,
- * where the window learned it, and `''` where it didn't, or where the person signed out; and what takes the address of the
- * account of the session that the window holds, as the window's composition file learns it from the area
- * that reads the account (ARCH-12). A session that owes the proof of its address names it itself.
+ * where the window learned it, and `''` where it didn't, or where the person signed out; and what takes the
+ * address of the account of the session that the window holds, as the window's composition file learns it from
+ * the area that reads the account, and from the dialog that changes the address on Verify your email (ARCH-12).
+ * A session that owes the proof of its address names it itself.
  */
 export function useSessionsAddress(): readonly [string, (address: string) => void] {
   const held = useSession();

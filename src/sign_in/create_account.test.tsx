@@ -211,6 +211,21 @@ test('sign_in_063_the_line_says_so_also_where_the_session_was_read_again_before_
   expect(screen.getByText(`A 6-digit code was sent to ${EMAIL}. It lasts 10 minutes.`)).toBeDefined();
 });
 
+test('sign_in_063_a_registration_that_owed_no_proof_sent_no_code_also_where_the_session_owes_one_later', async () => {
+  const { shell } = await createShown([read(emailOff), read()]);
+  shell.replies(REGISTER, created);
+  await createAs();
+  await screen.findByText(`Signed in as ${USER}`);
+  shell.sessions({ kind: 'signed_in', session: owing.body });
+
+  await act(async () => shell.send('step_owed', null));
+
+  await screen.findByRole('heading', { name: 'Verify your email' });
+  expect(
+    screen.getByText(`Send a 6-digit code to ${EMAIL}, then enter it here. A code lasts 10 minutes.`),
+  ).toBeDefined();
+});
+
 /** The line of each field that the API refused, and the field. */
 const IN_USE = 'An account already uses this address. Sign in instead.';
 const GUESSED = 'This password is too easy to guess. Choose another.';

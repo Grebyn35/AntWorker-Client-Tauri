@@ -4,12 +4,12 @@
 import type { Session } from '../contract';
 import { useSession } from '../startup';
 
-/** The ID of the session that a registration with a password in this window began, or `null`. */
+/** The ID of the session of the registration with a password in this window that sent the first code, or `null`. */
 let registered: string | null = null;
 
-/** Notes that `session` is one that a registration began, whose first code is on its way where it owes the proof. */
+/** Notes `session`, which a registration began, where it owes the proof of its address: the API sent the first code then. */
 export function registeredWith(session: Session): void {
-  registered = session.id;
+  registered = session.email_verification_required ? session.id : null;
 }
 
 /**
@@ -20,7 +20,7 @@ export function forgetTheRegistration(): void {
   registered = null;
 }
 
-/** Whether a registration in this window began the session that the window holds (SIGN_IN-063). */
+/** Whether a registration in this window that sent the first code began the session that the window holds (SIGN_IN-063). */
 export function useIsOfRegistration(): boolean {
   const held = useSession();
   return held.kind === 'signed_in' && held.session.id === registered;

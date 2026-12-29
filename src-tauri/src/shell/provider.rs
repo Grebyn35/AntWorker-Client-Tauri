@@ -159,19 +159,22 @@ pub async fn continue_with<R: Runtime>(
         log.error("page.failed", &[("kind", kind.name())]);
         ProviderFailure::NotOpened
     })?;
-    // Held before the opener has taken it, so that a press of the link that opens it again meanwhile does so.
-    *attempts.page.lock().held() = Some(address.clone());
-    if opened(&address, &device, &log).await.is_err() {
-        *attempts.page.lock().held() = None;
-        return Err(ProviderFailure::NotOpened);
-    }
     let expected = Expected::new(way.path(), state);
     let page = written(&app.package_info().name, &page);
-    let ended = first(
-        answer(listener, expected, page),
-        device.wait(ANSWERED_WITHIN),
-        async { newest.changed().await.is_ok() },
-    )
+    // The opener can take a while, in which the person can press the link that opens the page again, or give the
+    // page up: the first opens it, and the second ends the attempt at once.
+    *attempts.page.lock().held() = Some(address.clone());
+    let answered = async {
+        opened(&address, &device, &log)
+            .await
+            .map_err(|_| Failed::ToOpen)?;
+        answer(listener, expected, page)
+            .await
+            .map_err(Failed::ToListen)
+    };
+    let ended = first(answered, device.wait(ANSWERED_WITHIN), async {
+        newest.changed().await.is_ok()
+    })
     .await;
     *attempts.page.lock().held() = None;
     let (how, ended) = match ended {
@@ -191,8 +194,9 @@ pub async fn continue_with<R: Runtime>(
                 Answered::Refused => ("refused", Err(ProviderFailure::Refused)),
             }
         }
-        Ended::Answered(Err(kind)) => {
-            // The one line of this failure (CODE-21).
+        // The opener's line is written, and the listener's is the one of its failure (CODE-21).
+        Ended::Answered(Err(Failed::ToOpen)) => return Err(ProviderFailure::NotOpened),
+        Ended::Answered(Err(Failed::ToListen(kind))) => {
             log.error("provider.not_listening", &[("kind", kind.name())]);
             return Err(ProviderFailure::NotListening);
         }
@@ -250,10 +254,18 @@ async fn listening(ways: Vec<Way>) -> Result<(Way, TcpListener), FailureKind> {
     Err(failure)
 }
 
+/// Why an attempt whose listener listens gets no answer.
+enum Failed {
+    /// The system's opener didn't take the page, of which the log has a line.
+    ToOpen,
+    /// The system lets the listener take no more connections.
+    ToListen(FailureKind),
+}
+
 /// What ended the wait for a provider's answer.
 enum Ended {
-    /// The provider sent the person back, or the shell can listen no more.
-    Answered(Result<Answered, FailureKind>),
+    /// The provider sent the person back, or the attempt failed.
+    Answered(Result<Answered, Failed>),
     /// The time of the wait passed.
     Waited,
     /// The window gave the attempt up, or began another.
@@ -263,7 +275,7 @@ enum Ended {
 /// Completes as the first of the three does: an attempt that was given up is so, whatever came at once
 /// with that.
 async fn first(
-    answered: impl Future<Output = Result<Answered, FailureKind>>,
+    answered: impl Future<Output = Result<Answered, Failed>>,
     waited: impl Future<Output = ()>,
     given_up: impl Future<Output = bool>,
 ) -> Ended {

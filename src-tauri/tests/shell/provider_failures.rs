@@ -1,7 +1,7 @@
 //! An attempt to sign in through a provider that asks it nothing, and the page that opens once more.
 
 use std::net::TcpListener;
-use std::thread;
+use std::thread::{self, JoinHandle};
 
 use serde_json::{Value, json};
 
@@ -119,16 +119,31 @@ fn shell_145_the_page_that_waits_opens_once_more_and_its_answer_is_taken() {
     assert!(attempt.ended().is_ok());
 }
 
-#[test]
-fn shell_145_the_page_opens_once_more_also_while_the_opener_takes_it() {
-    let started = started();
+/// Has the window ask for a page whose opener the test holds, and waits until the opener has it: gives the port
+/// on which the shell listens, the page's address, and the thread that waits for the end of the command.
+fn held_by_the_opener(started: &Started) -> (u16, String, JoinHandle<Result<Value, Value>>) {
     let port = free_port();
-    list_providers(&started, &[provider(ENDPOINT, &[back_on(port)])]);
+    list_providers(started, &[provider(ENDPOINT, &[back_on(port)])]);
     started.device.hold_opens();
-    let ends = continue_aside(&started, asks("Back", "Close"));
+    let ends = continue_aside(started, asks("Back", "Close"));
     let page = wait_for("the opener has the page", || {
         started.device.opened().first().cloned()
     });
+    (port, page, ends)
+}
+
+/// Has the window give the page up, and fails unless the attempt whose command `ends` gives ends so.
+fn given_up(started: &Started, ends: JoinHandle<Result<Value, Value>>) {
+    started
+        .command("give_up_provider", json!({}))
+        .expect("the shell takes it");
+    assert_eq!(joined("the attempt ends", ends), Err(json!("given_up")));
+}
+
+#[test]
+fn shell_145_the_page_opens_once_more_also_while_the_opener_takes_it() {
+    let started = started();
+    let (_, page, ends) = held_by_the_opener(&started);
 
     let window = started.window();
     let again =
@@ -140,10 +155,23 @@ fn shell_145_the_page_opens_once_more_also_while_the_opener_takes_it() {
     started.device.let_an_open_go();
 
     assert_eq!(joined("the page opens once more", again), Ok(json!(null)));
-    started
-        .command("give_up_provider", json!({}))
-        .expect("the shell takes it");
-    assert_eq!(joined("the attempt ends", ends), Err(json!("given_up")));
+    given_up(&started, ends);
+}
+
+#[test]
+fn shell_143_a_page_that_is_given_up_while_the_opener_takes_it_ends_at_once_and_opens_no_more() {
+    let started = started();
+    let (port, _, ends) = held_by_the_opener(&started);
+
+    given_up(&started, ends);
+
+    wait_until_nothing_listens(port);
+    assert_eq!(
+        started.command("open_provider_again", json!({})),
+        Err(json!("no_page"))
+    );
+    assert_eq!(started.device.opened().len(), 1);
+    started.device.let_an_open_go();
 }
 
 #[test]
@@ -170,4 +198,12 @@ fn shell_145_where_no_page_waits_none_opens_again_and_the_log_says_so() {
     }
     assert_eq!(started.device.opened().len(), 1);
     assert!(lines_so_far(&started, "page.failed").is_empty());
+
+    // Nor is there one after a page that didn't open, which the opener would say is `not_opened`.
+    started.device.fail_opens();
+    assert_eq!(refused(&started), Err(json!("not_opened")));
+    assert_eq!(
+        started.command("open_provider_again", json!({})),
+        Err(json!("no_page"))
+    );
 }

@@ -1,5 +1,7 @@
 //! The listener that takes a provider's answer: which request it takes, and until when it listens.
 
+use std::io::Write as _;
+
 use serde_json::json;
 
 use crate::support::providers::{
@@ -95,6 +97,14 @@ fn shell_143_a_head_of_16_kib_and_one_of_100_headers_are_read_and_no_longer_one(
     for closed in [of_bytes(16 * 1024 + 1), of_headers(101)] {
         assert_eq!(exchanged(connected(port), &closed), "");
     }
+    // One byte by itself first, so that the rest comes in other parts.
+    let long = of_bytes(16 * 1024 + 1);
+    let mut in_parts = connected(port);
+    in_parts
+        .write_all(&long.as_bytes()[..1])
+        .expect("the shell takes it");
+    assert!(got(port, "/").starts_with("HTTP/1.1 404 "));
+    assert_eq!(exchanged(in_parts, &long[1..]), "");
     got(
         port,
         &format!("/callback?code=C1&state={}", attempt.state()),
@@ -104,8 +114,6 @@ fn shell_143_a_head_of_16_kib_and_one_of_100_headers_are_read_and_no_longer_one(
 
 #[test]
 fn shell_143_a_request_that_comes_in_parts_beside_connections_that_bring_none_is_taken() {
-    use std::io::Write as _;
-
     let started = started();
     let (port, attempt) = begun_on_a_port(&started);
     let idle: Vec<_> = (0..31).map(|_| connected(port)).collect();

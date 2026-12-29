@@ -5,10 +5,11 @@
 import { type ReactNode, type Ref, useEffect, useRef, useState } from 'react';
 import { Button, Modal } from '../components';
 import type { SignInProvider } from '../contract';
-import { FailureLine, InTheBrowser, OpenAgain, ProviderIcon, useLostFocus, WaitLine } from '../shell';
+import { FailureLine, InTheBrowser, OpenAgain, useLostFocus, WaitLine } from '../shell';
 import { CodeField } from './code_field';
+import { useOnceShown } from './once_shown';
 import type { useProviderProof } from './provider_proof';
-import { EndedLine, Providers } from './providers';
+import { EndedLine, ProviderButton, Providers } from './providers';
 import { say } from './words';
 
 /** What each part takes: the proof, whether its request is under way, and the line of a failure. */
@@ -46,10 +47,17 @@ export function ByProviderAlone({
 }: Omit<ByProviderProps, 'working'> & { readonly providers: readonly SignInProvider[] }) {
   const { until, line, open } = proof;
   const [only, ...others] = providers;
-  const first = useRef<HTMLButtonElement>(null);
-  const focus = useLostFocus();
-  useEffect(() => first.current?.focus(), []);
-  if (only === undefined || others.length > 0) {
+  const isOneOfSeveral = others.length > 0;
+  /** The control where focus starts: the first provider's button, or `Cancel` where there is none. */
+  const start = useRef<HTMLButtonElement>(null);
+  // A provider's button can go while it holds focus, as once the capabilities list the provider no more.
+  const focus = useLostFocus(() => start.current?.focus());
+  useOnceShown(() => {
+    if (!isOneOfSeveral) {
+      start.current?.focus();
+    }
+  });
+  if (only === undefined || isOneOfSeveral) {
     return (
       <>
         <Modal.Body className="flex flex-col gap-4">
@@ -65,13 +73,14 @@ export function ByProviderAlone({
             }
             onPress={open}
             focus={focus}
+            firstRef={start}
             isDisabled={false}
             hasRule={false}
           />
           {failure}
         </Modal.Body>
         <Modal.Footer>
-          <Cancel {...(only === undefined ? { ref: first } : {})} />
+          <Cancel {...(only === undefined ? { ref: start } : {})} />
         </Modal.Footer>
       </>
     );
@@ -86,10 +95,17 @@ export function ByProviderAlone({
       </Modal.Body>
       <Modal.Footer>
         <Cancel />
-        <Button ref={first} variant="primary" isWaiting={until !== null} onPress={() => open(only)}>
-          <ProviderIcon provider={only} />
-          {say.continueWith(only.name)}
-        </Button>
+        <ProviderButton
+          provider={only}
+          variant="primary"
+          drawn={(button) => {
+            start.current = button;
+          }}
+          focus={focus}
+          isDisabled={false}
+          isWaiting={until !== null}
+          onPress={() => open(only)}
+        />
       </Modal.Footer>
     </>
   );

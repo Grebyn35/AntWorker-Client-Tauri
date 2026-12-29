@@ -21,6 +21,7 @@ import {
 } from '../../tests/window/start';
 import { shellOfTheWindow, startTheWindow } from '../../tests/window/window';
 import { accountControlShown, menuSignOut } from '../../tests/window/window_frame';
+import { accountReadWith, userUpdated } from '../../tests/window/window_frame_reads';
 
 /** The address of the account that the window's frame's areas read. */
 const ADDRESS = 'owner@example.com';
@@ -40,6 +41,21 @@ test('sign_in_060_after_a_session_that_ended_elsewhere_the_address_that_profile_
 
   expect(emailField().value).toBe(ADDRESS);
   await waitFor(() => expect(document.activeElement).toBe(passwordField()));
+});
+
+test('sign_in_060_the_address_that_profile_read_last_is_filled_in', async () => {
+  const shell = shellOfTheWindow(read(), signedIn);
+  await startTheWindow();
+  await accountControlShown();
+  shell.replies('GET /v1/users/me', accountReadWith({ email: 'olivia@example.com' }));
+  await act(() => shell.frame(userUpdated));
+  await waitFor(() => expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(2));
+  await settled();
+
+  await act(() => shell.send('session_ended', null));
+  await screen.findByText(SIGNED_OUT);
+
+  expect(emailField().value).toBe('olivia@example.com');
 });
 
 test('sign_in_060_after_a_session_that_began_in_this_window_the_address_is_filled_in_too', async () => {

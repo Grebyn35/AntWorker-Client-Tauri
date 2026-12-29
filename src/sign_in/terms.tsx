@@ -24,7 +24,7 @@ interface TermsLineProps {
   readonly isDisabled: boolean;
 }
 
-/** The line that says what accepts the terms of service, whose link opens them (SIGN_IN-061, SIGN_IN-074). */
+/** The line that says what accepts the terms of service, whose link opens them (SIGN_IN-061, SIGN_IN-074, SIGN_IN-083). */
 export function TermsLine({ line, isStatus, isStrong = false, isDisabled }: TermsLineProps) {
   return (
     <p
