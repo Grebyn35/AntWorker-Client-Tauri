@@ -1,0 +1,68 @@
+// What the window tests of `security`'s two dialogs of a password share (TEST-07): each dialog opened on the
+// page Security, its fields, and the typing in them.
+
+import { waitFor } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { expect } from 'vitest';
+import {
+  ADD_PASSWORD,
+  BY_GITHUB,
+  BY_PASSWORD,
+  CHANGE_PASSWORD,
+  dialog,
+  factorsRead,
+  NO_APP,
+  presses,
+  securityShown,
+  waysRead,
+} from './security';
+import type { Reply, StandInShell } from './shell';
+import { labeledInput } from './sign_in';
+
+/** The titles of the two dialogs. */
+export const CHANGE = 'Change password';
+export const ADD = 'Add a password';
+
+/** What the tests type. */
+export const OLD = 'the old password';
+export const NEW = 'a longer new password';
+
+/** The fields of the dialog that changes the password. */
+export const currentField = (): HTMLInputElement => labeledInput('Current password', dialog(CHANGE));
+export const newField = (): HTMLInputElement => labeledInput('New password', dialog(CHANGE));
+export const codeBoxes = (): HTMLInputElement =>
+  labeledInput('Code from your authenticator app', dialog(CHANGE));
+export const recoveryField = (): HTMLInputElement => labeledInput('Recovery code', dialog(CHANGE));
+
+/** The field of the dialog that adds one. */
+export const addedField = (): HTMLInputElement => labeledInput('Password', dialog(ADD));
+
+/** Opens the dialog that changes the password of an account whose second factors are `factors`, on a stand-in that answers it `replies`. */
+export async function changing(replies: readonly Reply[] = [], factors = NO_APP): Promise<StandInShell> {
+  const shell = await securityShown({ factors: [factorsRead(factors)] });
+  shell.replies(CHANGE_PASSWORD, ...replies);
+  await presses(CHANGE);
+  await waitFor(() => expect(document.activeElement).toBe(currentField()));
+  return shell;
+}
+
+/** Types {@link OLD} and {@link NEW}, or `next`, in the dialog's two fields, and `code` in that of a code, where it is given. */
+export async function typesPasswords(next = NEW, code?: string): Promise<void> {
+  await userEvent.type(currentField(), OLD);
+  await userEvent.type(newField(), next);
+  if (code !== undefined) {
+    await userEvent.type(codeBoxes(), code);
+  }
+}
+
+/** Opens the dialog that adds a password to an account of GitHub, or of `ways`, on a stand-in that answers it `replies`. */
+export async function adding(replies: readonly Reply[] = [], ways = BY_GITHUB): Promise<StandInShell> {
+  const shell = await securityShown({ ways: [waysRead(ways), { kind: 'waits' }] });
+  shell.replies(ADD_PASSWORD, ...replies);
+  await presses('Add password');
+  await waitFor(() => expect(document.activeElement).toBe(addedField()));
+  return shell;
+}
+
+/** The answer of 200 that gives the account with its password. */
+export const ADDED = waysRead({ password: BY_PASSWORD.password, providers: BY_GITHUB.providers });

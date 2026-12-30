@@ -1,18 +1,28 @@
 // The field of a password, with the button that shows what it holds, which Sign in, Create account,
-// Reset password and Confirm it's you each draw (SIGN_IN-002).
+// Reset password and Confirm it's you each draw (SIGN_IN-002), and `security`'s two dialogs of a password.
 
 import { type Ref, useState } from 'react';
 import { Button, Description, FieldError, Icons, InputGroup, Label, TextField, Tooltip } from '../components';
 import { NO_COPY } from './no_copy';
 import { say } from './words';
 
+/**
+ * Which password the field takes: `held`, the one that the person has, or `current`, the same beside a new
+ * one, and `chosen`, one that they choose where they have none, or `new`, one in the place of another.
+ */
+type PasswordKind = 'held' | 'current' | 'chosen' | 'new';
+
+/** How the label names the password of each kind, and whether the person chooses it here, under which a line says how long one is. */
+const KINDS: Readonly<Record<PasswordKind, { readonly label: string; readonly isChosen: boolean }>> = {
+  held: { label: say.password, isChosen: false },
+  current: { label: say.currentPassword, isChosen: false },
+  chosen: { label: say.password, isChosen: true },
+  new: { label: say.newPassword, isChosen: true },
+};
+
 /** What the field takes. */
 interface PasswordFieldProps {
-  /**
-   * How the label names a password that the person chooses here, `Password` or `New password`, under which
-   * a line says how long one is. Left out where they give the one that they have.
-   */
-  readonly chosen?: 'password' | 'new_password';
+  readonly kind: PasswordKind;
   readonly value: string;
   readonly onChange: (value: string) => void;
   /** Whether the field waits and its button is disabled, as while a request is under way. */
@@ -26,12 +36,12 @@ interface PasswordFieldProps {
 }
 
 /**
- * The field `Password`, or `New password` where it is `chosen` so, which hides what it holds until a press of `Show password`, the next of
- * which hides it again, and which gives no copy and no cut of it (SIGN_IN-002). One that the person
- * chooses says under it how long a password is, until the API refuses it (SIGN_IN-061, SIGN_IN-070).
+ * The field of a password, named by its `kind`, which hides what it holds until a press of `Show password`,
+ * the next of which hides it again, and which gives no copy and no cut of it (SIGN_IN-002). One that the
+ * person chooses says under it how long a password is, until the API refuses it (SIGN_IN-061, SIGN_IN-070).
  */
 export function PasswordField({
-  chosen,
+  kind,
   value,
   onChange,
   isWaiting,
@@ -40,10 +50,11 @@ export function PasswordField({
   inputRef,
 }: PasswordFieldProps) {
   const [shown, setShown] = useState(false);
+  const { label, isChosen } = KINDS[kind];
   return (
     <TextField
       name="password"
-      purpose={chosen === undefined ? 'current-password' : 'new-password'}
+      purpose={isChosen ? 'new-password' : 'current-password'}
       type={shown ? 'text' : 'password'}
       value={value}
       onChange={onChange}
@@ -52,7 +63,7 @@ export function PasswordField({
       validationBehavior="aria"
       autoFocus={autoFocus}
     >
-      <Label>{chosen === 'new_password' ? say.newPassword : say.password}</Label>
+      <Label>{label}</Label>
       <InputGroup>
         <InputGroup.Input
           ref={inputRef}
@@ -75,7 +86,7 @@ export function PasswordField({
           </Tooltip>
         </InputGroup.Suffix>
       </InputGroup>
-      {chosen === undefined || error !== null ? null : <Description>{say.atLeast8}</Description>}
+      {isChosen && error === null ? <Description>{say.atLeast8}</Description> : null}
       {error === null ? null : <FieldError>{error}</FieldError>}
     </TextField>
   );

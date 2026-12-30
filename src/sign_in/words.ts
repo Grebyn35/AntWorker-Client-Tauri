@@ -67,6 +67,7 @@ export const say = words({
       `If an account uses ${email}, a code is on its way. It works once, for 10 minutes.`,
     codeFromEmail: 'Code from the email',
     resetCodeForm: 'XXXX XXXX XXXX XXXX',
+    currentPassword: 'Current password',
     newPassword: 'New password',
     wrongResetCode: 'This code is wrong or has expired. Check it, or send another.',
     authenticatorCode: 'Authenticator code',

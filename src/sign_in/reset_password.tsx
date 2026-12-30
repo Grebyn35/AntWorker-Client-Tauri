@@ -78,7 +78,7 @@ function Fields({ reset }: { readonly reset: ReturnType<typeof useReset> }): Rea
         {code.error === null ? null : <FieldError>{code.error}</FieldError>}
       </TextField>
       <PasswordField
-        chosen="new_password"
+        kind="new"
         value={password.typed}
         onChange={password.type}
         isWaiting={isWaiting}

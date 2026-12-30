@@ -105,11 +105,13 @@ function onceGone(dialog: Element, then: () => void): () => void {
 }
 
 /**
- * The ref of a button that is drawn and goes with the component that calls this: it tells `focus`
- * where the button goes while it holds focus.
+ * The ref of a button, or of a link, that is drawn and goes with the component that calls this: it tells
+ * `focus` where the control goes while it holds focus.
  */
-export function useLosesFocus({ lose }: LostFocus): RefObject<HTMLButtonElement | null> {
-  const button = useRef<HTMLButtonElement>(null);
+export function useLosesFocus<Control extends HTMLElement = HTMLButtonElement>({
+  lose,
+}: LostFocus): RefObject<Control | null> {
+  const button = useRef<Control>(null);
   useLayoutEffect(() => {
     const drawn = button.current;
     // React cleans up before it takes the button from the page, which is when the button still holds focus.

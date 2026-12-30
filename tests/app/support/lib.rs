@@ -1,6 +1,6 @@
 //! What the app tests share (TEST-07): the built app and where it keeps its log, the processes that
 //! run a program, the app as `just dev` runs it, the driver that reads and presses in its window,
-//! Sign in, a provider that a person signs in through with their browser, the window's frame and the pages Files, Profile and Your files in that window, the app in each theme
+//! Sign in, a provider that a person signs in through with their browser, the window's frame and the pages Files, Profile, Security, Devices and Your files in that window, the app in each theme
 //! that its device store can keep, the display that it opens the window on, and the desktop whose setting of
 //! light or dark it reads.
 
@@ -19,6 +19,8 @@ mod processes;
 mod profile;
 #[cfg(target_os = "linux")]
 mod provider;
+#[cfg(target_os = "linux")]
+mod security;
 mod sign_in;
 #[cfg(any(target_os = "linux", windows))]
 mod theme;
@@ -47,9 +49,15 @@ pub use profile::photo_chosen;
 pub use profile::{account, new_address_typed, profile_shown};
 #[cfg(target_os = "linux")]
 pub use provider::{Person, Provider};
+#[cfg(target_os = "linux")]
+pub use security::{
+    devices_shown, identities, second_factors, security_opened, session, three_devices,
+};
 pub use sign_in::{PASSWORD, SignIn, challenge, held_failure, offering, signed_in, too_many};
 #[cfg(any(target_os = "linux", windows))]
 pub use theme::in_each_theme;
-pub use window_frame::{account_opened, framed, members_shown, page, three_members, workspace};
+pub use window_frame::{
+    account_opened, framed, framed_offering, members_shown, page, three_members, workspace,
+};
 pub use workspace_files::{CONTENT, UPLOAD, file, files_shown, four_files};
 pub use your_files::{three_own_files, your_files_shown};

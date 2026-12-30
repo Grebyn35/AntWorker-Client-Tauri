@@ -169,6 +169,28 @@ test('test_04_a_page_of_a_workspaces_files_that_holds_one_of_another_is_refused'
   expect(why).toContain('logo.png is a file of another workspace');
 });
 
+test('test_04_a_page_of_a_persons_sessions_that_its_request_cant_get_is_refused', async () => {
+  const all = { operation: 'GET /v1/users/me/sessions' } as const;
+  const began = (day: number, deviceName: string | null) => ({
+    id: `1a2b3c4d-00${day}-4e5f-8a6b-7c8d9e0f1a2b`,
+    created_at: `2026-11-${day}T10:00:00Z`,
+    access_token_expires_at: '2026-12-11T10:00:00Z',
+    refresh_token_expires_at: '2026-12-11T10:00:00Z',
+    expires_at: '2026-12-11T10:00:00Z',
+    authenticated_at: '2026-12-03T10:00:00Z',
+    current: false,
+    device_id: null,
+    device_name: deviceName,
+    provider: null,
+  });
+  const [later, earlier] = [began(28, 'Office iMac'), began(14, null)];
+  const macs = { ...all, query: { search: 'imac' } };
+
+  expect([await whyRefused(all, later, earlier), await whyRefused(macs, later)]).toEqual([null, null]);
+  expect(await whyRefused(all, earlier, later)).toContain('Office iMac came after the one above');
+  expect(await whyRefused(macs, earlier)).toContain("doesn't contain the search");
+});
+
 test('test_04_a_page_of_a_workspaces_members_that_its_request_cant_get_is_refused', async () => {
   const checked = async (query: { readonly search?: string; readonly role?: 'admin' | 'member' }) => {
     const shell = new StandInShell();

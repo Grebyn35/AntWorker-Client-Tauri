@@ -5,13 +5,13 @@
 // `DELETE /v1/users/me/sessions/current`. The recovery codes that the confirmation answers are
 // `recovery_codes.tsx`'s.
 
-import { type FormEvent, type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
-import { Button, Label, Link, QrCode, Skeleton } from '../components';
+import { type FormEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
+import { Button, Link, Skeleton } from '../components';
 import type { SetupResponse } from '../contract';
 import {
-  CopyButton,
   FailureNote,
   Panel,
+  refusedAs,
   type SendFailure,
   send,
   toastFailure,
@@ -20,8 +20,7 @@ import {
   WaitLine,
 } from '../shell';
 import { useHoldSession } from '../startup';
-import { CodeBoxes } from './code_boxes';
-import { useNoCopy } from './no_copy';
+import { refusesTheCode, SetupCode, SetupToScan } from './authenticator';
 import { useOnceShown } from './once_shown';
 import { RecoveryCodes } from './recovery_codes';
 import { signOut } from './sign_out';
@@ -49,19 +48,9 @@ type Working = 'start_again' | 'turn_on' | 'sign_out' | null;
 /** Where focus goes once the screen has drawn what it shows: a new object for each move. */
 type FocusTo = { readonly to: 'boxes' | 'start_again' } | null;
 
-/** Whether `failure` refuses the code that was typed (SIGN_IN-040). */
-const wrongCode = (failure: SendFailure): boolean =>
-  failure.kind === 'refusal' &&
-  (failure.code === 'auth.wrong_code' ||
-    (failure.code === 'request.invalid_fields' &&
-      (failure.errors ?? []).some((error) => error.field === '/code')));
-
 /** Whether `failure` ends a start that the person gave up in Confirm it's you (SIGN_IN-044). */
 const givenUp = (failure: SendFailure): boolean =>
   failure.kind === 'answered' && failure.code === 'request.reauthentication_required';
-
-/** The key, in groups of 4 characters, as the board writes it. */
-const grouped = (secret: string): string => secret.match(/.{1,4}/gu)?.join(' ') ?? '';
 
 /** What Set up authenticator takes. */
 interface SetUpAuthenticatorProps {
@@ -178,11 +167,11 @@ function useSetup(onTurnedOn: (codes: readonly string[]) => void) {
     );
   };
   const failedTurnOn = (failure: SendFailure): void => {
-    if (wrongCode(failure)) {
+    if (refusesTheCode(failure)) {
       setWrong(true);
       setCode('');
       setFocusTo({ to: 'boxes' });
-    } else if (failure.kind === 'refusal' && failure.code === 'auth.setup_expired') {
+    } else if (refusedAs(failure, 'auth.setup_expired')) {
       setShown({ kind: 'ran_out' });
       setFocusTo({ to: 'start_again' });
     } else if (!turnOnWaitsOn(failure)) {
@@ -321,45 +310,24 @@ function StartAgain({
 }
 
 /**
- * The setup to scan, `answered`: the line, the QR code of its `uri`, its key, `Copy key`, the code
- * boxes, which take focus, and `Turn on` (SIGN_IN-034 to SIGN_IN-036, SIGN_IN-040, SIGN_IN-045).
- * The element that holds the QR code, the line that names the key, the key and `Copy key` is
- * guarded by `useNoCopy`, so the page cancels each copy and each cut where a range of the
- * selection intersects it (SIGN_IN-046).
+ * The setup to scan, `answered`: the line, the setup itself, the code boxes, which take focus, and
+ * `Turn on` (SIGN_IN-034 to SIGN_IN-036, SIGN_IN-040, SIGN_IN-045).
  */
 function Scanning({ setup, answered }: { readonly setup: SetupState; readonly answered: SetupResponse }) {
-  const labelId = useId();
   const field = useRef<HTMLInputElement>(null);
   useFocusTo(setup.focusTo, 'boxes', field);
-  const key = useRef<HTMLDivElement>(null);
-  useNoCopy(key);
   return (
     <>
       <p className="type-body text-ink-2">{say.needsApp}</p>
-      <div ref={key} className="flex items-center gap-4">
-        <QrCode value={answered.uri} size={132} aria-label={say.qrToScan} />
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <p className="type-meta text-ink-2">{say.cantScan}</p>
-          <span className="type-code wrap-anywhere text-ink">{grouped(answered.secret)}</span>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-            <CopyButton value={answered.secret} secret failedTitle={say.couldntCopyKey} size="sm">
-              {say.copyKey}
-            </CopyButton>
-          </div>
-        </div>
-      </div>
+      <SetupToScan uri={answered.uri} secret={answered.secret} />
       <form className="flex flex-col gap-5" noValidate onSubmit={setup.turnOn}>
-        <div className="flex flex-col gap-2">
-          <Label id={labelId}>{say.codeFromApp}</Label>
-          <CodeBoxes
-            code={setup.code}
-            onCode={setup.setCode}
-            isWaiting={setup.working !== null}
-            error={setup.wrong ? say.wrongAppCode : null}
-            labelledBy={labelId}
-            field={field}
-          />
-        </div>
+        <SetupCode
+          code={setup.code}
+          onCode={setup.setCode}
+          isWaiting={setup.working !== null}
+          isWrong={setup.wrong}
+          field={field}
+        />
         <div className="flex flex-col gap-2">
           <Button
             type="submit"

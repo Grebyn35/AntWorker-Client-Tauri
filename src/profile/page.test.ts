@@ -1,12 +1,11 @@
-import { screen, waitFor, within } from '@testing-library/dom';
+import { screen, waitFor } from '@testing-library/dom';
 
 import { expect, test } from 'vitest';
+import { accountEntries } from '../../tests/window/account_sidebar';
 import { expectInOrder } from '../../tests/window/page';
 import { profileShown, WITH_BOTH } from '../../tests/window/profile';
-import { read, signedIn } from '../../tests/window/start';
-import { shellOfTheWindow, startTheWindow } from '../../tests/window/window';
-import { accountControlShown, openTitle, toAccount } from '../../tests/window/window_frame';
-import { ACME, LIST, workspacesRead } from '../../tests/window/workspaces';
+import { openTitle } from '../../tests/window/window_frame';
+import { ACME } from '../../tests/window/workspaces';
 
 /** The headings of the page's sections, in their order. */
 const sections = (): (string | null)[] =>
@@ -17,15 +16,9 @@ test('profile_006_account_opens_on_the_page_profile_whose_entry_stands_first_als
     [WITH_BOTH, [ACME]],
     [{ ...WITH_BOTH, features: { email: false } }, []],
   ] as const) {
-    const shell = shellOfTheWindow(read(offered), signedIn);
-    shell.replies(LIST, workspacesRead(...workspaces));
-    await startTheWindow();
-    await accountControlShown();
-
-    await toAccount();
+    const [first] = await accountEntries(offered, workspaces);
 
     await waitFor(() => expect(openTitle()).toBe('Profile'));
-    const first = within(screen.getByRole('navigation', { name: 'Account' })).getAllByRole('button')[0];
     expect(first?.textContent).toBe('Profile');
     expect(first?.getAttribute('aria-current')).toBe('page');
   }

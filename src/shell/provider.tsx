@@ -47,7 +47,11 @@ export function usableProviders({ sign_in_providers: listed }: Capabilities): re
 }
 
 /** The icon of a provider, by its key: its own where the kit has one, and a key for any other. */
-export function ProviderIcon({ provider }: { readonly provider: SignInProvider }): ReactNode {
+export function ProviderIcon({
+  provider,
+}: {
+  readonly provider: Pick<SignInProvider, 'provider'>;
+}): ReactNode {
   switch (provider.provider) {
     case 'github':
       return <Icons.Github />;

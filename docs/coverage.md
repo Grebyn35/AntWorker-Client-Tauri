@@ -71,7 +71,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | A request's `traceparent` | SHELL-056 and SHELL-047 of [the `shell` spec](spec/shell.md#telemetry). ADR-0036, for when a request carries it, and for the link of a span to the API's trace |
 | What a newer contract adds within its version | ARCH-07, and [The copy of the contract](operations/ci.md#the-copy-of-the-contract) |
 | The device's name, the installation's ID and the device tokens | SHELL-033 to SHELL-035 of [the `shell` spec](spec/shell.md#the-device), and SHELL-039 to SHELL-043 of [its device tokens](spec/shell.md#the-device-tokens). ADR-0032 for what the store keeps beside each device token |
-| A provider's sign-in | SEC-07, SEC-08, ADR-0076, SHELL-142 to SHELL-148 of [the `shell` spec](spec/shell.md#a-providers-page), and [On the device](plan.md#on-the-device): A provider's sign-in |
+| A provider's sign-in | SEC-07, SEC-08, ADR-0076, SHELL-142 to SHELL-148 of [the `shell` spec](spec/shell.md#a-providers-page), SIGN_IN-078 to SIGN_IN-093 of [the `sign_in` spec](spec/sign_in.md#behaviors), and SECURITY-009 to SECURITY-012 of [the `security` spec](spec/security.md#connecting-a-provider) |
 | The API's address | [On the device](plan.md#on-the-device): Requests to the API, and the API's address in [the `shell` spec](spec/shell.md#design)'s Design. OPS-08 for the address that a product's installers reach, and [Running the app against an API](operations/ci.md#running-the-app-against-an-api) for the address of the app that `just dev` runs |
 
 ## The design

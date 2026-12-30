@@ -1,0 +1,185 @@
+// The dialog that changes the password, `Dlg-04-Passwords.dc.html`, by the current one, and by a code of the
+// account's authenticator app or a recovery code where it has an app, `POST /v1/users/me/password/change`
+// (SECURITY-017 to SECURITY-021).
+
+import { type RefObject, useEffect, useRef, useState } from 'react';
+import { namesField, refusedAs, type SendFailure, send, toastDone, useOpening } from '../shell';
+import { CodeField, type CodeKind, PasswordField, refusedPassword } from '../sign_in';
+import { useHoldSession } from '../startup';
+import { DialogForm, DialogFrame, useRequests } from './dialog';
+import { say } from './words';
+
+/** What the dialog takes. */
+interface ChangePasswordProps {
+  readonly isOpen: boolean;
+  readonly onClose: () => void;
+  /** Whether the account has an authenticator app, whose code the dialog then asks for from the start. */
+  readonly hasApp: boolean;
+}
+
+/** The dialog, of which each opening draws one of its own. */
+export function ChangePassword(props: ChangePasswordProps) {
+  return <Dialog key={useOpening(props.isOpen)} {...props} />;
+}
+
+/** The field of the code of each kind, by its JSON Pointer in the request's body. */
+const FIELD = { app: '/code', recovery: '/recovery_code' } as const;
+
+/** What the API refused of the fields: the lines under the two passwords, and whether the code was wrong. */
+interface Refused {
+  readonly current: string | null;
+  readonly next: string | null;
+  readonly code: boolean;
+}
+
+/** Nothing refused. */
+const NONE: Refused = { current: null, next: null, code: false };
+
+/** What the API refused, by `failure`, of the fields, of which `next` holds the new password and that of a code is of `kind`. */
+function refusedOf(failure: SendFailure, next: string, kind: CodeKind): Refused {
+  return {
+    current: refusedAs(failure, 'auth.wrong_password')
+      ? say.wrongPassword
+      : namesField(failure, '/current_password')
+        ? say.yourCurrentPassword
+        : null,
+    next: namesField(failure, '/password') ? refusedPassword(next) : null,
+    code: refusedAs(failure, 'auth.wrong_second_factor') || namesField(failure, FIELD[kind]),
+  };
+}
+
+/** The fields of the dialog, and what each holds and shows. */
+function useFields(hasApp: boolean) {
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [code, setCode] = useState('');
+  const [kind, setKind] = useState<CodeKind>('app');
+  // The API asks for a code of an account whose app the page doesn't know of, as where its read failed.
+  const [asked, setAsked] = useState(false);
+  const [refused, setRefused] = useState(NONE);
+  const refs: Readonly<Record<keyof Refused, RefObject<HTMLInputElement | null>>> = {
+    current: useRef<HTMLInputElement>(null),
+    next: useRef<HTMLInputElement>(null),
+    code: useRef<HTMLInputElement>(null),
+  };
+  // Focus moves to the field that an answer names, or to that of the code that a link shows, once it is
+  // drawn: a new object for each, so that each moves it.
+  const [focusOn, setFocusOn] = useState<{ readonly field: keyof Refused } | null>(null);
+  const field = useRef(refs);
+  useEffect(() => {
+    if (focusOn !== null) {
+      field.current[focusOn.field].current?.focus();
+    }
+  }, [focusOn]);
+  const asksCode = hasApp || asked;
+  /** Shows what the API refused of the fields, and gives whether it refused one, or asked for a code. */
+  const shows = (failure: SendFailure): boolean => {
+    if (!asksCode && refusedAs(failure, 'auth.second_factor_required')) {
+      setAsked(true);
+      setFocusOn({ field: 'code' });
+      return true;
+    }
+    const now = refusedOf(failure, next, kind);
+    const first = (['current', 'next', 'code'] as const).find((each) => now[each] !== null && now[each]);
+    if (first === undefined) {
+      return false;
+    }
+    setRefused(now);
+    if (now.code) {
+      setAsked(true);
+      setCode('');
+    }
+    setFocusOn({ field: first });
+    return true;
+  };
+  const switchTo = (kind: CodeKind): void => {
+    setKind(kind);
+    setCode('');
+    setRefused({ ...refused, code: false });
+    setFocusOn({ field: 'code' });
+  };
+  /** What the request holds of the fields. */
+  const body = (): { current_password: string; password: string; code?: string; recovery_code?: string } => ({
+    current_password: current,
+    password: next,
+    ...(asksCode ? (kind === 'app' ? { code } : { recovery_code: code }) : {}),
+  });
+  return {
+    current,
+    setCurrent,
+    next,
+    setNext,
+    code,
+    setCode,
+    kind,
+    switchTo,
+    asksCode,
+    refused,
+    forget: () => setRefused(NONE),
+    refs,
+    shows,
+    body,
+  };
+}
+
+/** One opening of the dialog. */
+function Dialog({ isOpen, onClose, hasApp }: ChangePasswordProps) {
+  const hold = useHoldSession();
+  const requests = useRequests(isOpen);
+  const fields = useFields(hasApp);
+  const change = (): void =>
+    requests.sends({
+      title: say.couldntChangePassword,
+      send: async () => {
+        fields.forget();
+        const answer = await send({ operation: 'POST /v1/users/me/password/change', body: fields.body() });
+        onClose();
+        toastDone(say.passwordChanged, say.othersWereSignedOut);
+        hold(answer.body);
+      },
+      shows: fields.shows,
+    });
+  const { refused, refs } = fields;
+  return (
+    <DialogFrame isOpen={isOpen} onClose={onClose} isHeld={requests.working}>
+      <DialogForm
+        icon="Lock"
+        title={say.changePassword}
+        line={say.othersAreSignedOut}
+        requests={requests}
+        submit={say.changePassword}
+        onSubmit={change}
+      >
+        <PasswordField
+          kind="current"
+          value={fields.current}
+          onChange={fields.setCurrent}
+          isWaiting={requests.working}
+          error={refused.current}
+          autoFocus
+          inputRef={refs.current}
+        />
+        <PasswordField
+          kind="new"
+          value={fields.next}
+          onChange={fields.setNext}
+          isWaiting={requests.working}
+          error={refused.next}
+          autoFocus={false}
+          inputRef={refs.next}
+        />
+        {fields.asksCode ? (
+          <CodeField
+            kind={fields.kind}
+            code={fields.code}
+            onCode={fields.setCode}
+            wrong={refused.code}
+            isWaiting={requests.working}
+            fieldRef={refs.code}
+            onSwitch={fields.switchTo}
+          />
+        ) : null}
+      </DialogForm>
+    </DialogFrame>
+  );
+}

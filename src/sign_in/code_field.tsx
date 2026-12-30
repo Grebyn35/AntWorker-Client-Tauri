@@ -1,5 +1,6 @@
-// The field of a code that proves who the person is in Confirm it's you: the code boxes of the
-// authenticator app's code, or the field of a recovery code, with the link that shows the other.
+// The field of a code that proves who the person is, in Confirm it's you and in `security`'s Change password:
+// the code boxes of the authenticator app's code, or the field of a recovery code, with the link that shows the
+// other.
 
 import { type Ref, useId } from 'react';
 import { InputOTP, Label, Link } from '../components';
@@ -17,8 +18,8 @@ interface CodeFieldProps {
   /** Whether the API refused the code. */
   readonly wrong: boolean;
   /**
-   * Whether the field waits and the link is disabled: while the dialog's request is under way, and
-   * while `Continue` waits after `request.rate_limited` (SIGN_IN-024, SIGN_IN-028).
+   * Whether the field waits and the link is disabled: while the dialog's request is under way, and, in
+   * Confirm it's you, while `Continue` waits after `request.rate_limited` (SIGN_IN-024, SIGN_IN-028).
    */
   readonly isWaiting: boolean;
   readonly fieldRef: Ref<HTMLInputElement>;

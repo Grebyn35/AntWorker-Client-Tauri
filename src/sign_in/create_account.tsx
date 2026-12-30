@@ -160,7 +160,7 @@ export function CreateAccount({
             inputRef={emailField}
           />
           <PasswordField
-            chosen="password"
+            kind="chosen"
             value={password}
             onChange={setPassword}
             isWaiting={working}

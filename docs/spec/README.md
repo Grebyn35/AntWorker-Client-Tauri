@@ -47,6 +47,7 @@ Each spec is linked from here in the change that writes it (DOC-08).
 - [members](members.md)
 - [navigation](navigation.md)
 - [profile](profile.md)
+- [security](security.md)
 - [shell](shell.md)
 - [sign_in](sign_in.md)
 - [startup](startup.md)

@@ -6,7 +6,7 @@ use test_support::{Reply, USER};
 
 use crate::app::App;
 use crate::driver::Key;
-use crate::sign_in::{SignIn, signed_in};
+use crate::sign_in::{SignIn, offering, signed_in};
 
 /// The window's frame of `app`, once Olivia Owner signed in, who is in `workspaces`, of which the
 /// first opens, over an API that `answers` gives the replies of the page that then shows.
@@ -16,7 +16,22 @@ use crate::sign_in::{SignIn, signed_in};
 /// Panics where the window doesn't show it within the bound, and as [`SignIn::shown`] does.
 #[must_use]
 pub fn framed(app: App, workspaces: &[Value], answers: fn(&SignIn)) -> SignIn {
-    let window = SignIn::shown_by(app, signed_in(&json!({})));
+    framed_offering(app, &offering(&Value::Null), workspaces, answers)
+}
+
+/// The window's frame, as [`framed`] gives it, over an API whose capabilities are `capabilities`.
+///
+/// # Panics
+///
+/// Panics as [`framed`] does.
+#[must_use]
+pub fn framed_offering(
+    app: App,
+    capabilities: &Value,
+    workspaces: &[Value],
+    answers: impl FnOnce(&SignIn),
+) -> SignIn {
+    let window = SignIn::shown_offering(app, capabilities, signed_in(&json!({})));
     let profile = json!({
         "id": USER,
         "name": "Olivia Owner",

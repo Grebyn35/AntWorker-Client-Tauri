@@ -178,6 +178,7 @@ export function PasswordForm({
             inputRef={emailField}
           />
           <PasswordField
+            kind="held"
             value={password}
             onChange={setPassword}
             isWaiting={working}

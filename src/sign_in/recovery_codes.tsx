@@ -2,11 +2,11 @@
 // as `Screen-09-Set-up-authenticator.dc.html` draws them in its state "Recovery codes", until their
 // own button moves on (ADR-0042).
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '../components';
-import { CopyButton, Panel, toastFailed } from '../shell';
+import { Panel, toastFailed } from '../shell';
 import { type ReadAgainEnd, useReadSessionAgain } from '../startup';
-import { useNoCopy } from './no_copy';
+import { CodesToSave } from './authenticator';
 import { say } from './words';
 
 /** What the codes take: the codes that the API answered, and what moves on once the person has saved them. */
@@ -24,12 +24,6 @@ interface RecoveryCodesProps {
 export function RecoveryCodes({ codes, onMovedOn }: RecoveryCodesProps) {
   const readAgain = useReadSessionAgain();
   const [moving, setMoving] = useState(false);
-  const buttons = useRef<HTMLDivElement>(null);
-  const list = useRef<HTMLUListElement>(null);
-  useNoCopy(list);
-  useEffect(() => {
-    buttons.current?.querySelector('button')?.focus();
-  }, []);
   const ended = (end: ReadAgainEnd): void => {
     if (end === 'unread') {
       setMoving(false);
@@ -50,23 +44,11 @@ export function RecoveryCodes({ codes, onMovedOn }: RecoveryCodesProps) {
         <h1 className="type-title">{say.saveRecoveryCodes}</h1>
         <p className="type-body text-ink-2">{say.recoveryCodesOnce}</p>
       </div>
-      <ul
-        ref={list}
-        className="type-code grid gap-1.5 rounded-card bg-inset px-4 py-3.5 text-ink shadow-hairline"
-      >
-        {codes.map((code, at) => (
-          // The codes keep the answer's order, and two of them may be the same.
-          <li key={String(at)}>{code}</li>
-        ))}
-      </ul>
-      <div ref={buttons} className="flex flex-col gap-2">
-        <CopyButton value={codes.join('\n')} secret failedTitle={say.couldntCopyCodes}>
-          {say.copyAllCodes}
-        </CopyButton>
+      <CodesToSave codes={codes}>
         <Button variant="primary" isPending={moving} onPress={movedOn}>
           {say.savedThem}
         </Button>
-      </div>
+      </CodesToSave>
     </Panel>
   );
 }

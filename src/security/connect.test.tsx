@@ -1,0 +1,270 @@
+import { screen, waitFor, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { act } from 'react';
+import { expect, test } from 'vitest';
+import { failuresOfEachKind, TOO_MANY } from '../../tests/window/answers';
+import {
+  expectDisabled,
+  expectNoPressTaken,
+  expectWaiting,
+  expectWorking,
+  focusComesBackTo,
+} from '../../tests/window/controls';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { expectInOrder, toastOf } from '../../tests/window/page';
+import { expectToastOf } from '../../tests/window/profile';
+import { PROOF, PROVE, PROVED } from '../../tests/window/proof';
+import { answerOf, GOOGLE, type Pages, pagesOn, withProviders } from '../../tests/window/providers';
+import {
+  BY_BOTH,
+  BY_PASSWORD,
+  button,
+  CONNECT,
+  hasButton,
+  leaves,
+  presses,
+  requestsSent,
+  rowsOf,
+  section,
+  securityShown,
+  WAYS,
+  waysRead,
+} from '../../tests/window/security';
+import type { Reply, StandInShell } from '../../tests/window/shell';
+import { refusal } from '../../tests/window/sign_in';
+
+/** The links that stand under the rows while the page of a provider is open. */
+const link = (name: 'Open the browser again' | 'Cancel') => screen.getByRole('link', { name });
+
+/**
+ * Shows the page, whose ways are read once, and presses `Connect` of GitHub, for whose page the stand-in then
+ * waits, and whose answer it gives `replies`.
+ */
+async function connecting(...replies: Reply[]): Promise<{ shell: StandInShell; pages: Pages }> {
+  const shell = await securityShown({ ways: [waysRead(BY_PASSWORD), { kind: 'waits' }] });
+  const pages = pagesOn(shell);
+  shell.replies(CONNECT, ...replies);
+  await presses('Connect GitHub');
+  await screen.findByText('Waiting for GitHub in your browser.');
+  return { shell, pages };
+}
+
+test('security_009_connect_asks_for_the_providers_page_and_says_that_it_waits_with_the_focus_kept', async () => {
+  const { shell } = await connecting();
+
+  expect(shell.inputsOf('continue_with')).toHaveLength(1);
+  expect(shell.inputsOf('continue_with')[0]).toMatchObject({ provider: 'github' });
+  const waits = screen.getByText('Waiting for GitHub in your browser.');
+  expect(waits.closest('[role=status]')).not.toBeNull();
+  expectInOrder(
+    within(section('Sign-in methods')).getByRole('list'),
+    waits,
+    link('Open the browser again'),
+    link('Cancel'),
+  );
+  expectWorking(button('Connect GitHub'), true);
+  expect(document.activeElement).toBe(button('Connect GitHub'));
+  for (const name of ['Change password', 'Connect Google', 'Connect Company SSO']) {
+    expectDisabled(button(name), true);
+  }
+  expectDisabled(button('Set up'), false);
+});
+
+test('security_009_open_the_browser_again_opens_the_page_once_more_and_says_where_it_didnt', async () => {
+  const { shell } = await connecting();
+
+  await userEvent.click(link('Open the browser again'));
+
+  expect(shell.inputsOf('open_provider_again')).toHaveLength(1);
+  await settled();
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  shell.answer('open_provider_again', () => Promise.reject('not_opened'));
+  await userEvent.click(link('Open the browser again'));
+  const toast = await waitFor(() => toastOf("Couldn't open the browser again"));
+  expect(within(toast).getByText('Nothing was changed. Try again.')).toBeDefined();
+});
+
+test('security_009_cancel_gives_the_page_up_with_nothing_said_or_sent_and_the_focus_on_connect', async () => {
+  const { shell, pages } = await connecting();
+
+  await userEvent.click(link('Cancel'));
+
+  expect(shell.inputsOf('give_up_provider')).toHaveLength(1);
+  await focusComesBackTo(() => button('Connect GitHub'));
+  expectWorking(button('Connect GitHub'), false);
+  expectDisabled(button('Change password'), false);
+  expect(screen.queryByText('Waiting for GitHub in your browser.')).toBeNull();
+  await pages.came();
+  await settled();
+  expect(shell.requestsOf(CONNECT)).toEqual([]);
+  expect(within(section('Sign-in methods')).queryByRole('alert')).toBeNull();
+});
+
+test('security_010_what_the_page_gave_connects_the_provider_whose_button_then_disconnects_it', async () => {
+  const { shell, pages } = await connecting({ kind: 'waits' });
+
+  await pages.came();
+
+  expect(shell.requestsOf(CONNECT)).toEqual([{ operation: CONNECT, body: answerOf('github') }]);
+  expect(screen.getByText('Connecting GitHub').closest('[role=status]')).not.toBeNull();
+  for (const name of ['Open the browser again', 'Cancel'] as const) {
+    expectWaiting(link(name), true);
+  }
+  expectWorking(button('Connect GitHub'), true);
+  expectDisabled(button('Connect Google'), true);
+  await act(async () => shell.answerWaiting(CONNECT, waysRead(BY_BOTH)));
+  await waitFor(() => expect(toastOf('GitHub connected')).toBeDefined());
+  expect(rowsOf('Sign-in methods')[1]).toEqual(['GitHub', 'Connected on Apr 2, 2026', 'Disconnect']);
+  expect(document.activeElement).toBe(button('Disconnect GitHub'));
+  expect(screen.queryByText('Connecting GitHub')).toBeNull();
+  expectDisabled(button('Connect Google'), false);
+});
+
+test('security_010_the_request_waits_for_the_proof_that_the_api_asks_for_and_goes_again', async () => {
+  const { shell, pages } = await connecting(PROOF, waysRead(BY_BOTH));
+  shell.replies(PROVE, PROVED);
+  // Confirm it's you reads the account's ways too.
+  shell.replies(WAYS, waysRead(BY_PASSWORD));
+
+  await pages.came();
+
+  const proof = await screen.findByRole('dialog', { name: "Confirm it's you" });
+  expect(screen.getByText('Connecting GitHub')).toBeDefined();
+  await userEvent.type(await within(proof).findByLabelText('Password'), 'a password{Enter}');
+  await waitFor(() => expect(toastOf('GitHub connected')).toBeDefined());
+  expect(shell.requestsOf(CONNECT)).toHaveLength(2);
+});
+
+test('security_010_a_provider_that_is_connected_once_the_person_left_the_page_is_said_all_the_same', async () => {
+  const { shell, pages } = await connecting({ kind: 'waits' });
+  await pages.came();
+  await leaves();
+
+  await act(async () => shell.answerWaiting(CONNECT, waysRead(BY_BOTH)));
+
+  await waitFor(() => expect(toastOf('GitHub connected')).toBeDefined());
+});
+
+test('security_011_where_the_page_gave_no_answer_a_line_says_why_until_the_next_press_of_a_connect', async () => {
+  for (const [failure, line, role] of [
+    ['unanswered', 'GitHub did not answer. Try again.', 'alert'],
+    ['cancelled', 'Connecting GitHub was cancelled.', 'status'],
+  ] as const) {
+    const { shell, pages } = await connecting();
+
+    await pages.failed(failure);
+
+    const said = await screen.findByText(line);
+    expect(said.getAttribute('role')).toBe(role);
+    expectInOrder(within(section('Sign-in methods')).getByRole('list'), said);
+    expect(hasButton('Connect GitHub')).toBe(true);
+    expectWorking(button('Connect GitHub'), false);
+    await presses('Connect Google');
+    expect(screen.queryByText(line)).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(shell.requestsOf(CONNECT)).toEqual([]);
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('security_011_after_any_other_end_of_the_page_a_toast_says_that_it_couldnt_connect', async () => {
+  const { pages } = await connecting();
+
+  await pages.failed('not_opened');
+
+  const toast = await waitFor(() => toastOf("Couldn't connect GitHub"));
+  expect(within(toast).getByText('Nothing was changed. Try again.')).toBeDefined();
+  expect(within(section('Sign-in methods')).queryByRole('alert')).toBeNull();
+});
+
+test('security_012_a_refusal_that_the_person_can_mend_is_said_under_the_rows', async () => {
+  for (const [failure, line, reads] of [
+    [
+      refusal(409, 'auth.identity_in_use'),
+      'That GitHub account is connected to another account here. Use another one, or disconnect it there first.',
+      1,
+    ],
+    [
+      refusal(409, 'auth.provider_already_linked'),
+      'Your account is connected to a GitHub account already.',
+      2,
+    ],
+    [refusal(503, 'auth.provider_unavailable'), 'GitHub did not answer. Try again.', 1],
+  ] as const) {
+    const { shell, pages } = await connecting(failure);
+
+    await pages.came();
+
+    const said = await screen.findByText(line);
+    expect(said.getAttribute('role')).toBe('alert');
+    await requestsSent(shell, WAYS, reads);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('security_012_after_too_many_tries_each_connect_waits_with_a_line_that_says_when', async () => {
+  const { pages } = await connecting(TOO_MANY);
+
+  await pages.came();
+
+  const line = await screen.findByText('Too many tries. Try again in 12 minutes.');
+  expect(line.getAttribute('role')).toBe('status');
+  for (const name of ['Connect GitHub', 'Connect Google', 'Connect Company SSO']) {
+    expectWaiting(button(name), true);
+  }
+  await expectNoPressTaken(
+    userEvent.setup(),
+    button('Connect Google'),
+    () => screen.queryByText(/Waiting for/),
+    null,
+  );
+  expectWaiting(button('Change password'), false);
+});
+
+test('security_012_any_other_failure_is_a_toast_and_a_provider_that_is_gone_has_the_capabilities_read_again', async () => {
+  for (const failure of [
+    ...failuresOfEachKind('request.reauthentication_required'),
+    refusal(403, 'auth.provider_proof_rejected'),
+  ]) {
+    const { pages } = await connecting(failure);
+
+    await pages.came();
+
+    await expectToastOf(failure, "Couldn't connect GitHub");
+    expect(within(section('Sign-in methods')).queryByRole('alert')).toBeNull();
+    undrawAndRemoveStandInShell();
+  }
+  const shell = await securityShown({
+    offered: [withProviders, { ...withProviders, sign_in_providers: [GOOGLE] }],
+  });
+  const pages = pagesOn(shell);
+  shell.replies(CONNECT, refusal(404, 'auth.provider_not_found'));
+  await presses('Connect GitHub');
+  await pages.came();
+  await waitFor(() => expect(toastOf("Couldn't connect GitHub")).toBeDefined());
+  await waitFor(() => expect(hasButton('Connect GitHub')).toBe(false));
+  expect(hasButton('Connect Google')).toBe(true);
+});
+
+test('security_012_a_failure_that_comes_once_the_person_left_the_page_is_a_toast', async () => {
+  for (const failure of [refusal(409, 'auth.identity_in_use'), TOO_MANY]) {
+    const { shell, pages } = await connecting({ kind: 'waits' });
+    await pages.came();
+    await leaves();
+
+    await act(async () => shell.answerWaiting(CONNECT, failure));
+
+    const toast = await waitFor(() => toastOf("Couldn't connect GitHub"));
+    await userEvent.click(within(toast).getByRole('button', { name: 'Close' }));
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('security_009_leaving_the_page_gives_the_providers_page_up', async () => {
+  const { shell } = await connecting();
+
+  await leaves();
+
+  expect(shell.inputsOf('give_up_provider')).toHaveLength(1);
+});

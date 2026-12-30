@@ -8,6 +8,7 @@
 
 mod members;
 mod profile;
+mod security;
 mod sign_in;
 mod workspace_files;
 mod workspaces;
@@ -20,12 +21,13 @@ use app_support::{App, Driver, SignIn, repository};
 use serde_json::json;
 
 /// The screens of each area.
-const AREAS: [&[Screen]; 6] = [
+const AREAS: [&[Screen]; 7] = [
     sign_in::SCREENS,
     workspaces::SCREENS,
     members::SCREENS,
     workspace_files::SCREENS,
     profile::SCREENS,
+    security::SCREENS,
     your_files::SCREENS,
 ];
 

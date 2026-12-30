@@ -10,6 +10,7 @@ import type { Profile, WorkspaceItem } from './contract';
 import { useMembersPage } from './members';
 import { type Page, type Pages, showChosen, WindowFrame } from './navigation';
 import { ChangeEmail, HeldAccount, useAccountRead, useProfilePage } from './profile';
+import { useDevicesPage, useSecurityPage } from './security';
 import {
   answerWith,
   CaughtScreens,
@@ -93,7 +94,7 @@ function Drawn({
     own: pagesOf(),
     workspace: pagesOf(useMembersPage(), useWorkspaceFilesPage()),
     everyWorkspace: pagesOf(),
-    account: pagesOf(useProfilePage(), useYourFilesPage()),
+    account: pagesOf(useProfilePage(), useSecurityPage(), useDevicesPage(), useYourFilesPage()),
   };
   return createElement(WindowFrame, {
     pages: open === null ? { ...pages, own: [], workspace: [] } : pages,

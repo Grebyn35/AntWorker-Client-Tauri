@@ -192,6 +192,7 @@ export function ByPassword({ proof, working, autoFocus, cancelHeld, providers, f
       <Modal.Body className="flex flex-col gap-4">
         <p className="type-body text-ink-2">{line}</p>
         <PasswordField
+          kind="held"
           value={proof.password}
           onChange={proof.setPassword}
           isWaiting={isWaiting}
