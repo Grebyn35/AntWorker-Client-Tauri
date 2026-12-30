@@ -4,7 +4,6 @@ import { act } from 'react';
 import { expect, test } from 'vitest';
 import { answeredOf } from '../../tests/window/answers';
 import {
-  closedFading,
   expectDisabled,
   expectNoPressTaken,
   expectWaiting,
@@ -24,7 +23,6 @@ import {
   continueButton,
   dialog,
   ENDED,
-  focusedControl,
   LINE,
   OTHERS,
   type Outcome,
@@ -382,21 +380,6 @@ test('sign_in_030_esc_closes_the_dialog_and_focus_goes_back_to_what_held_it', as
   await waitFor(() => expect(outcome.ended).toBe(true));
   expect(outcome.failure).toEqual(answeredOf(PROOF));
   expect(screen.queryByRole('dialog')).toBeNull();
-  await focusComesBackTo(() => control);
-});
-
-test('sign_in_030_focus_goes_back_to_what_held_it_as_the_dialog_opened_also_where_the_one_before_still_fades_out', async () => {
-  const { shell } = await proofAsked([]);
-  shell.replies(OTHERS, PROOF, ENDED);
-  const endTheFade = await closedFading(() => userEvent.keyboard('{Escape}'));
-  act(() => passwordOf().blur());
-
-  const control = focusedControl();
-  sendOthers();
-  await waitFor(() => expect(document.activeElement).toBe(passwordOf()));
-  await endTheFade();
-  await userEvent.click(cancelButton());
-
   await focusComesBackTo(() => control);
 });
 

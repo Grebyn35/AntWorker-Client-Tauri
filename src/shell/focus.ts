@@ -141,25 +141,32 @@ export function useLosesFocus<Control extends HTMLElement = HTMLButtonElement>({
  * that the element stood in, or to nothing, where nothing held it as the dialog opened, as in the frame after
  * another dialog went: what opened the dialog then takes it. A dialog or a menu that the person has opened by
  * then, which holds the focus, keeps it, since a menu closes as its focus is taken, but one that fades out,
- * to which a dialog that closed over it gave the focus back, is waited for.
+ * to which a dialog that closed over it gave the focus back, is waited for. Where one
+ * opens again meanwhile, what the close before waited to do is dropped.
  */
 export function useGivesFocusOn(isOpen: boolean, opener: RefObject<Element | null>, give: () => void): void {
   const gives = useRef(give);
   useLayoutEffect(() => {
     gives.current = give;
   });
+  /** Has what the last close waits to do, once a dialog has faded out, not be done. */
+  const drop = useRef<() => void>(() => undefined);
   useLayoutEffect(() => {
     if (!isOpen) {
       return undefined;
     }
+    drop.current();
     return () => {
       const opened = opener.current;
       const closes = document.activeElement?.closest(OVERLAY);
+      const afterwards = (dialog: Element): void => {
+        drop.current = onceGone(dialog, then);
+      };
       const then = (): void => {
         const over = document.activeElement?.closest(OVERLAY) ?? null;
         // As React Aria marks an overlay, or what it stands in, while it fades out.
         if (over?.closest('[data-exiting]')) {
-          onceGone(over, then);
+          afterwards(over);
         } else if (opened?.isConnected) {
           if (nowhere()) {
             (opened as HTMLElement).focus();
@@ -169,7 +176,7 @@ export function useGivesFocusOn(isOpen: boolean, opener: RefObject<Element | nul
         }
       };
       if (closes) {
-        onceGone(closes, then);
+        afterwards(closes);
       } else {
         requestAnimationFrame(then);
       }
