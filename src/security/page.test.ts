@@ -7,6 +7,7 @@ import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { focusComesBackTo } from '../../tests/window/controls';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectInOrder, expectNoBars, expectStillBars } from '../../tests/window/page';
+import { changing } from '../../tests/window/passwords';
 import { withProviders } from '../../tests/window/providers';
 import {
   BY_BOTH,
@@ -15,7 +16,9 @@ import {
   FACTORS,
   factorsFrame,
   factorsRead,
+  isGone,
   NO_APP,
+  PROVED_LATER,
   requestsSent,
   rowsOf,
   section,
@@ -159,6 +162,18 @@ test('security_005_a_frame_of_a_way_has_the_ways_read_again_and_one_of_a_factor_
     expect(shell.requestsOf(other)).toHaveLength(1);
     undrawAndRemoveStandInShell();
   }
+});
+
+test('security_005_a_change_of_the_password_which_may_have_spent_a_recovery_code_has_the_second_factors_read_again', async () => {
+  const shell = await changing([PROVED_LATER], WITH_APP);
+  shell.replies(FACTORS, factorsRead({ ...WITH_APP, recovery_codes_left: 7 }));
+
+  await userEvent.keyboard('{Enter}');
+
+  await requestsSent(shell, FACTORS, 2);
+  await isGone('Change password');
+  expect(rowsOf('Two-step verification')[1]?.[1]).toBe('7 of 10 left');
+  expect(shell.requestsOf(WAYS)).toHaveLength(1);
 });
 
 test('security_005_where_the_replay_was_cut_short_both_are_read_again_and_otherwise_neither', async () => {

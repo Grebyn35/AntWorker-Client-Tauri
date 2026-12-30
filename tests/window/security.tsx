@@ -106,6 +106,13 @@ export const CHANGED: Success = {
   body: { ...aSession, user_id: CHANGED_USER },
 };
 
+/** The same, of the session of {@link aSession} in which the person proved who they are an hour later. */
+export const PROVED_LATER: Success = {
+  kind: 'success',
+  status: 200,
+  body: { ...aSession, authenticated_at: '2026-12-11T11:00:00Z' },
+};
+
 /** Whether the window holds the session that {@link CHANGED} gives. */
 export const holdsTheChanged = (): boolean => screen.queryByText(`Signed in as ${CHANGED_USER}`) !== null;
 
