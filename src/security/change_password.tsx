@@ -22,9 +22,6 @@ export function ChangePassword(props: ChangePasswordProps) {
   return <Dialog key={useOpening(props.isOpen)} {...props} />;
 }
 
-/** The field of the code of each kind, by its JSON Pointer in the request's body. */
-const FIELD = { app: '/code', recovery: '/recovery_code' } as const;
-
 /** What the API refused of the fields: the lines under the two passwords, and whether the code was wrong. */
 interface Refused {
   readonly current: string | null;
@@ -35,8 +32,8 @@ interface Refused {
 /** Nothing refused. */
 const NONE: Refused = { current: null, next: null, code: false };
 
-/** What the API refused, by `failure`, of the fields, of which `next` holds the new password and that of a code is of `kind`. */
-function refusedOf(failure: SendFailure, next: string, kind: CodeKind): Refused {
+/** What the API refused, by `failure`, of the fields, of which `next` holds the new password. */
+function refusedOf(failure: SendFailure, next: string): Refused {
   return {
     current: refusedAs(failure, 'auth.wrong_password')
       ? say.wrongPassword
@@ -44,7 +41,10 @@ function refusedOf(failure: SendFailure, next: string, kind: CodeKind): Refused 
         ? say.yourCurrentPassword
         : null,
     next: namesField(failure, '/password') ? refusedPassword(next) : null,
-    code: refusedAs(failure, 'auth.wrong_second_factor') || namesField(failure, FIELD[kind]),
+    code:
+      refusedAs(failure, 'auth.wrong_second_factor') ||
+      namesField(failure, '/code') ||
+      namesField(failure, '/recovery_code'),
   };
 }
 
@@ -79,8 +79,8 @@ function useFields(hasApp: boolean) {
       setFocusOn({ field: 'code' });
       return true;
     }
-    const now = refusedOf(failure, next, kind);
-    const first = (['current', 'next', 'code'] as const).find((each) => now[each] !== null && now[each]);
+    const now = refusedOf(failure, next);
+    const first = (['current', 'next', 'code'] as const).find((each) => now[each]);
     if (first === undefined) {
       return false;
     }

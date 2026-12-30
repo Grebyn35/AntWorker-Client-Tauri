@@ -49,12 +49,9 @@ export function Methods({ held, reads, hasApp, first }: MethodsProps) {
   const connection = useConnection(reads);
   // The buttons of the providers' rows, to which focus goes from the links of the wait for one's page.
   const buttons = useRef(new Map<string, HTMLButtonElement>());
-  const last = useRef<string | null>(null);
-  const linksFocus = useLostFocus(() => {
-    if (last.current !== null) {
-      buttons.current.get(last.current)?.focus();
-    }
-  });
+  const last = useRef('');
+  // The provider's row may have gone meanwhile, as where the capabilities list the provider no more.
+  const linksFocus = useLostFocus(() => (buttons.current.get(last.current) ?? first.current)?.focus());
   const removal = useRemoval(reads, giveFocus);
   const changing = useOpened(giveFocus);
   const adding = useOpened(giveFocus);

@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 import { failuresOfEachKind, TOO_MANY } from '../../tests/window/answers';
 import {
@@ -26,6 +27,7 @@ import {
   factorsRead,
   givesTheProofUp,
   isGone,
+  leaves,
   NO_APP,
   OTHER_SETUP_READ,
   presses,
@@ -39,6 +41,7 @@ import {
 } from '../../tests/window/security';
 import type { Reply, StandInShell } from '../../tests/window/shell';
 import { fieldErrors, labeledInput, refusal } from '../../tests/window/sign_in';
+import { QrCode } from '../components';
 
 const SET_UP = 'Set up authenticator app';
 const REPLACE = 'Replace authenticator app';
@@ -65,6 +68,9 @@ async function scanning(replies: readonly Reply[] = [], replaces = false): Promi
   await waitFor(() => expect(document.activeElement).toBe(boxes(title)));
   return shell;
 }
+
+/** The name of the picture of the code to scan. */
+const QR = 'QR code to scan with your authenticator app';
 
 /** Types a code and presses Enter, which sends it. */
 const sendsCode = () => userEvent.keyboard('482915{Enter}');
@@ -93,13 +99,18 @@ test('security_027_the_dialog_shows_the_setup_to_scan_with_focus_on_the_code_box
     expectInOrder(
       within(open).getByRole('heading', { name: title }),
       within(open).getByText(line),
-      within(open).getByRole('img', { name: 'QR code to scan with your authenticator app' }),
+      within(open).getByRole('img', { name: QR }),
       within(open).getByText(KEY),
       dialogs(title, 'Copy key'),
       boxes(title),
       dialogs(title, 'Cancel'),
       dialogs(title, act),
     );
+    const drawn = within(open).getByRole('img', { name: QR }).querySelector('path')?.getAttribute('d') ?? '';
+    expect(drawn).not.toBe('');
+    expect(renderToStaticMarkup(<QrCode value={SETUP.uri} size={132} />)).toContain(`d="${drawn}"`);
+    expect(boxes(title).getAttribute('aria-invalid')).not.toBe('true');
+    expect(within(open).queryByRole('alert')).toBeNull();
     await expectAccessible(open);
     undrawAndRemoveStandInShell();
   }
@@ -184,11 +195,24 @@ test('security_029_a_wrong_code_is_said_under_the_boxes_which_are_emptied_and_th
     expect(boxes(SET_UP).getAttribute('aria-invalid')).toBe('true');
     expect(document.activeElement).toBe(boxes(SET_UP));
     expect(within(dialog(SET_UP)).getByText(KEY)).toBeDefined();
+    await userEvent.keyboard('4');
+    expect(within(dialog(SET_UP)).getByText(WRONG_CODE)).toBeDefined();
+    await userEvent.keyboard('{Backspace}');
     await sendsCode();
     expect(sent(shell)).toHaveLength(2);
     expect(within(dialog(SET_UP)).queryByText(WRONG_CODE)).toBeNull();
     undrawAndRemoveStandInShell();
   }
+});
+
+test('security_029_a_wrong_code_that_a_press_of_the_button_sent_gives_the_boxes_the_focus_too', async () => {
+  await scanning([refusal(422, 'auth.wrong_code')]);
+  await userEvent.keyboard('482915');
+
+  await userEvent.click(dialogs(SET_UP, 'Turn on'));
+
+  await within(dialog(SET_UP)).findByText(WRONG_CODE);
+  expect(document.activeElement).toBe(boxes(SET_UP));
 });
 
 test('security_030_a_setup_that_ran_out_gives_way_to_start_again_which_shows_a_new_one', async () => {
@@ -206,6 +230,7 @@ test('security_030_a_setup_that_ran_out_gives_way_to_start_again_which_shows_a_n
     dialogs(SET_UP, 'Start again'),
   );
   expect(within(dialog(SET_UP)).queryByText(KEY)).toBeNull();
+  expect(within(dialog(SET_UP)).queryByRole('alert')).toBeNull();
   shell.replies(START_SETUP, { kind: 'waits' });
   await userEvent.click(dialogs(SET_UP, 'Start again'));
   expect(shell.requestsOf(START_SETUP)).toHaveLength(2);
@@ -218,6 +243,19 @@ test('security_030_a_setup_that_ran_out_gives_way_to_start_again_which_shows_a_n
   expect(await within(dialog(SET_UP)).findByText('KRSX G5CT MVRX EZLU KRSX G5CT MVRX EZLU')).toBeDefined();
   await waitFor(() => expect(document.activeElement).toBe(boxes(SET_UP)));
   expect(boxes(SET_UP).value).toBe('');
+  shell.replies(CONFIRM_SETUP, { kind: 'waits' });
+  await sendsCode();
+  expect(sent(shell)).toHaveLength(2);
+});
+
+test('security_030_an_app_that_was_to_replace_another_is_named_so_once_its_setup_ran_out_too', async () => {
+  await scanning([RAN_OUT], true);
+
+  await sendsCode();
+
+  await waitFor(() => expect(document.activeElement).toBe(dialogs(REPLACE, 'Start again')));
+  await userEvent.click(dialogs(REPLACE, 'Start again'));
+  expect(await within(dialog(REPLACE)).findByRole('button', { name: 'Replace app' })).toBeDefined();
 });
 
 test('security_030_start_again_waits_under_the_proof_that_the_api_asks_for', async () => {
@@ -279,10 +317,27 @@ test('security_031_a_failure_of_start_again_is_said_so_too_and_too_many_tries_ha
   expectWaiting(dialogs(SET_UP, 'Turn on'), true);
 });
 
+test('security_032_an_app_that_is_on_once_the_person_left_the_page_is_said_and_its_codes_show_nowhere', async () => {
+  for (const [replaces, title] of [
+    [false, 'Two-step verification is on'],
+    [true, 'Authenticator app replaced'],
+  ] as const) {
+    const shell = await scanning([{ kind: 'waits' }], replaces);
+    await sendsCode();
+    await leaves();
+
+    await act(async () => shell.answerWaiting(CONFIRM_SETUP, CODES_READ));
+
+    await waitFor(() => expect(toastOf(title)).toBeDefined());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    undrawAndRemoveStandInShell();
+  }
+});
+
 test('security_032_only_their_own_button_closes_the_codes_and_a_toast_says_what_was_done', async () => {
-  for (const [replaces, title, line] of [
-    [false, 'Two-step verification is on', 'Sign-in now asks for a code from your app.'],
-    [true, 'Authenticator app replaced', null],
+  for (const [replaces, title] of [
+    [false, 'Two-step verification is on'],
+    [true, 'Authenticator app replaced'],
   ] as const) {
     const shell = await scanning([CODES_READ], replaces);
     await sendsCode();
@@ -312,7 +367,9 @@ test('security_032_only_their_own_button_closes_the_codes_and_a_toast_says_what_
     await savesTheCodes();
 
     const toast = toastOf(title);
-    expect(line === null || within(toast).queryByText(line) !== null).toBe(true);
+    expect(within(toast).queryAllByText('Sign-in now asks for a code from your app.')).toHaveLength(
+      replaces ? 0 : 1,
+    );
     await focusComesBackTo(() => button(REPLACE));
     await userEvent.click(within(toast).getByRole('button', { name: 'Close' }));
     undrawAndRemoveStandInShell();

@@ -15,6 +15,7 @@ import {
   send,
   toastDone,
   toastFailure,
+  useDrawn,
   useLostFocus,
   useWait,
   WaitLine,
@@ -39,8 +40,18 @@ function lineOf(app: AppResponse): string {
   return used === formatDate(new Date(), 'date') ? say.lastUsedToday(added) : say.lastUsedOn(added, used);
 }
 
+/** Says that an app is the account's, in the place of the one that it had where it `replaces` it (SECURITY-032). */
+function saysOn(replaces: boolean): void {
+  if (replaces) {
+    toastDone(say.appReplaced);
+  } else {
+    toastDone(say.twoStepIsOn, say.nowAsksForCode);
+  }
+}
+
 /** The start of a setup, by `Set up` or `Replace`, and the dialog that opens on it (SECURITY-026). */
 function useSetUp(reads: HeldRead<SecondFactorsResponse>, giveFocus: () => void) {
+  const drawn = useDrawn();
   const [working, setWorking] = useState(false);
   const [until, waitsOn] = useWait();
   const [begun, setBegun] = useState<{ readonly setup: SetupResponse; readonly replaces: boolean } | null>(
@@ -57,7 +68,7 @@ function useSetUp(reads: HeldRead<SecondFactorsResponse>, giveFocus: () => void)
       },
       (failure: SendFailure) => {
         setWorking(false);
-        if (!waitsOn(failure)) {
+        if (!drawn.current || !waitsOn(failure)) {
           toastFailure(say.couldntStartSetup, failure);
         }
       },
@@ -69,14 +80,18 @@ function useSetUp(reads: HeldRead<SecondFactorsResponse>, giveFocus: () => void)
         isOpen={isOpen}
         onClose={(isOn) => {
           close();
-          if (isOn && begun.replaces) {
-            toastDone(say.appReplaced);
-          } else if (isOn) {
-            toastDone(say.twoStepIsOn, say.nowAsksForCode);
+          if (isOn) {
+            saysOn(begun.replaces);
           }
         }}
         {...begun}
-        onTurnedOn={() => void reads.readAgain()}
+        onTurnedOn={() => {
+          void reads.readAgain();
+          if (!drawn.current) {
+            // The codes show nowhere any more, and the app is on all the same.
+            saysOn(begun.replaces);
+          }
+        }}
       />
     );
   return { working, until, start, dialog };
@@ -86,14 +101,22 @@ function useSetUp(reads: HeldRead<SecondFactorsResponse>, giveFocus: () => void)
 function useNewCodes(reads: HeldRead<SecondFactorsResponse>, giveFocus: () => void) {
   const asking = useOpened(giveFocus);
   const saving = useOpened(giveFocus);
+  const drawn = useDrawn();
+  const saysReplaced = (): void => {
+    toastDone(say.codesReplaced, say.oldCodesStopped);
+  };
   const [codes, setCodes] = useState<readonly string[]>([]);
   const replace = async (): Promise<() => void> => {
     try {
       const { body } = await send({ operation: 'POST /v1/users/me/second-factors/recovery-codes' });
       void reads.readAgain();
       return () => {
-        setCodes(body.recovery_codes);
-        saving.open(null);
+        if (drawn.current) {
+          setCodes(body.recovery_codes);
+          saving.open(null);
+        } else {
+          saysReplaced();
+        }
       };
     } catch (failure) {
       if (refusedAs(failure as SendFailure, 'auth.no_second_factor')) {
@@ -121,7 +144,7 @@ function useNewCodes(reads: HeldRead<SecondFactorsResponse>, giveFocus: () => vo
         codes={codes}
         onSaved={() => {
           saving.close();
-          toastDone(say.codesReplaced, say.oldCodesStopped);
+          saysReplaced();
         }}
       />
     </>
@@ -132,11 +155,12 @@ function useNewCodes(reads: HeldRead<SecondFactorsResponse>, giveFocus: () => vo
 /** The confirmation that removes the app, which `onRequired` is told that the deployment requires one of (SECURITY-034, SECURITY-035). */
 function useRemoval(reads: HeldRead<SecondFactorsResponse>, giveFocus: () => void, onRequired: () => void) {
   const { isOpen, open, close } = useOpened(giveFocus);
+  const drawn = useDrawn();
   const remove = async (): Promise<() => void> => {
     try {
       await send({ operation: 'DELETE /v1/users/me/second-factors/totp' });
     } catch (failure) {
-      if (refusedAs(failure as SendFailure, 'auth.second_factor_mandatory')) {
+      if (drawn.current && refusedAs(failure as SendFailure, 'auth.second_factor_mandatory')) {
         return onRequired;
       }
       throw failure;

@@ -52,8 +52,6 @@ function useSignOutOne({ goes }: Devices, giveFocus: () => void) {
   const dialog =
     asked === null ? null : (
       <Confirmation
-        // Each device has a confirmation of its own.
-        key={asked.id}
         isOpen={isOpen}
         onClose={(done) => {
           if (done) {

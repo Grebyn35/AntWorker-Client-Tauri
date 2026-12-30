@@ -77,8 +77,6 @@ export function useDeletion(
   const dialog =
     asked === null ? null : (
       <Confirmation
-        // Each file has a confirmation of its own: that of a file that is gone works until its end.
-        key={asked.file.id}
         isOpen={asked.open}
         onClose={(done) => {
           if (done) {

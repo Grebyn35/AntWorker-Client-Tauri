@@ -34,15 +34,15 @@ function either(names: readonly string[]): string | null {
 /**
  * The ways into the account that `identities` hold, on a deployment that offers `capabilities`: the
  * providers that it lists, in its order, of those that this app can ask or that the account is connected to,
- * and then the account's others. A provider that the deployment doesn't list signs nobody in, so it is no
- * way that another may go for.
+ * and then the account's others. A provider that the deployment doesn't list, or that this app can't ask,
+ * signs nobody in here, so it is no way that another may go for.
  */
 export function waysOf({ password, providers }: Identities, capabilities: Capabilities): Ways {
   const listed = capabilities.sign_in_providers;
   const usable = usableProviders(capabilities);
   const identityAt = (key: string): ProviderIdentity | null =>
     providers.find(({ provider }) => provider === key) ?? null;
-  const connected = listed.filter(({ provider }) => identityAt(provider) !== null);
+  const connected = usable.filter(({ provider }) => identityAt(provider) !== null);
   const mayGo = (key: string): boolean =>
     password !== null || connected.some(({ provider }) => provider !== key);
   const offered = listed

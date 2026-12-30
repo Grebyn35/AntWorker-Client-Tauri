@@ -157,6 +157,8 @@ test('security_024_a_refused_password_is_said_under_its_field_until_the_next_pre
     expect(within(dialog(ADD)).getByText(line)).toBeDefined();
     expect(addedField().value).toBe(typed);
     expect(document.activeElement).toBe(addedField());
+    await userEvent.type(addedField(), 'x');
+    expect(within(dialog(ADD)).getByText(line)).toBeDefined();
     await userEvent.click(send());
     expect(sent(shell)).toHaveLength(2);
     expect(addedField().getAttribute('aria-invalid')).not.toBe('true');
@@ -166,7 +168,7 @@ test('security_024_a_refused_password_is_said_under_its_field_until_the_next_pre
 
 test('security_024_any_other_failure_is_said_above_the_buttons_and_the_dialog_keeps_what_was_typed', async () => {
   for (const failure of failuresOfEachKind('request.email_unverified')) {
-    await adding([failure]);
+    const shell = await adding([failure]);
     await userEvent.type(addedField(), NEW);
 
     await userEvent.click(send());
@@ -179,6 +181,7 @@ test('security_024_any_other_failure_is_said_above_the_buttons_and_the_dialog_ke
       expect(line.textContent).toMatch(/^Couldn't add the password\. Try again/);
     }
     expect(addedField().value).toBe(NEW);
+    expect(shell.requestsOf(WAYS)).toHaveLength(1);
     undrawAndRemoveStandInShell();
   }
 });

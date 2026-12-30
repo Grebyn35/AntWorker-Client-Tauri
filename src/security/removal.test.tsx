@@ -1,9 +1,10 @@
-import { within } from '@testing-library/dom';
+import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
+import { act } from 'react';
 import { expect, test } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { focusComesBackTo } from '../../tests/window/controls';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { toastOf } from '../../tests/window/page';
 import {
   BY_BOTH,
@@ -118,6 +119,20 @@ test('security_015_a_provider_goes_also_where_it_was_removed_meanwhile_with_the_
   }
 });
 
+test('security_015_one_of_two_providers_goes_from_an_account_with_no_password', async () => {
+  const shell = await asked('Disconnect GitHub', { password: null, providers: [GITHUB_WAY, GOOGLE_WAY] });
+  shell.replies(REMOVE_WAY, NOTHING);
+
+  await userEvent.click(dialogs(OF_GITHUB, 'Disconnect'));
+
+  await isGone(OF_GITHUB);
+  expect(rowsOf('Sign-in methods').slice(0, 3)).toEqual([
+    ['Password', 'None yet', 'Add password'],
+    ['GitHub', 'Not connected', 'Connect'],
+    ['Google', 'Connected on May 3, 2026', 'Your only way in'],
+  ]);
+});
+
 test('security_015_the_row_of_a_provider_that_is_offered_no_more_goes_with_the_focus_on_the_first_button', async () => {
   const shell = await asked('Disconnect gitlab', BY_ALL);
   shell.replies(REMOVE_WAY, NOTHING);
@@ -133,6 +148,19 @@ test('security_015_the_row_of_a_provider_that_is_offered_no_more_goes_with_the_f
   ]);
   expect(toastOf('gitlab disconnected')).toBeDefined();
   await focusComesBackTo(() => button('Change password'));
+});
+
+test('security_015_the_toast_of_a_provider_goes_with_the_session', async () => {
+  const shell = await asked('Disconnect GitHub');
+  shell.replies(REMOVE_WAY, NOTHING);
+  await userEvent.click(dialogs(OF_GITHUB, 'Disconnect'));
+  await waitFor(() => expect(toastOf('GitHub disconnected')).toBeDefined());
+
+  await act(() => shell.send('session_ended', null));
+
+  // Long before it would leave by itself.
+  await settled();
+  expect(screen.queryByText('GitHub disconnected')).toBeNull();
 });
 
 test('security_016_another_failure_is_said_in_the_confirmation_by_what_was_tried', async () => {

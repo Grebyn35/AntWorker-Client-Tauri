@@ -12,6 +12,7 @@ import {
   devicesShown,
   field,
   IMAC,
+  inCapitals,
   offersOthers,
   PHONE,
   rowOf,
@@ -19,6 +20,7 @@ import {
   SIGN_OUT_ONE,
   SIGN_OUT_OTHERS,
   searchFor,
+  sessionFrame,
   sessionsAsked,
   sessionsPage,
   sessionsRead,
@@ -34,7 +36,7 @@ import { leaves, NOTHING } from '../../tests/window/security';
 import { TRACE_ID } from '../../tests/window/shell';
 import { refusal } from '../../tests/window/sign_in';
 import { reduceMotion } from '../../tests/window/system';
-import { columnsOf, wordsShownIn } from '../../tests/window/table';
+import { columnsOf, sends, wordsShownIn } from '../../tests/window/table';
 
 /** The name of the row of {@link THIS}, with what stands beside it. */
 const THIS_ONE = "Olivia's MacBook ProThis device";
@@ -90,6 +92,8 @@ test('security_037_a_failure_shows_a_note_under_the_search_field_whose_try_again
     `Couldn't load your devicesTry again. If it keeps failing, quote reference ${TRACE_ID.slice(0, 6)}.`,
   );
   expectInOrder(field(), note);
+  expect(field().placeholder).toBe('Search devices');
+  await sends(shell, sessionFrame('session.ended', PHONE));
   expect(offersOthers()).toBe(false);
 
   await userEvent.click(button('Try again'));
@@ -97,6 +101,15 @@ test('security_037_a_failure_shows_a_note_under_the_search_field_whose_try_again
   await waitFor(() => expect(devicesNow()).toEqual([THIS_ONE, 'Office iMac']));
   expect(shell.requestsOf(SESSIONS)).toHaveLength(2);
   await focusComesBackTo(field);
+});
+
+test('security_037_a_failure_that_comes_again_gives_its_try_again_the_focus', async () => {
+  const shell = await devicesShown(INTERNAL_ERROR, INTERNAL_ERROR);
+
+  await userEvent.click(button('Try again'));
+
+  await waitFor(() => expect(shell.requestsOf(SESSIONS)).toHaveLength(2));
+  await focusComesBackTo(() => button('Try again'));
 });
 
 test('security_037_load_more_reads_the_next_page_and_gives_its_first_row_the_focus', async () => {
@@ -107,7 +120,7 @@ test('security_037_load_more_reads_the_next_page_and_gives_its_first_row_the_foc
 
   await waitFor(() => expect(devicesNow()).toEqual([THIS_ONE, 'Office iMac', 'Unnamed device']));
   expect(shell.requestsOf(SESSIONS)[1]).toEqual(sessionsAsked({ cursor: SECOND }));
-  expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+  expect(document.querySelector('.table__footer')).toBeNull();
   await waitFor(() => expect(document.activeElement).toBe(rowOf(IMAC)));
 });
 
@@ -137,6 +150,32 @@ test('security_038_a_search_that_finds_nothing_says_what_was_searched_for_and_cl
   expect(field().value).toBe('');
   await waitFor(() => expect(devicesNow()).toEqual([THIS_ONE]));
   expect(shell.requestsOf(SESSIONS)[2]).toEqual(sessionsAsked());
+});
+
+test('security_038_a_search_with_a_next_page_and_a_list_with_no_search_never_say_that_nothing_matches', async () => {
+  await devicesShown(sessionsRead(THIS), sessionsPage(SECOND));
+  await searchFor('phone');
+  await waitFor(() => expect(button('Load more')).toBeDefined());
+  expect(screen.queryByText(/No devices match/)).toBeNull();
+  undrawAndRemoveStandInShell();
+
+  await devicesShown(sessionsRead());
+
+  expect(screen.getByRole('grid', { name: 'Devices' })).toBeDefined();
+  expect(screen.queryByText(/No devices match/)).toBeNull();
+});
+
+test('security_041_the_focus_is_on_the_search_field_while_the_row_still_fades', async () => {
+  // The row goes whatever the case of its ID.
+  const shell = await devicesShown(sessionsRead(THIS, inCapitals(IMAC), UNNAMED));
+  shell.replies(SIGN_OUT_ONE, NOTHING);
+  const asked = await asksToSignOut('Sign out Office iMac', OF_IMAC);
+
+  await userEvent.click(within(asked).getByRole('button', { name: 'Sign out' }));
+
+  await focusComesBackTo(field);
+  await waitFor(() => expect(devicesNow()).toEqual([THIS_ONE, 'Unnamed device']));
+  expect(document.activeElement).toBe(field());
 });
 
 test('security_041_sign_out_asks_first_and_then_the_row_goes_with_a_toast_and_the_focus_on_the_search_field', async () => {
@@ -188,7 +227,9 @@ test('security_041_the_toast_of_a_device_goes_with_the_persons_own_session', asy
 
   await act(() => shell.send('session_ended', null));
 
-  await waitFor(() => expect(screen.queryByText('Office iMac signed out')).toBeNull());
+  // Long before it would leave by itself.
+  await settled();
+  expect(screen.queryByText('Office iMac signed out')).toBeNull();
 });
 
 test('security_042_another_failure_is_said_in_the_confirmation_or_by_a_toast_that_names_no_device', async () => {
@@ -239,6 +280,75 @@ test('security_043_sign_out_everywhere_else_shows_only_while_another_session_is_
   }
 });
 
+test('security_043_a_last_page_that_holds_no_other_session_takes_the_button_away', async () => {
+  const shell = await devicesShown(sessionsPage(SECOND, THIS), sessionsRead());
+  expect(offersOthers()).toBe(true);
+
+  await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+
+  await waitFor(() => expect(shell.requestsOf(SESSIONS)).toHaveLength(2));
+  await waitFor(() => expect(offersOthers()).toBe(false));
+});
+
+test('security_043_a_next_page_leaves_the_sessions_of_the_first', async () => {
+  const shell = await devicesShown(sessionsPage(SECOND, PHONE), sessionsRead(THIS));
+
+  await userEvent.click(button('Load more'));
+
+  await waitFor(() => expect(devicesNow()).toEqual(['Phone', THIS_ONE]));
+  expect(shell.requestsOf(SESSIONS)).toHaveLength(2);
+  expect(offersOthers()).toBe(true);
+});
+
+test('security_043_the_button_goes_at_once_also_where_a_search_or_a_next_page_leaves_sessions_out', async () => {
+  for (const [first, searched] of [
+    [sessionsRead(THIS, IMAC, UNNAMED), sessionsRead(IMAC)],
+    [sessionsPage(SECOND, THIS, IMAC), null],
+  ] as const) {
+    const waits = { kind: 'waits' } as const;
+    const shell = await devicesShown(first, ...(searched === null ? [waits] : [searched, waits]));
+    reduceMotion();
+    if (searched !== null) {
+      await searchFor('imac');
+      await waitFor(() => expect(devicesNow()).toEqual(['Office iMac']));
+    }
+    shell.replies(SIGN_OUT_OTHERS, NOTHING);
+    const asked = await asksToSignOut('Sign out everywhere else', OF_OTHERS);
+
+    await userEvent.click(within(asked).getByRole('button', { name: 'Sign out everywhere else' }));
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog', { name: OF_OTHERS })).toBeNull());
+    await waitFor(() => expect(shell.requestsOf(SESSIONS)).toHaveLength(searched === null ? 2 : 3));
+    expect(offersOthers()).toBe(false);
+    await userEvent.click(
+      within(toastOf('Signed out everywhere else')).getByRole('button', { name: 'Close' }),
+    );
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('security_041_a_device_that_is_signed_out_once_the_person_left_the_page_is_said_and_nothing_is_read', async () => {
+  for (const [operation, name, title, done] of [
+    [SIGN_OUT_ONE, 'Sign out Office iMac', OF_IMAC, 'Office iMac signed out'],
+    [SIGN_OUT_OTHERS, 'Sign out everywhere else', OF_OTHERS, 'Signed out everywhere else'],
+  ] as const) {
+    const shell = await devicesShown(sessionsRead(THIS, IMAC));
+    reduceMotion();
+    shell.replies(operation, { kind: 'waits' });
+    const asked = await asksToSignOut(name, title);
+    await userEvent.click(within(asked).getByRole('button', { name: /^Sign out/ }));
+    await leaves();
+
+    await act(async () => shell.answerWaiting(operation, NOTHING));
+
+    await waitFor(() => expect(toastOf(done)).toBeDefined());
+    await settled();
+    expect(shell.requestsOf(SESSIONS)).toHaveLength(1);
+    await userEvent.click(within(toastOf(done)).getByRole('button', { name: 'Close' }));
+    undrawAndRemoveStandInShell();
+  }
+});
+
 test('security_043_a_search_changes_nothing_of_it', async () => {
   const shell = await devicesShown(
     sessionsRead(THIS, IMAC),
@@ -260,7 +370,7 @@ test('security_043_a_search_changes_nothing_of_it', async () => {
 });
 
 test('security_043_it_asks_first_and_then_every_other_row_goes_and_so_does_the_button', async () => {
-  const shell = await devicesShown(sessionsRead(THIS, IMAC, UNNAMED), { kind: 'waits' });
+  const shell = await devicesShown(sessionsRead(THIS, inCapitals(IMAC), UNNAMED), { kind: 'waits' });
   reduceMotion();
   shell.replies(SIGN_OUT_OTHERS, PROOF, NOTHING);
   shell.replies(PROVE, PROVED);

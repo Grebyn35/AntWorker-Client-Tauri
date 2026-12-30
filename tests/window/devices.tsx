@@ -61,6 +61,12 @@ export const PHONE: SessionItem = {
   provider: 'gitlab',
 };
 
+/** `session` with the letters of its ID in capitals. */
+export const inCapitals = (session: SessionItem): SessionItem => ({
+  ...session,
+  id: session.id.toUpperCase(),
+});
+
 /** The answer of 200 to {@link SESSIONS} with `items`, and `nextCursor`, its `next_cursor`. */
 export function sessionsPage(nextCursor: string | null, ...items: SessionItem[]) {
   return { kind: 'success', status: 200, body: { items, next_cursor: nextCursor } } as const;

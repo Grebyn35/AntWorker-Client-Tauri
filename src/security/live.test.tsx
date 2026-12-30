@@ -5,10 +5,12 @@ import { expect, test, vi } from 'vitest';
 import { moveClock } from '../../tests/window/clock';
 import {
   button,
+  devicesDrawn,
   devicesNow,
   devicesShown,
   field,
   IMAC,
+  inCapitals,
   offersOthers,
   PHONE,
   rowOf,
@@ -26,12 +28,10 @@ import { SECOND } from '../../tests/window/list';
 import { opened } from '../../tests/window/start';
 import { reduceMotion } from '../../tests/window/system';
 import { rowsIn, sends } from '../../tests/window/table';
+import type { SessionItem } from '../contract';
 
 /** The name of the row of {@link THIS}, with what stands beside it. */
 const THIS_ONE = "Olivia's MacBook ProThis device";
-
-/** `session` with the letters of its ID in capitals. */
-const inCapitals = (session: typeof IMAC) => ({ ...session, id: session.id.toUpperCase() });
 
 test('security_039_a_session_that_began_has_the_first_page_read_again_and_its_row_comes', async () => {
   const shell = await devicesShown(sessionsRead(THIS), sessionsRead(PHONE, THIS));
@@ -85,6 +85,45 @@ test('security_039_during_a_search_the_page_is_read_with_it_and_a_session_that_i
   await userEvent.clear(field());
   await waitFor(() => expect(devicesNow()).toHaveLength(3));
   expect(rowOf(PHONE)?.className).not.toMatch(/motion-row/);
+});
+
+test('security_040_a_frame_that_comes_while_the_list_is_first_read_holds_for_its_rows', async () => {
+  const shell = devicesDrawn([{ kind: 'waits' }, sessionsRead(PHONE, THIS)]);
+  await waitFor(() => expect(shell.requestsOf(SESSIONS)).toHaveLength(1));
+  await sends(shell, sessionFrame('session.ended', IMAC));
+
+  await act(async () => shell.answerWaiting(SESSIONS, sessionsRead(THIS, IMAC)));
+
+  await waitFor(() => expect(devicesNow()).toEqual([THIS_ONE]));
+  expect(offersOthers()).toBe(false);
+});
+
+test('security_040_the_case_of_the_letters_of_an_id_changes_nothing', async () => {
+  const [phone, imac, unnamed] = [PHONE, IMAC, UNNAMED].map(inCapitals) as [
+    SessionItem,
+    SessionItem,
+    SessionItem,
+  ];
+  const shell = await devicesShown(
+    sessionsPage(SECOND, THIS, imac),
+    sessionsPage(SECOND, phone, THIS, imac),
+    sessionsRead(unnamed),
+  );
+  await sends(shell, sessionFrame('session.created', IMAC));
+  expect(shell.requestsOf(SESSIONS)).toHaveLength(1);
+  await sends(shell, sessionFrame('session.created', PHONE));
+  await waitFor(() => expect(rowOf(phone)?.classList.contains('motion-row-in')).toBe(true));
+  await sends(shell, sessionFrame('session.ended', IMAC), sessionFrame('session.ended', UNNAMED));
+  await waitFor(() => expect(rowOf(imac)?.classList.contains('motion-row-out')).toBe(true));
+  await waitFor(() => expect(devicesNow()).toEqual(['Phone', THIS_ONE]));
+
+  await userEvent.click(button('Load more'));
+
+  await waitFor(() => expect(shell.requestsOf(SESSIONS)).toHaveLength(3));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull());
+  expect(devicesNow()).toEqual(['Phone', THIS_ONE]);
+  await sends(shell, sessionFrame('session.ended', PHONE));
+  await waitFor(() => expect(offersOthers()).toBe(false));
 });
 
 test('security_040_the_row_of_a_session_that_ended_fades_and_goes_with_no_request', async () => {
@@ -150,6 +189,8 @@ test('security_043_sign_out_everywhere_else_follows_the_sessions_that_begin_and_
 
   await sends(shell, sessionFrame('session.ended', IMAC));
   expect(offersOthers()).toBe(false);
+  // At once, before the read that it asks for has ended.
+  shell.replies(SESSIONS, { kind: 'waits' });
   await sends(shell, sessionFrame('session.created', PHONE));
 
   await waitFor(() => expect(offersOthers()).toBe(true));

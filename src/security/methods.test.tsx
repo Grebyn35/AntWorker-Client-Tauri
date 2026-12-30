@@ -137,6 +137,25 @@ test('security_008_a_way_can_go_only_while_another_that_signs_in_is_left', async
   }
 });
 
+test('security_008_a_provider_that_this_app_cant_ask_is_no_way_that_another_may_go_for', async () => {
+  for (const [ways, removable] of [
+    [{ password: PASSWORD_WAY, providers: [GOOGLE_WAY] }, ['Google']],
+    [{ password: null, providers: [GITHUB_WAY, GOOGLE_WAY] }, ['Google']],
+  ] as const) {
+    await securityShown({
+      ways: [waysRead({ password: ways.password, providers: [...ways.providers] })],
+      offered: [{ ...withProviders, sign_in_providers: [GITHUB, { ...GOOGLE, clients: [] }] }],
+    });
+
+    expect(
+      rows()
+        .filter((row) => row.includes('Remove') || row.includes('Disconnect'))
+        .map(([name]) => name),
+    ).toEqual(removable);
+    undrawAndRemoveStandInShell();
+  }
+});
+
 test('security_008_a_provider_that_became_the_only_way_in_meanwhile_loses_its_button', async () => {
   const shell = await securityShown({ ways: [waysRead(BY_BOTH), waysRead(BY_GITHUB)] });
   expect(hasButton('Disconnect GitHub')).toBe(true);

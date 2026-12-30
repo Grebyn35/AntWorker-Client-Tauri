@@ -8,17 +8,24 @@ import { focusComesBackTo } from '../../tests/window/controls';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectInOrder, expectNoBars, expectStillBars } from '../../tests/window/page';
 import { changing } from '../../tests/window/passwords';
+import { PROOF, PROVE } from '../../tests/window/proof';
 import { withProviders } from '../../tests/window/providers';
 import {
   BY_BOTH,
   BY_PASSWORD,
   button,
+  dialogs,
   FACTORS,
   factorsFrame,
   factorsRead,
+  GITLAB_WAY,
+  hasButton,
   isGone,
   NO_APP,
+  NOTHING,
   PROVED_LATER,
+  presses,
+  REMOVE_WAY,
   requestsSent,
   rowsOf,
   section,
@@ -125,6 +132,7 @@ test('security_004_a_section_that_couldnt_be_read_says_so_in_its_place_and_reads
 
     expect(screen.queryByText(line)).toBeNull();
     expect(sections()).toHaveLength(1);
+    expect(document.querySelector('.skeleton')).not.toBeNull();
     await act(async () => shell.answerWaiting(failing, INTERNAL_ERROR));
     await focusComesBackTo(tryAgain);
     expect(shell.requestsOf(failing === WAYS ? FACTORS : WAYS)).toHaveLength(1);
@@ -174,6 +182,41 @@ test('security_005_a_change_of_the_password_which_may_have_spent_a_recovery_code
   await isGone('Change password');
   expect(rowsOf('Two-step verification')[1]?.[1]).toBe('7 of 10 left');
   expect(shell.requestsOf(WAYS)).toHaveLength(1);
+});
+
+test('security_005_a_proof_by_confirm_its_you_has_the_second_factors_read_again_too', async () => {
+  const shell = await securityShown({ ways: [waysRead(BY_BOTH)], factors: [factorsRead(WITH_APP)] });
+  shell.replies(REMOVE_WAY, PROOF, NOTHING);
+  shell.replies(PROVE, PROVED_LATER);
+  // Confirm it's you reads the ways and the second factors as it shows, and the page once the person has proved who they are.
+  shell.replies(WAYS, waysRead(BY_BOTH));
+  shell.replies(FACTORS, factorsRead(WITH_APP), factorsRead({ ...WITH_APP, recovery_codes_left: 7 }));
+  await presses('Remove password');
+  await userEvent.click(dialogs('Remove your password?', 'Remove password'));
+  const proof = await screen.findByRole('dialog', { name: "Confirm it's you" });
+
+  await userEvent.type(await within(proof).findByLabelText('Password'), 'a password{Enter}');
+
+  await requestsSent(shell, FACTORS, 3);
+  await isGone('Remove your password?');
+  await waitFor(() => expect(rowsOf('Two-step verification')[1]?.[1]).toBe('7 of 10 left'));
+  expect(shell.requestsOf(REMOVE_WAY)).toHaveLength(2);
+});
+
+test('security_005_where_the_button_that_has_focus_goes_with_a_read_the_first_of_its_section_takes_it', async () => {
+  const shell = await securityShown({
+    ways: [waysRead({ ...BY_BOTH, providers: [...BY_BOTH.providers, GITLAB_WAY] }), waysRead(BY_BOTH)],
+    factors: [factorsRead(WITH_APP), factorsRead(NO_APP)],
+  });
+  button('Disconnect gitlab').focus();
+  await act(async () => shell.frame(wayFrame('identity.removed', GITLAB_WAY.id)));
+  await waitFor(() => expect(hasButton('Disconnect gitlab')).toBe(false));
+  await focusComesBackTo(() => button('Change password'));
+  button('New recovery codes').focus();
+
+  await act(async () => shell.frame(factorsFrame('second_factor.removed')));
+
+  await focusComesBackTo(() => button('Set up'));
 });
 
 test('security_005_where_the_replay_was_cut_short_both_are_read_again_and_otherwise_neither', async () => {

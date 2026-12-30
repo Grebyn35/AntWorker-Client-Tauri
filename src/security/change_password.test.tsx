@@ -147,6 +147,18 @@ test('security_018_what_is_no_password_is_sent_too', async () => {
   expect(sent(shell)).toEqual([{ operation: CHANGE_PASSWORD, body: { current_password: '', password: '' } }]);
 });
 
+test('security_018_the_passwords_go_as_they_were_typed_with_the_spaces_at_their_ends', async () => {
+  const shell = await changing([{ kind: 'waits' }]);
+  await userEvent.type(currentField(), ` ${OLD} `);
+  await userEvent.type(newField(), ` ${NEW} `);
+
+  await userEvent.click(send());
+
+  expect(sent(shell)).toEqual([
+    { operation: CHANGE_PASSWORD, body: { current_password: ` ${OLD} `, password: ` ${NEW} ` } },
+  ]);
+});
+
 test('security_018_the_code_of_the_app_goes_with_them_or_a_recovery_code_in_its_field', async () => {
   const shell = await changing([{ kind: 'waits' }], WITH_APP);
   await typesPasswords(NEW, '482915');
@@ -198,11 +210,26 @@ test('security_019_a_refused_password_is_said_under_its_field_which_keeps_it_and
     expect([currentField().value, newField().value]).toEqual([OLD, typed]);
     const other = field === currentField ? newField() : currentField();
     expect(other.getAttribute('aria-invalid')).not.toBe('true');
+    // An account whose app the page doesn't know of is asked for no code yet.
+    expect(within(dialog(CHANGE)).queryByLabelText('Code from your authenticator app')).toBeNull();
+    // The mark stays while the person types.
+    await userEvent.type(field(), 'x');
+    expect(within(dialog(CHANGE)).getByText(line)).toBeDefined();
     await userEvent.click(send());
     expect(sent(shell)).toHaveLength(2);
     expect(field().getAttribute('aria-invalid')).not.toBe('true');
     undrawAndRemoveStandInShell();
   }
+});
+
+test('security_019_a_refused_password_leaves_the_code_that_was_typed', async () => {
+  await changing([refusal(403, 'auth.wrong_password')], WITH_APP);
+  await typesPasswords(NEW, '482915');
+
+  await userEvent.click(send());
+
+  await within(dialog(CHANGE)).findByText(WRONG_PASSWORD);
+  expect(codeBoxes().value).toBe('482915');
 });
 
 test('security_019_where_both_are_refused_each_says_so_and_the_first_takes_focus', async () => {
@@ -228,8 +255,21 @@ test('security_020_where_the_api_asks_for_a_code_the_boxes_show_with_focus_and_t
   expect(sent(shell)[1]).toEqual(change({ code: '482915' }));
 });
 
+test('security_020_a_code_that_is_asked_for_while_its_field_shows_is_any_other_failure', async () => {
+  await changing([refusal(403, 'auth.second_factor_required')], WITH_APP);
+
+  await userEvent.click(send());
+
+  const line = await within(dialog(CHANGE)).findByRole('alert');
+  expect(line.textContent).toMatch(/^Couldn't change the password\. Try again/);
+});
+
 test('security_020_a_wrong_code_is_said_under_its_field_which_is_emptied_until_the_next_press', async () => {
-  for (const failure of [refusal(403, 'auth.wrong_second_factor'), fieldErrors('/code')]) {
+  for (const failure of [
+    refusal(403, 'auth.wrong_second_factor'),
+    fieldErrors('/code'),
+    fieldErrors('/recovery_code'),
+  ]) {
     const shell = await changing([failure, { kind: 'waits' }], WITH_APP);
     await typesPasswords(NEW, '482915');
 
@@ -240,11 +280,24 @@ test('security_020_a_wrong_code_is_said_under_its_field_which_is_emptied_until_t
     expect(codeBoxes().value).toBe('');
     expect(codeBoxes().getAttribute('aria-invalid')).toBe('true');
     expect(document.activeElement).toBe(codeBoxes());
+    await userEvent.type(codeBoxes(), '1');
+    expect(within(dialog(CHANGE)).getByText(WRONG_CODE)).toBeDefined();
     await userEvent.click(send());
     expect(sent(shell)).toHaveLength(2);
     expect(within(dialog(CHANGE)).queryByText(WRONG_CODE)).toBeNull();
     undrawAndRemoveStandInShell();
   }
+});
+
+test('security_020_the_link_to_the_other_field_leaves_the_mark_of_a_password', async () => {
+  await changing([fieldErrors('/current_password', '/code')], WITH_APP);
+  await userEvent.click(send());
+  await within(dialog(CHANGE)).findByText(WRONG_CODE);
+
+  await userEvent.click(dialogs(CHANGE, 'Use a recovery code', 'link'));
+
+  expect(within(dialog(CHANGE)).queryByText(WRONG_CODE)).toBeNull();
+  expect(within(dialog(CHANGE)).getByText('Enter your current password.')).toBeDefined();
 });
 
 test('security_020_a_wrong_code_of_an_account_whose_app_the_page_didnt_know_of_shows_the_boxes_so', async () => {
@@ -257,7 +310,11 @@ test('security_020_a_wrong_code_of_an_account_whose_app_the_page_didnt_know_of_s
 });
 
 test('security_020_a_wrong_recovery_code_is_said_under_its_field_until_the_link_to_the_other', async () => {
-  for (const failure of [refusal(403, 'auth.wrong_second_factor'), fieldErrors('/recovery_code')]) {
+  for (const failure of [
+    refusal(403, 'auth.wrong_second_factor'),
+    fieldErrors('/code'),
+    fieldErrors('/recovery_code'),
+  ]) {
     await changing([failure], WITH_APP);
     await userEvent.click(dialogs(CHANGE, 'Use a recovery code', 'link'));
     await userEvent.type(recoveryField(), RECOVERY);
@@ -304,6 +361,8 @@ test('security_021_any_other_failure_is_said_above_the_buttons_and_the_dialog_ke
       const line = await within(dialog(CHANGE)).findByRole('alert');
       expect(line.textContent).toMatch(/^Couldn't change the password\. Try again/);
       expectInOrder(newField(), line, dialogs(CHANGE, 'Cancel'));
+      await userEvent.type(newField(), 'x{Backspace}');
+      expect(within(dialog(CHANGE)).getByRole('alert')).toBe(line);
     }
     expect([currentField().value, newField().value]).toEqual([OLD, NEW]);
     expectWorking(send(), false);

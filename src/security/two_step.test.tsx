@@ -1,7 +1,7 @@
-import { screen, within } from '@testing-library/dom';
+import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { failuresOfEachKind, INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
 import {
   expectDisabled,
@@ -23,6 +23,7 @@ import {
   dialogs,
   expectSaidIn,
   FACTORS,
+  factorsFrame,
   factorsRead,
   givesTheProofUp,
   hasButton,
@@ -77,8 +78,11 @@ test('security_025_the_section_of_an_account_with_no_app_offers_to_set_one_up', 
 test('security_025_the_section_of_an_account_with_an_app_shows_it_and_how_many_codes_are_left', async () => {
   for (const [lastUsedAt, left, used] of [
     ['2026-12-03T10:00:00Z', 8, 'last used on Dec 3, 2026'],
-    [new Date().toISOString(), 1, 'last used today'],
+    // The day before, less than a day ago.
+    ['2026-12-10T23:00:00Z', 8, 'last used on Dec 10, 2026'],
+    ['2026-12-11T00:30:00Z', 1, 'last used today'],
   ] as const) {
+    vi.setSystemTime(new Date('2026-12-11T10:00:00Z'));
     await securityShown({
       factors: [
         factorsRead({
@@ -98,6 +102,7 @@ test('security_025_the_section_of_an_account_with_an_app_shows_it_and_how_many_c
       ['Recovery codes', `${left} of 10 left`, 'New recovery codes'],
     ]);
     expect(hasButton('Set up')).toBe(false);
+    expect(within(twoStep()).queryByRole('alert')).toBeNull();
     await expectAccessible(twoStep());
     undrawAndRemoveStandInShell();
   }
@@ -170,16 +175,50 @@ test('security_026_too_many_tries_have_the_button_wait_and_any_other_failure_is_
   expect(screen.queryByRole('alertdialog')).toBeNull();
 });
 
-test('security_026_a_setup_that_starts_once_the_person_left_the_page_opens_nothing', async () => {
+/** Presses `Set up`, and leaves the page before the API answers with `reply`. */
+async function leftBefore(reply: Exclude<Reply, { kind: 'waits' }>): Promise<void> {
   const shell = await securityShown();
   shell.replies(START_SETUP, { kind: 'waits' });
   await presses('Set up');
   await leaves();
+  await act(async () => shell.answerWaiting(START_SETUP, reply));
+}
 
-  await act(async () => shell.answerWaiting(START_SETUP, SETUP_READ));
+test('security_026_a_setup_that_starts_once_the_person_left_the_page_opens_nothing', async () => {
+  await leftBefore(SETUP_READ);
 
   await settled();
   expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('security_026_a_failure_that_comes_once_the_person_left_the_page_is_a_toast_also_after_too_many_tries', async () => {
+  await leftBefore(TOO_MANY);
+
+  await waitFor(() => expect(toastOf("Couldn't start the setup")).toBeDefined());
+  expect(screen.getByText('Too many tries. You can try again in 12 minutes.')).toBeDefined();
+});
+
+test('security_033_codes_that_come_once_the_person_left_the_page_are_said_and_show_nowhere', async () => {
+  const shell = await withApp(NEW_CODES, { kind: 'waits' });
+  await presses('New recovery codes');
+  await userEvent.click(dialogs(OF_CODES, 'Get new codes'));
+  await leaves();
+
+  await act(async () => shell.answerWaiting(NEW_CODES, CODES_READ));
+
+  await waitFor(() => expect(toastOf('Recovery codes replaced')).toBeDefined());
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('security_034_where_the_person_left_the_page_an_app_that_is_required_is_a_toast_too', async () => {
+  const shell = await withApp(REMOVE_APP, { kind: 'waits' });
+  await presses('Remove authenticator app');
+  await userEvent.click(dialogs(OF_APP, 'Remove app'));
+  await leaves();
+
+  await act(async () => shell.answerWaiting(REMOVE_APP, REQUIRED));
+
+  await waitFor(() => expect(toastOf("Couldn't remove the authenticator app")).toBeDefined());
 });
 
 test('security_033_new_recovery_codes_asks_first_and_then_shows_the_codes_until_they_are_saved', async () => {
@@ -205,6 +244,18 @@ test('security_033_new_recovery_codes_asks_first_and_then_shows_the_codes_until_
     within(toastOf('Recovery codes replaced')).getByText('The ones you had before no longer work.'),
   ).toBeDefined();
   await focusComesBackTo(() => button('New recovery codes'));
+});
+
+test('security_033_where_the_app_was_removed_while_the_codes_show_the_focus_goes_to_set_up', async () => {
+  const shell = await securityShown({ factors: [factorsRead(WITH_APP), factorsRead(NO_APP)] });
+  shell.replies(NEW_CODES, CODES_READ);
+  await presses('New recovery codes');
+  await userEvent.click(dialogs(OF_CODES, 'Get new codes'));
+  await requestsSent(shell, FACTORS, 2);
+
+  await savesTheCodes();
+
+  await focusComesBackTo(() => button('Set up'));
 });
 
 test('security_034_remove_asks_first_and_then_the_section_shows_no_app_with_focus_on_set_up', async () => {
@@ -242,6 +293,14 @@ test('security_034_where_the_deployment_requires_an_app_a_line_says_so_until_a_p
     expectInOrder(within(twoStep()).getByRole('list'), line);
     expect(rowsOf('Two-step verification')).toHaveLength(2);
     expect(screen.queryByRole('alertdialog')).toBeNull();
+    // Neither a read of the second factors again nor a button of the other section takes it.
+    shell.replies(FACTORS, factorsRead(WITH_APP));
+    await act(async () => shell.frame(factorsFrame('recovery_codes.issued')));
+    await requestsSent(shell, FACTORS, 2);
+    await presses('Change password');
+    await userEvent.keyboard('{Escape}');
+    await isGone('Change password');
+    expect(screen.getByText(required)).toBeDefined();
     await presses(next);
     expect(screen.queryByText(required)).toBeNull();
     undrawAndRemoveStandInShell();
