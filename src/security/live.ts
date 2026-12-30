@@ -101,7 +101,7 @@ class Live {
 
   /**
    * Takes a frame that the page asked for: one that says that a session began, which has the list read its
-   * first page again, where no row shows it, one that says that a session ended, whose row goes, and
+   * first page again, where no row shows it and it hasn't ended, one that says that a session ended, whose row goes, and
    * `stream.opened`, which has the first page read again where it says that the replay was cut short.
    */
   readonly frame = (frame: Frame): void => {

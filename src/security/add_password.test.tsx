@@ -27,6 +27,7 @@ import {
   GOOGLE_WAY,
   givesTheProofUp,
   isGone,
+  leaves,
   presses,
   requestsSent,
   rowsOf,
@@ -166,6 +167,17 @@ test('security_023_once_the_password_is_added_the_page_shows_it_with_focus_on_it
     ),
   ).toBeDefined();
   await focusComesBackTo(() => button('Change password'));
+});
+
+test('security_023_a_password_that_is_added_once_the_person_left_the_page_is_said', async () => {
+  const shell = await adding([{ kind: 'waits' }]);
+  await userEvent.type(addedField(), NEW);
+  await userEvent.click(send());
+  await leaves();
+
+  await act(async () => shell.answerWaiting(ADD_PASSWORD, ADDED));
+
+  await waitFor(() => expect(toastOf('Password added')).toBeDefined());
 });
 
 test('security_024_a_refused_password_is_said_under_its_field_until_the_next_press', async () => {

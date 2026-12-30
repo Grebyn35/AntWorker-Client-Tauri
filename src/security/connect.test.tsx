@@ -109,7 +109,9 @@ test('security_009_cancel_gives_the_page_up_with_nothing_said_or_sent_and_the_fo
   await pages.came();
   await settled();
   expect(shell.requestsOf(CONNECT)).toEqual([]);
-  expect(within(section('Sign-in methods')).queryByRole('alert')).toBeNull();
+  const methods = within(section('Sign-in methods'));
+  expect([methods.queryByRole('alert'), methods.queryByRole('status')]).toEqual([null, null]);
+  expect(screen.queryByRole('alertdialog')).toBeNull();
 });
 
 test('security_010_what_the_page_gave_connects_the_provider_whose_button_then_disconnects_it', async () => {

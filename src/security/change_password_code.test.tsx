@@ -1,4 +1,4 @@
-import { waitFor, within } from '@testing-library/dom';
+import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
@@ -105,6 +105,8 @@ test('security_017_the_field_of_a_code_goes_with_the_app_also_once_the_api_refus
       [NO_APP, WITH_APP, NO_APP],
       [factorsFrame('second_factor.enabled'), removed],
     ],
+    // One of which the page learns nothing until it reads that it has gone, in an answer of its own.
+    [refusal(403, 'auth.second_factor_required'), [NO_APP, { ...NO_APP }], [removed]],
   ] as const) {
     const shell = await changing([failure, { kind: 'waits' }], ...factors);
     await userEvent.click(sendButton());
@@ -123,6 +125,45 @@ test('security_017_the_field_of_a_code_goes_with_the_app_also_once_the_api_refus
     expect(changesSent(shell)[1]).toEqual(change());
     undrawAndRemoveStandInShell();
   }
+});
+
+test('security_017_the_field_of_a_code_that_went_with_the_app_shows_as_at_first_with_another', async () => {
+  const shell = await changing([refusal(403, 'auth.wrong_second_factor')], WITH_APP, NO_APP, WITH_APP);
+  await userEvent.click(dialogs(CHANGE, 'Use a recovery code', 'link'));
+  await userEvent.click(sendButton());
+  await within(dialog(CHANGE)).findByText(WRONG_RECOVERY);
+  await userEvent.type(recoveryField(), '7K2M');
+  await act(async () => shell.frame(factorsFrame('second_factor.removed')));
+  await waitFor(() => expect(within(dialog(CHANGE)).queryByRole('link')).toBeNull());
+
+  await act(async () => shell.frame(factorsFrame('second_factor.enabled')));
+
+  await waitFor(() => expect(codeBoxes().value).toBe(''));
+  expect(codeBoxes().getAttribute('aria-invalid')).toBe('false');
+  expect(within(dialog(CHANGE)).queryByRole('alert')).toBeNull();
+});
+
+test('security_017_a_read_that_still_finds_the_app_leaves_the_field_of_a_code_as_it_is', async () => {
+  const shell = await changing([], WITH_APP, { ...WITH_APP, recovery_codes_left: 7 });
+  await userEvent.click(dialogs(CHANGE, 'Use a recovery code', 'link'));
+  await userEvent.type(recoveryField(), '7K2M');
+
+  await act(async () => shell.frame(factorsFrame('recovery_codes.issued')));
+
+  // On the page under the dialog.
+  expect(await screen.findByText('7 of 10 left')).toBeDefined();
+  expect(recoveryField().value).toBe('7K2M');
+});
+
+test('security_019_the_mark_of_a_password_stays_as_the_field_of_a_code_goes_with_the_app', async () => {
+  const shell = await changing([fieldErrors('/current_password', '/code')], WITH_APP, NO_APP);
+  await userEvent.click(sendButton());
+  await within(dialog(CHANGE)).findByText(WRONG_CODE);
+
+  await act(async () => shell.frame(factorsFrame('second_factor.removed')));
+
+  await waitFor(() => expect(within(dialog(CHANGE)).queryByText(WRONG_CODE)).toBeNull());
+  expect(within(dialog(CHANGE)).getByText('Enter your current password.')).toBeDefined();
 });
 
 test('security_020_what_shows_as_the_answer_comes_says_whether_the_boxes_show_so', async () => {

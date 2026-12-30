@@ -4,7 +4,7 @@
 
 import { type RefObject, useRef } from 'react';
 import { formatDate, Icons, Link } from '../components';
-import type { Identities } from '../contract';
+import type { Identities, SecondFactorsResponse } from '../contract';
 import {
   type HeldRead,
   InTheBrowser,
@@ -32,8 +32,8 @@ import { say } from './words';
 interface MethodsProps {
   readonly held: Identities;
   readonly reads: HeldRead<Identities>;
-  /** Whether the account has an authenticator app, whose code a change of the password needs. */
-  readonly hasApp: boolean;
+  /** The account's second factors, or `null` while the page holds none: a change of the password needs the code of an app among them. */
+  readonly factors: SecondFactorsResponse | null;
   /** Takes the section's first button, to which the page gives focus. */
   readonly first: RefObject<HTMLElement | null>;
 }
@@ -42,7 +42,7 @@ interface MethodsProps {
 const day = (at: string): string => formatDate(new Date(at), 'date');
 
 /** The section, whose rows are as `reads` hold them, `held`. */
-export function Methods({ held, reads, hasApp, first }: MethodsProps) {
+export function Methods({ held, reads, factors, first }: MethodsProps) {
   const ways = waysOf(held, useCapabilities());
   const connection = useConnection(reads);
   const again = useRef<HTMLAnchorElement>(null);
@@ -119,7 +119,7 @@ export function Methods({ held, reads, hasApp, first }: MethodsProps) {
         </p>
       )}
       {connection.until === null ? null : <WaitLine until={connection.until} words={say.tooManyTries} />}
-      <ChangePassword isOpen={changing.isOpen} onClose={changing.close} hasApp={hasApp} />
+      <ChangePassword isOpen={changing.isOpen} onClose={changing.close} factors={factors} />
       <AddPassword
         isOpen={adding.isOpen}
         onClose={adding.close}

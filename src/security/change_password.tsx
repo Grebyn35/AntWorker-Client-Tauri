@@ -3,6 +3,7 @@
 // (SECURITY-017 to SECURITY-021).
 
 import { type RefObject, useEffect, useRef, useState } from 'react';
+import type { SecondFactorsResponse } from '../contract';
 import {
   type LostFocus,
   namesField,
@@ -23,8 +24,8 @@ import { say } from './words';
 interface ChangePasswordProps {
   readonly isOpen: boolean;
   readonly onClose: () => void;
-  /** Whether the account has an authenticator app, whose code the dialog then asks for from the start. */
-  readonly hasApp: boolean;
+  /** The account's second factors, as the page holds them, or `null` while it holds none: the dialog asks for the code of an app among them. */
+  readonly factors: SecondFactorsResponse | null;
 }
 
 /** The dialog, of which each opening draws one of its own. */
@@ -59,20 +60,27 @@ function refusedOf(failure: SendFailure, next: string): Refused {
 }
 
 /** The fields of the dialog, and what each holds and shows. */
-function useFields(hasApp: boolean) {
+function useFields(factors: SecondFactorsResponse | null) {
+  const hasApp = factors !== null && factors.totp !== null;
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [code, setCode] = useState('');
   const [kind, setKind] = useState<CodeKind>('app');
-  // The API asks for a code of an account whose app the page doesn't know of, as where its read failed. What
-  // the page learns of the app since takes the place of that.
+  // The API asks for a code of an account whose app the page doesn't know of, as where its read failed.
   const [asked, setAsked] = useState(false);
-  const [knew, setKnew] = useState(hasApp);
-  if (knew !== hasApp) {
-    setKnew(hasApp);
-    setAsked(false);
-  }
   const [refused, setRefused] = useState(NONE);
+  // Each read of the second factors gives an object of its own, and says whether there is an app: where there
+  // is none, the field of the code goes, with all that it held.
+  const [read, setRead] = useState(factors);
+  if (read !== factors) {
+    setRead(factors);
+    setAsked(false);
+    if (!hasApp) {
+      setKind('app');
+      setCode('');
+      setRefused({ ...refused, code: false });
+    }
+  }
   const refs: Readonly<Record<keyof Refused, RefObject<HTMLInputElement | null>>> = {
     current: useRef<HTMLInputElement>(null),
     next: useRef<HTMLInputElement>(null),
@@ -91,8 +99,7 @@ function useFields(hasApp: boolean) {
   /** Shows what the API refused of the fields, and gives whether it refused one, or asked for a code. */
   const shows = (failure: SendFailure): boolean => {
     // Read as the answer comes: the field may have gone since the press, with an app that another device removed.
-    const showsCode = refs.code.current !== null;
-    const isAsked = !showsCode && refusedAs(failure, 'auth.second_factor_required');
+    const isAsked = refs.code.current === null && refusedAs(failure, 'auth.second_factor_required');
     const now = refusedOf(failure, next);
     const first = isAsked ? 'code' : (['current', 'next', 'code'] as const).find((each) => now[each]);
     if (first === undefined) {
@@ -102,10 +109,6 @@ function useFields(hasApp: boolean) {
     if (isAsked || now.code) {
       setAsked(true);
       setCode('');
-    }
-    if (!showsCode) {
-      // The field that went may have been that of a recovery code.
-      setKind('app');
     }
     setFocusOn({ field: first });
     return true;
@@ -165,10 +168,10 @@ interface CodeOfAppProps {
 }
 
 /** One opening of the dialog. */
-function Dialog({ isOpen, onClose, hasApp }: ChangePasswordProps) {
+function Dialog({ isOpen, onClose, factors }: ChangePasswordProps) {
   const hold = useHoldSession();
   const requests = useRequests(isOpen);
-  const fields = useFields(hasApp);
+  const fields = useFields(factors);
   const focus = useLostFocus(() => fields.refs.current.current?.focus());
   const change = (): void =>
     requests.sends({

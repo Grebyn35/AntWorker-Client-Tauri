@@ -52,7 +52,7 @@ function Sections() {
       </div>
     );
   }
-  const hasApp = factors.state.state === 'read' && factors.state.held.totp !== null;
+  const heldFactors = factors.state.state === 'read' ? factors.state.held : null;
   return (
     <div className="motion-fade-in -mt-1 flex flex-col">
       <SectionOf
@@ -62,7 +62,7 @@ function Sections() {
         line={say.couldntLoadMethods}
         first={methods}
       >
-        {(held) => <Methods held={held} reads={identities.reads} hasApp={hasApp} first={methods} />}
+        {(held) => <Methods held={held} reads={identities.reads} factors={heldFactors} first={methods} />}
       </SectionOf>
       <SectionOf of={factors} rows={1} title={say.twoStep} line={say.couldntLoadTwoStep} first={twoStep}>
         {(held) => <TwoStep held={held} reads={factors.reads} first={twoStep} />}

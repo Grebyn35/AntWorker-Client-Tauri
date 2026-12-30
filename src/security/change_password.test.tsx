@@ -196,6 +196,18 @@ test('security_018_once_the_password_is_changed_the_dialog_closes_the_window_hol
   expect(changesSent(shell)).toHaveLength(1);
 });
 
+test('security_018_a_password_that_is_changed_once_the_person_left_the_page_is_said_and_its_session_held', async () => {
+  const shell = await changing([{ kind: 'waits' }]);
+  await typesPasswords();
+  await userEvent.click(sendButton());
+  await leaves();
+
+  await act(async () => shell.answerWaiting(CHANGE_PASSWORD, CHANGED));
+
+  await waitFor(() => expect(toastOf('Password changed')).toBeDefined());
+  expect(holdsTheChanged()).toBe(true);
+});
+
 test('security_019_a_refused_password_is_said_under_its_field_which_keeps_it_and_takes_focus', async () => {
   const long = `${'a'.repeat(129)}`;
   for (const [failure, typed, field, line] of [
