@@ -69,17 +69,28 @@ pub fn take() {
     }
 }
 
+/// Whether each motion of the window that ends has ended, as a dialog's that comes, where the turning of
+/// a spinner never does.
+const STILL: &str = "document.getAnimations().every((motion) => \
+    motion.playState !== 'running' || motion.effect.getComputedTiming().endTime === Infinity)";
+
 /// Photographs the window of `driver` at each size and zoom, into the file that `file` gives for its
-/// name.
+/// name, each once the window stands still.
 fn photograph(driver: &Driver, file: impl Fn(&str) -> PathBuf) {
+    let taken = |name: &str| {
+        // What came has its motion from the frame that draws it.
+        driver.wait_for_a_frame();
+        driver.wait_until(STILL);
+        driver.photograph(&file(name));
+    };
     driver.resize(WIDE.0, WIDE.1);
-    driver.photograph(&file("wide"));
+    taken("wide");
     driver.resize(SMALLEST.0, SMALLEST.1);
     for (zoom, steps) in ZOOMS {
         for _ in 0..steps {
             let zoomed = driver.invoke("plugin:shell|zoom", "{ step: 'in' }");
             assert_eq!(zoomed[0], json!("ok"), "the window zooms in");
         }
-        driver.photograph(&file(&format!("small-{zoom}")));
+        taken(&format!("small-{zoom}"));
     }
 }
