@@ -16,6 +16,7 @@ import { expectAccessible, expectInOrder, toastOf } from '../../tests/window/pag
 import { ADD, ADDED, addedField, adding, NEW } from '../../tests/window/passwords';
 import { expectToastOf } from '../../tests/window/profile';
 import { PROOF } from '../../tests/window/proof';
+import { WITHOUT_GOOGLE } from '../../tests/window/providers';
 import {
   ADD_PASSWORD,
   button,
@@ -73,6 +74,21 @@ test('security_022_add_password_opens_the_dialog_with_focus_on_its_field_and_nam
   }
 });
 
+test('security_022_the_line_names_no_provider_that_this_app_cant_ask', async () => {
+  for (const [providers, line] of [
+    [
+      [GITHUB_WAY, GOOGLE_WAY],
+      "You'll be able to sign in with your email address and this password, as well as through GitHub.",
+    ],
+    [[GOOGLE_WAY], "You'll be able to sign in with your email address and this password."],
+  ] as const) {
+    await adding([], { password: null, providers: [...providers] }, WITHOUT_GOOGLE);
+
+    expect(within(dialog(ADD)).getByText(line)).toBeDefined();
+    undrawAndRemoveStandInShell();
+  }
+});
+
 test('security_022_cancel_and_esc_close_the_dialog_a_press_outside_it_doesnt_and_each_opening_is_empty', async () => {
   const shell = await adding();
   for (const close of [() => userEvent.click(dialogs(ADD, 'Cancel')), () => userEvent.keyboard('{Escape}')]) {
@@ -110,6 +126,15 @@ test('security_023_a_press_and_enter_send_the_password_and_nothing_goes_or_close
     expect(dialog(ADD)).toBeDefined();
     undrawAndRemoveStandInShell();
   }
+});
+
+test('security_023_the_password_goes_as_it_was_typed_with_the_spaces_at_its_ends', async () => {
+  const shell = await adding([{ kind: 'waits' }]);
+  await userEvent.type(addedField(), ` ${NEW} `);
+
+  await userEvent.click(send());
+
+  expect(sent(shell)).toEqual([{ operation: ADD_PASSWORD, body: { password: ` ${NEW} ` } }]);
 });
 
 test('security_023_the_dialog_waits_while_the_proof_that_the_api_asks_for_stands_over_it', async () => {

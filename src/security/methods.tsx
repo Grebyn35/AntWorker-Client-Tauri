@@ -44,15 +44,17 @@ const day = (at: string): string => formatDate(new Date(at), 'date');
 /** The section, whose rows are as `reads` hold them, `held`. */
 export function Methods({ held, reads, hasApp, first }: MethodsProps) {
   const ways = waysOf(held, useCapabilities());
-  const giveFocus = (): void => first.current?.focus();
-  const focus = useLostFocus(giveFocus);
   const connection = useConnection(reads);
+  const again = useRef<HTMLAnchorElement>(null);
+  // While a provider is being connected, the section's first button is disabled, and the link takes the focus.
+  const giveFocus = (): void => (again.current ?? first.current)?.focus();
+  const focus = useLostFocus(giveFocus);
   // The buttons of the providers' rows, to which focus goes from the links of the wait for one's page.
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const last = useRef('');
   // The provider's row may have gone meanwhile, as where the capabilities list the provider no more.
   const linksFocus = useLostFocus(() => (buttons.current.get(last.current) ?? first.current)?.focus());
-  const removal = useRemoval(reads, giveFocus);
+  const removal = useRemoval(reads, ways.through, giveFocus);
   const changing = useOpened(giveFocus);
   const adding = useOpened(giveFocus);
   const isBusy = connection.through !== null;
@@ -105,7 +107,9 @@ export function Methods({ held, reads, hasApp, first }: MethodsProps) {
           />
         ))}
       </Rows>
-      {connection.through === null ? null : <BrowserWait connection={connection} focus={linksFocus} />}
+      {connection.through === null ? null : (
+        <BrowserWait connection={connection} focus={linksFocus} first={again} />
+      )}
       {connection.line === null ? null : (
         <p
           role={connection.line.isAlert ? 'alert' : 'status'}
@@ -134,19 +138,18 @@ interface RemovePasswordProps {
   readonly ways: Ways;
   readonly focus: LostFocus;
   readonly isDisabled: boolean;
-  readonly onPress: (id: string, through: string, button: Element) => void;
+  readonly onPress: (id: string, button: Element) => void;
 }
 
 /** The button that removes the password, where the account has one and keeps another way in (SECURITY-008). */
 function RemovePassword({ held: { password }, ways, focus, isDisabled, onPress }: RemovePasswordProps) {
-  const { through } = ways;
-  return password === null || through === null ? null : (
+  return password === null || ways.through === null ? null : (
     <RowButton
       focus={focus}
       variant="quiet"
       aria-label={say.removePassword}
       isDisabled={isDisabled}
-      onPress={({ target }) => onPress(password.id, through, target)}
+      onPress={({ target }) => onPress(password.id, target)}
     >
       {say.remove}
     </RowButton>
@@ -210,18 +213,23 @@ interface BrowserWaitProps {
   readonly connection: Connection;
   /** What holds the focus that a link takes with it as the wait ends. */
   readonly focus: LostFocus;
+  /** Takes the first link, to which the section gives focus during the wait. */
+  readonly first: RefObject<HTMLAnchorElement | null>;
 }
 
 /** The wait for the page of the provider in the browser, and for the API once the page has answered (SECURITY-009, SECURITY-010). */
-function BrowserWait({ connection: { through, isBack, giveUp }, focus }: BrowserWaitProps) {
-  const again = useLosesFocus<HTMLAnchorElement>(focus);
+function BrowserWait({ connection: { through, isBack, giveUp }, focus, first }: BrowserWaitProps) {
+  const own = useLosesFocus<HTMLAnchorElement>(focus);
   const cancel = useLosesFocus<HTMLAnchorElement>(focus);
   return through === null ? null : (
     <div className="flex max-w-[560px] flex-col gap-2.5">
       <InTheBrowser provider={through} {...(isBack ? { words: say.connecting(through.name) } : {})} />
       <div className="type-ui flex flex-wrap justify-between gap-x-4 gap-y-2">
         <OpenAgain
-          ref={again}
+          ref={(shown: HTMLAnchorElement | null) => {
+            own.current = shown;
+            first.current = shown;
+          }}
           isWaiting={isBack}
           failed={() => toastFailed(say.couldntOpenAgain, say.nothingChanged)}
         />

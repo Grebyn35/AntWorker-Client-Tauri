@@ -3,7 +3,14 @@ import { act } from 'react';
 import { expect, test } from 'vitest';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, expectInOrder } from '../../tests/window/page';
-import { COMPANY, GITHUB, GOOGLE, providerOf, withProviders } from '../../tests/window/providers';
+import {
+  COMPANY,
+  GITHUB,
+  GOOGLE,
+  providerOf,
+  WITHOUT_GOOGLE,
+  withProviders,
+} from '../../tests/window/providers';
 import {
   BY_BOTH,
   BY_GITHUB,
@@ -144,7 +151,7 @@ test('security_008_a_provider_that_this_app_cant_ask_is_no_way_that_another_may_
   ] as const) {
     await securityShown({
       ways: [waysRead({ password: ways.password, providers: [...ways.providers] })],
-      offered: [{ ...withProviders, sign_in_providers: [GITHUB, { ...GOOGLE, clients: [] }] }],
+      offered: [WITHOUT_GOOGLE],
     });
 
     expect(

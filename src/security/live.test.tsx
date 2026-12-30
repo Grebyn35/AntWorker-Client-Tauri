@@ -181,7 +181,7 @@ test('security_040_the_focus_of_the_rows_button_stays_in_the_table_or_goes_to_th
   await waitFor(() => expect(document.activeElement).toBe(field()));
 });
 
-test('security_043_sign_out_everywhere_else_follows_the_sessions_that_begin_and_end_also_during_a_search', async () => {
+test('security_044_sign_out_everywhere_else_follows_the_sessions_that_begin_and_end_also_during_a_search', async () => {
   const shell = await devicesShown(sessionsRead(THIS, IMAC), sessionsRead(), sessionsRead());
   reduceMotion();
   await searchFor('phone');

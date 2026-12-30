@@ -125,17 +125,21 @@ class Live {
     }
   };
 
-  /** Has every row but this device's go, and reads the first page again, once the others were signed out (SECURITY-043). */
-  readonly othersGo = (): void => {
-    for (const { id, current } of this.rows()) {
-      if (!current) {
-        this.goes(idOf(id));
+  /**
+   * Gives what takes that every other session has ended which the page knows of now, as the request that signs
+   * them out goes, and reads the first page again (SECURITY-043). One that begins meanwhile may have come after
+   * the API signed the others out, and that read says whether it is still there.
+   */
+  readonly signsOthersOut = (): (() => void) => {
+    const known = [...this.others];
+    return () => {
+      for (const id of known) {
+        this.goes(id);
       }
-    }
-    this.others.clear();
-    this.hasMore = false;
-    this.says();
-    this.list?.follow();
+      this.hasMore = false;
+      this.says();
+      this.list?.follow();
+    };
   };
 
   private began(id: string): void {
@@ -171,8 +175,8 @@ export interface Devices {
   readonly isElsewhere: boolean;
   /** What takes the ID of a session that has ended, in small letters. */
   readonly goes: (id: string) => void;
-  /** Is called once every other session has ended. */
-  readonly othersGo: () => void;
+  /** Is called as the request that ends every other session goes, and gives what is called once it is done. */
+  readonly signsOthersOut: () => () => void;
 }
 
 /** The sessions that show while no row does. */
@@ -191,5 +195,5 @@ export function useDevices(): Devices {
   useFrames('session.ended', live.frame);
   useFrames('stream.opened', live.frame);
   const rows = shown.kind === 'rows' ? shown.rows : NONE;
-  return { list, rows, moving, isElsewhere, goes: live.goes, othersGo: live.othersGo };
+  return { list, rows, moving, isElsewhere, goes: live.goes, signsOthersOut: live.signsOthersOut };
 }

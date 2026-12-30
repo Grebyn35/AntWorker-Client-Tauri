@@ -61,6 +61,8 @@ test('security_036_the_page_lists_the_accounts_sessions_with_what_each_began_wit
   ]);
   const table = screen.getByRole('grid', { name: 'Devices' });
   expect(columnsOf(table)).toEqual(['Device', 'Signed in with', 'Signed in', 'Actions']);
+  const hidden = [...table.querySelectorAll('[role="columnheader"] .sr-only')];
+  expect(hidden.map((words) => words.textContent)).toEqual(['Actions']);
   expectInOrder(screen.getByRole('heading', { level: 1, name: 'Devices' }), field(), table);
   expect(shell.requestsOf(SESSIONS)).toEqual([sessionsAsked()]);
 });
@@ -77,6 +79,12 @@ test('security_037_while_the_list_is_read_its_place_shows_bars_and_nothing_can_b
       .map(({ textContent }) => textContent),
   ).toEqual(['Loading', 'Loading', 'Loading']);
   expectStillBars(loading);
+  // The bar that stands where the search field will.
+  const [bar, ...more] = [...document.querySelectorAll('.skeleton')].filter(
+    (each) => !loading.contains(each),
+  );
+  expect(more).toEqual([]);
+  expectInOrder(screen.getByRole('heading', { level: 1, name: 'Devices' }), bar as Element, loading);
   expect(screen.queryByRole('searchbox')).toBeNull();
   expect(offersOthers()).toBe(false);
   expect(screen.getByRole('heading', { level: 1, name: 'Devices' })).toBeDefined();
@@ -114,7 +122,7 @@ test('security_037_a_failure_that_comes_again_gives_its_try_again_the_focus', as
 
 test('security_037_load_more_reads_the_next_page_and_gives_its_first_row_the_focus', async () => {
   const shell = await devicesShown(sessionsPage(SECOND, THIS), sessionsRead(IMAC, UNNAMED));
-  expect(screen.getByRole('grid', { name: 'Devices' })).toBeDefined();
+  expectInOrder(screen.getByRole('grid', { name: 'Devices' }), button('Load more'));
 
   await userEvent.click(button('Load more'));
 
@@ -150,6 +158,18 @@ test('security_038_a_search_that_finds_nothing_says_what_was_searched_for_and_cl
   expect(field().value).toBe('');
   await waitFor(() => expect(devicesNow()).toEqual([THIS_ONE]));
   expect(shell.requestsOf(SESSIONS)[2]).toEqual(sessionsAsked());
+});
+
+test('security_037_clear_search_that_goes_as_a_device_that_matches_signs_in_gives_the_field_its_focus', async () => {
+  const shell = await devicesShown(sessionsRead(THIS), sessionsRead(), sessionsRead(PHONE));
+  await searchFor('phone');
+  const clear = await screen.findByText('Clear search');
+  act(() => clear.closest('button')?.focus());
+
+  await sends(shell, sessionFrame('session.created', PHONE));
+
+  await waitFor(() => expect(devicesNow()).toEqual(['Phone']));
+  expect(document.activeElement).toBe(field());
 });
 
 test('security_038_a_search_with_a_next_page_and_a_list_with_no_search_never_say_that_nothing_matches', async () => {
@@ -267,7 +287,7 @@ test('security_042_another_failure_is_said_in_the_confirmation_or_by_a_toast_tha
   await expectToastOf(INTERNAL_ERROR, "Couldn't sign out the device");
 });
 
-test('security_043_sign_out_everywhere_else_shows_only_while_another_session_is_known', async () => {
+test('security_044_sign_out_everywhere_else_shows_only_while_another_session_is_known', async () => {
   for (const [page, offers] of [
     [sessionsRead(THIS), false],
     [sessionsRead(THIS, IMAC), true],
@@ -276,11 +296,42 @@ test('security_043_sign_out_everywhere_else_shows_only_while_another_session_is_
     await devicesShown(page);
 
     expect(offersOthers()).toBe(offers);
+    if (offers) {
+      expectInOrder(screen.getByRole('heading', { level: 1 }), button('Sign out everywhere else'), field());
+    }
     undrawAndRemoveStandInShell();
   }
 });
 
-test('security_043_a_last_page_that_holds_no_other_session_takes_the_button_away', async () => {
+test('security_044_a_session_that_a_search_brings_is_one_that_the_page_knows_of', async () => {
+  await devicesShown(sessionsRead(THIS), sessionsRead(PHONE));
+  expect(offersOthers()).toBe(false);
+
+  await searchFor('phone');
+
+  await waitFor(() => expect(devicesNow()).toEqual(['Phone']));
+  expect(offersOthers()).toBe(true);
+});
+
+test('security_043_a_session_that_began_while_the_others_were_signed_out_stays_with_the_button', async () => {
+  const shell = await devicesShown(sessionsRead(THIS, IMAC), sessionsRead(PHONE, THIS, IMAC));
+  reduceMotion();
+  shell.replies(SIGN_OUT_OTHERS, { kind: 'waits' });
+  const asked = await asksToSignOut('Sign out everywhere else', OF_OTHERS);
+  await userEvent.click(within(asked).getByRole('button', { name: 'Sign out everywhere else' }));
+  await sends(shell, sessionFrame('session.created', PHONE));
+  await waitFor(() => expect(shell.requestsOf(SESSIONS)).toHaveLength(2));
+  shell.replies(SESSIONS, sessionsRead(PHONE, THIS));
+
+  await act(async () => shell.answerWaiting(SIGN_OUT_OTHERS, NOTHING));
+
+  await waitFor(() => expect(shell.requestsOf(SESSIONS)).toHaveLength(3));
+  await waitFor(() => expect(devicesNow()).toEqual(['Phone', THIS_ONE]));
+  expect(offersOthers()).toBe(true);
+  await focusComesBackTo(() => button('Sign out everywhere else'));
+});
+
+test('security_044_a_last_page_that_holds_no_other_session_takes_the_button_away', async () => {
   const shell = await devicesShown(sessionsPage(SECOND, THIS), sessionsRead());
   expect(offersOthers()).toBe(true);
 
@@ -290,7 +341,28 @@ test('security_043_a_last_page_that_holds_no_other_session_takes_the_button_away
   await waitFor(() => expect(offersOthers()).toBe(false));
 });
 
-test('security_043_a_next_page_leaves_the_sessions_of_the_first', async () => {
+test('security_044_the_button_that_goes_with_the_last_other_session_gives_its_focus_to_the_search_field', async () => {
+  const shell = await devicesShown(sessionsRead(THIS, IMAC));
+  button('Sign out everywhere else').focus();
+
+  await sends(shell, sessionFrame('session.ended', IMAC));
+
+  await waitFor(() => expect(offersOthers()).toBe(false));
+  await focusComesBackTo(field);
+});
+
+test('security_044_the_button_fades_in_with_the_page_alone_and_shows_at_once_where_a_device_signs_in_later', async () => {
+  const shell = await devicesShown(sessionsRead(THIS), sessionsRead(PHONE, THIS));
+  const fading = screen.getByRole('heading', { level: 1 }).nextElementSibling;
+  expect(fading?.classList.contains('motion-fade-in')).toBe(true);
+
+  await sends(shell, sessionFrame('session.created', PHONE));
+
+  await waitFor(() => expect(offersOthers()).toBe(true));
+  expect(button('Sign out everywhere else').closest('.motion-fade-in')).toBe(fading);
+});
+
+test('security_044_a_next_page_leaves_the_sessions_of_the_first', async () => {
   const shell = await devicesShown(sessionsPage(SECOND, PHONE), sessionsRead(THIS));
 
   await userEvent.click(button('Load more'));
@@ -349,7 +421,7 @@ test('security_041_a_device_that_is_signed_out_once_the_person_left_the_page_is_
   }
 });
 
-test('security_043_a_search_changes_nothing_of_it', async () => {
+test('security_044_a_search_that_finds_no_session_changes_nothing_of_it', async () => {
   const shell = await devicesShown(
     sessionsRead(THIS, IMAC),
     sessionsRead(),

@@ -35,6 +35,10 @@ export const say = words({
     inUse: (provider: string) =>
       `That ${provider} account is connected to another account here. Use another one, or disconnect it there first.`,
     connectedAlready: (provider: string) => `Your account is connected to a ${provider} account already.`,
+    either: (providers: readonly string[]) =>
+      providers.length < 3
+        ? providers.join(' or ')
+        : `${providers.slice(0, -1).join(', ')}, or ${providers.at(-1)}`,
     disconnect: 'Disconnect',
     disconnectIt: (provider: string) => `Disconnect ${provider}`,
     disconnectThis: (provider: string) => `Disconnect ${provider}?`,
@@ -42,11 +46,13 @@ export const say = words({
       `You'll no longer be able to sign in through ${provider}. Other devices that signed in through it are signed out.`,
     disconnected: (provider: string) => `${provider} disconnected`,
     couldntDisconnect: (provider: string) => `Couldn't disconnect ${provider}`,
+    couldntDisconnectTheProvider: "Couldn't disconnect the provider",
     remove: 'Remove',
     removePassword: 'Remove password',
     removeYourPassword: 'Remove your password?',
     signInThroughOnly: (providers: string) =>
       `You'll sign in through ${providers} only. Other devices that signed in with the password are signed out.`,
+    itsDevicesSignedOut: 'Other devices that signed in with the password are signed out.',
     passwordRemoved: 'Password removed',
     couldntRemovePassword: "Couldn't remove the password",
     changePassword: 'Change password',

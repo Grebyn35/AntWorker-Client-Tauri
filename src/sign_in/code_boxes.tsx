@@ -1,5 +1,6 @@
 // The six code boxes of a code that a screen sends, with the line under them that says why the API
-// refused the last one, which Verify your email and Set up authenticator draw.
+// refused the last one, which Verify your email draws, and the setup of an authenticator app, on its screen
+// and in `security`'s dialog.
 
 import { type Ref, useId } from 'react';
 import { InputOTP } from '../components';

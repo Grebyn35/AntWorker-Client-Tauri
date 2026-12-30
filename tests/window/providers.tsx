@@ -30,6 +30,12 @@ export const withProviders: Capabilities = {
   ...capabilities,
   sign_in_providers: [GITHUB, GOOGLE, COMPANY],
 };
+/** Capabilities of which this app can ask GitHub alone, since Google has no client of its own. */
+export const WITHOUT_GOOGLE: Capabilities = {
+  ...capabilities,
+  sign_in_providers: [GITHUB, { ...GOOGLE, clients: [] }],
+};
+
 export const withProvidersAndTerms: Capabilities = {
   ...withTerms,
   sign_in_providers: withProviders.sign_in_providers,

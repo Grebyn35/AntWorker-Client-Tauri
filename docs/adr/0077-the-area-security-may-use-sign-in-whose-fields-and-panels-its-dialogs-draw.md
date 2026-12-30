@@ -15,8 +15,8 @@ Open was how the parts reach both areas.
 ## Decision
 
 - **`security` may use `sign_in`,** which joins its row of ARCH-11's list.
-- **`sign_in` offers it, in its index file, the parts of a form and of a panel,** and no screen: `PasswordField`, `CodeField`, `SetupToScan`, `SetupCode`, `CodesToSave`, and what `refusedPassword` and `refusesTheCode` read of a refusal.
-- **What each area holds and sends is its own.** A screen before the app stands in a panel with `Sign out`, sends the setup as it shows, says a failure by a toast, and reads the session again once the codes are saved, since the account owed the setup. A dialog of the page has `Cancel`, opens on a setup that its button started, says a failure above its buttons (UI-05), and reads no session. The specs of the two areas state each, and `security`'s cites `sign_in`'s behaviors for what the parts do.
+- **`sign_in` offers it, in its index file, the parts of a form and of a panel,** and no screen: `PasswordField`, `CodeField`, `SetupToScan`, `SetupCode` and `CodesToSave`, with `refusedPassword`, which says why the API refused a password that the person typed, and `refusesTheCode`, which reads whether a refusal is of a setup's code.
+- **What each area holds and sends is its own.** A screen before the app stands in a panel with `Sign out`, sends the setup as it shows, says a failure by a toast, or, of the setup's start, by a note, and reads the session again once the codes are saved, since the account owed the setup. A dialog of the page has `Cancel`, but over the recovery codes, opens on a setup that its button started, says a failure above its buttons (UI-05), and reads no session. The specs of the two areas state each, and `security`'s cites `sign_in`'s behaviors for what the parts do.
 
 The other designs:
 

@@ -137,7 +137,7 @@ function noteOf<F extends ListedFile>({
   if (shown.asks.search !== '') {
     return (
       <ListCard>
-        <NoneMatch title={say.noneMatch(shown.asks.search)} onClear={clearSearch} />
+        <NoneMatch title={say.noneMatch(shown.asks.search)} onClear={clearSearch} focus={focus.note} />
       </ListCard>
     );
   }

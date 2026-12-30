@@ -92,11 +92,8 @@ test('security_025_the_section_of_an_account_with_an_app_shows_it_and_how_many_c
       ],
     });
 
-    expect(
-      within(twoStep()).getByText(
-        'An authenticator app is asked for a code after your password or provider.',
-      ),
-    ).toBeDefined();
+    const line = 'An authenticator app is asked for a code after your password or provider.';
+    expectInOrder(within(twoStep()).getByText(line), within(twoStep()).getByRole('list'));
     expect(rowsOf('Two-step verification')).toEqual([
       ['Authenticator app', `Added on Mar 12, 2026 · ${used}`, 'Replace', 'Remove'],
       ['Recovery codes', `${left} of 10 left`, 'New recovery codes'],

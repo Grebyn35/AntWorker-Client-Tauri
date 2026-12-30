@@ -1,6 +1,6 @@
 // The page Devices of the account: where it is signed in, a page at a time, with the search, and the
 // buttons that sign one device out, or every other (`Acct-05-Devices.dc.html`,
-// `Acct-06-Devices-states.dc.html`, SECURITY-036 to SECURITY-043).
+// `Acct-06-Devices-states.dc.html`, SECURITY-036 to SECURITY-044).
 
 import { type ReactNode, useRef, useState } from 'react';
 import { Button, SearchField, Skeleton } from '../components';
@@ -12,12 +12,14 @@ import {
   ListCard,
   ListFoot,
   ListSearching,
+  type LostFocus,
   NoneMatch,
   refusedAs,
   type SendFailure,
   send,
   toastDone,
   useListFocus,
+  useLosesFocus,
   useLostFocus,
 } from '../shell';
 import { useUntilSessionEnds } from '../startup';
@@ -79,9 +81,10 @@ function useSignOutOne({ goes }: Devices, giveFocus: () => void) {
 }
 
 /** The sign-out of every device of `devices` but this one, after a confirmation. */
-function useSignOutOthers({ othersGo }: Devices, giveFocus: () => void) {
+function useSignOutOthers({ signsOthersOut }: Devices, giveFocus: () => void) {
   const { isOpen, open, close } = useOpened(giveFocus);
   const signOut = async (): Promise<() => void> => {
+    const othersGo = signsOthersOut();
     await send({ operation: 'DELETE /v1/users/me/sessions/others' });
     return () => {
       othersGo();
@@ -114,11 +117,27 @@ function Title({ children }: { readonly children?: ReactNode }) {
   );
 }
 
+/** What the button that signs every other device out takes. */
+interface SignOutOthersProps {
+  readonly focus: LostFocus;
+  readonly onPress: (button: Element) => void;
+}
+
+/** The button that signs every other device out, which tells `focus` where it goes while it holds focus. */
+function SignOutOthers({ focus, onPress }: SignOutOthersProps) {
+  const own = useLosesFocus(focus);
+  return (
+    <Button ref={own} variant="secondary" onPress={({ target }) => onPress(target)}>
+      {say.signOutOthers}
+    </Button>
+  );
+}
+
 /** What stands in the list's place once its first page was read, or couldn't be. */
 interface PlaceProps {
   readonly devices: Devices;
   readonly focus: ReturnType<typeof useListFocus>;
-  readonly rowFocus: ReturnType<typeof useLostFocus>;
+  readonly rowFocus: LostFocus;
   readonly clearSearch: () => void;
   readonly onSignOut: (session: SessionItem, button: Element) => void;
 }
@@ -142,7 +161,7 @@ function Place({ devices, focus, rowFocus, clearSearch, onSignOut }: PlaceProps)
   if (shown.kind === 'rows' && shown.asks.search !== '' && rows.length === 0 && shown.next_cursor === null) {
     return (
       <ListCard>
-        <NoneMatch title={say.noneMatch(shown.asks.search)} onClear={clearSearch} />
+        <NoneMatch title={say.noneMatch(shown.asks.search)} onClear={clearSearch} focus={focus.note} />
       </ListCard>
     );
   }
@@ -190,13 +209,10 @@ function DevicesPage() {
   return (
     <>
       <Title>
-        {isElsewhere ? (
-          <span className="motion-fade-in flex">
-            <Button variant="secondary" onPress={({ target }) => others.ask(target)}>
-              {say.signOutOthers}
-            </Button>
-          </span>
-        ) : null}
+        {/* Fades in with the page's content, and not where another device signs in later (SECURITY-044). */}
+        <span className="motion-fade-in flex">
+          {isElsewhere ? <SignOutOthers focus={rowFocus} onPress={others.ask} /> : null}
+        </span>
       </Title>
       <div className="motion-fade-in flex flex-col gap-5">
         <div className="flex flex-wrap items-center gap-3">

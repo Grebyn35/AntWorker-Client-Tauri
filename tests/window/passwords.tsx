@@ -4,6 +4,8 @@
 import { waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect } from 'vitest';
+import type { Capabilities, SecondFactorsResponse } from '../../src/contract';
+import { withProviders } from './providers';
 import {
   ADD_PASSWORD,
   BY_GITHUB,
@@ -11,7 +13,6 @@ import {
   CHANGE_PASSWORD,
   dialog,
   factorsRead,
-  NO_APP,
   presses,
   securityShown,
   waysRead,
@@ -37,9 +38,15 @@ export const recoveryField = (): HTMLInputElement => labeledInput('Recovery code
 /** The field of the dialog that adds one. */
 export const addedField = (): HTMLInputElement => labeledInput('Password', dialog(ADD));
 
-/** Opens the dialog that changes the password of an account whose second factors are `factors`, on a stand-in that answers it `replies`. */
-export async function changing(replies: readonly Reply[] = [], factors = NO_APP): Promise<StandInShell> {
-  const shell = await securityShown({ factors: [factorsRead(factors)] });
+/**
+ * Opens the dialog that changes the password of an account whose second factors each read gives the next of
+ * `factors`, or none, on a stand-in that answers it `replies`.
+ */
+export async function changing(
+  replies: readonly Reply[] = [],
+  ...factors: SecondFactorsResponse[]
+): Promise<StandInShell> {
+  const shell = await securityShown(factors.length === 0 ? {} : { factors: factors.map(factorsRead) });
   shell.replies(CHANGE_PASSWORD, ...replies);
   await presses(CHANGE);
   await waitFor(() => expect(document.activeElement).toBe(currentField()));
@@ -55,9 +62,16 @@ export async function typesPasswords(next = NEW, code?: string): Promise<void> {
   }
 }
 
-/** Opens the dialog that adds a password to an account of GitHub, or of `ways`, on a stand-in that answers it `replies`. */
-export async function adding(replies: readonly Reply[] = [], ways = BY_GITHUB): Promise<StandInShell> {
-  const shell = await securityShown({ ways: [waysRead(ways), { kind: 'waits' }] });
+/**
+ * Opens the dialog that adds a password to an account of GitHub, or of `ways`, in a deployment that offers
+ * `offered`, on a stand-in that answers it `replies`.
+ */
+export async function adding(
+  replies: readonly Reply[] = [],
+  ways = BY_GITHUB,
+  offered: Capabilities = withProviders,
+): Promise<StandInShell> {
+  const shell = await securityShown({ ways: [waysRead(ways), { kind: 'waits' }], offered: [offered] });
   shell.replies(ADD_PASSWORD, ...replies);
   await presses('Add password');
   await waitFor(() => expect(document.activeElement).toBe(addedField()));

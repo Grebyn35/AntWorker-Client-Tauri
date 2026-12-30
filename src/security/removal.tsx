@@ -6,28 +6,64 @@ import type { Identities } from '../contract';
 import { Confirmation, type HeldRead, refusedAs, type SendFailure, send, toastDone } from '../shell';
 import { useUntilSessionEnds } from '../startup';
 import { useOpened } from './dialog';
-import type { ProviderWay } from './ways';
+import type { ProviderWay, Ways } from './ways';
 import { say } from './words';
 
-/** A way that the person asked to remove: its identity's ID, and the words of the confirmation and of what comes of it. */
+/** A way that the person asked to remove: its identity's ID, and the provider's name, or `null` for the password. */
 interface Asked {
   readonly id: string;
+  readonly provider: string | null;
+}
+
+/** What the confirmation of a way says, and what is said of what comes of it. */
+interface Says {
   readonly title: string;
   readonly line: string;
   readonly confirm: string;
   readonly done: string;
   readonly failed: string;
+  /** The title of a failure that comes once the confirmation has gone. */
+  readonly gone: string;
+}
+
+/** What is said of `asked`, where the providers that `through` names sign the person in too, as the page holds them now. */
+function saysOf({ provider }: Asked, through: string | null): Says {
+  return provider === null
+    ? {
+        title: say.removeYourPassword,
+        line: through === null ? say.itsDevicesSignedOut : say.signInThroughOnly(through),
+        confirm: say.removePassword,
+        done: say.passwordRemoved,
+        failed: say.couldntRemovePassword,
+        gone: say.couldntRemovePassword,
+      }
+    : {
+        title: say.disconnectThis(provider),
+        line: say.noLongerThrough(provider),
+        confirm: say.disconnect,
+        done: say.disconnected(provider),
+        failed: say.couldntDisconnect(provider),
+        // A toast stays past the person's own session, so it names no provider: the API alone may have named it (ARCH-13).
+        gone: say.couldntDisconnectTheProvider,
+      };
 }
 
 /** What asks to remove a way, by the button that was pressed, and the confirmation. */
 interface Removal {
-  readonly ofPassword: (id: string, through: string, button: Element) => void;
+  readonly ofPassword: (id: string, button: Element) => void;
   readonly ofProvider: (way: ProviderWay, id: string, button: Element) => void;
   readonly dialog: ReactNode;
 }
 
-/** The removal of a way of those that `identities` hold, after which `giveFocus` gives focus on where the button has gone. */
-export function useRemoval(identities: HeldRead<Identities>, giveFocus: () => void): Removal {
+/**
+ * The removal of a way of those that `identities` hold, after which `giveFocus` gives focus on where the button
+ * has gone. `through` names the providers that the password may go for ({@link Ways}).
+ */
+export function useRemoval(
+  identities: HeldRead<Identities>,
+  through: Ways['through'],
+  giveFocus: () => void,
+): Removal {
   const untilSessionEnds = useUntilSessionEnds();
   const [asked, setAsked] = useState<Asked | null>(null);
   const { isOpen, open, close } = useOpened(giveFocus);
@@ -35,7 +71,7 @@ export function useRemoval(identities: HeldRead<Identities>, giveFocus: () => vo
     setAsked(way);
     open(button);
   };
-  const remove = async ({ id, done }: Asked): Promise<() => void> => {
+  const remove = async (id: string, done: string): Promise<() => void> => {
     try {
       await send({ operation: 'DELETE /v1/users/me/identities/{identity_id}', path: { identity_id: id } });
     } catch (failure) {
@@ -57,45 +93,25 @@ export function useRemoval(identities: HeldRead<Identities>, giveFocus: () => vo
       untilSessionEnds(toastDone(done));
     };
   };
+  const says = asked === null ? null : saysOf(asked, through);
   const dialog =
-    asked === null ? null : (
+    asked === null || says === null ? null : (
       <Confirmation
         isOpen={isOpen}
         onClose={close}
         icon="WarningTriangle"
         losesForGood
-        title={asked.title}
-        line={asked.line}
-        confirm={asked.confirm}
-        act={() => remove(asked)}
-        failedTitle={asked.failed}
+        title={says.title}
+        line={says.line}
+        confirm={says.confirm}
+        act={() => remove(asked.id, says.done)}
+        failedTitle={says.failed}
+        goneTitle={says.gone}
       />
     );
   return {
-    ofPassword: (id, through, button) =>
-      asks(
-        {
-          id,
-          title: say.removeYourPassword,
-          line: say.signInThroughOnly(through),
-          confirm: say.removePassword,
-          done: say.passwordRemoved,
-          failed: say.couldntRemovePassword,
-        },
-        button,
-      ),
-    ofProvider: ({ name }, id, button) =>
-      asks(
-        {
-          id,
-          title: say.disconnectThis(name),
-          line: say.noLongerThrough(name),
-          confirm: say.disconnect,
-          done: say.disconnected(name),
-          failed: say.couldntDisconnect(name),
-        },
-        button,
-      ),
+    ofPassword: (id, button) => asks({ id, provider: null }, button),
+    ofProvider: ({ name }, id, button) => asks({ id, provider: name }, button),
     dialog,
   };
 }

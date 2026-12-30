@@ -4,7 +4,7 @@
 
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
-import type { Capabilities, Frame, SessionItem } from '../../src/contract';
+import type { Frame, SessionItem } from '../../src/contract';
 import { useDevicesPage } from '../../src/security';
 import { Toasts } from '../../src/shell';
 import { ConfirmItsYou } from '../../src/sign_in';
@@ -88,14 +88,14 @@ export const sessionFrame = (event: 'session.created' | 'session.ended', session
   trace_id: null,
 });
 
-/** Draws the page on a stand-in that gives each read of a page of the list the next of `replies`, in a deployment that offers `offered`. */
-export function devicesDrawn(replies: readonly Reply[], offered: Capabilities = withProviders): StandInShell {
+/** Draws the page on a stand-in that gives each read of a page of the list the next of `replies`. */
+export function devicesDrawn(replies: readonly Reply[]): StandInShell {
   giveSystemTheme(window, false);
   const shell = shellTakingLines();
   shell.replies(SESSIONS, ...replies);
   startedOn(
     shell,
-    [read(offered)],
+    [read(withProviders)],
     [signedIn],
     <>
       <LeavablePage usePage={useDevicesPage} />

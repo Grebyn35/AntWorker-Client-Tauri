@@ -74,20 +74,20 @@ function useFields(hasApp: boolean) {
   const asksCode = hasApp || asked;
   /** Shows what the API refused of the fields, and gives whether it refused one, or asked for a code. */
   const shows = (failure: SendFailure): boolean => {
-    if (!asksCode && refusedAs(failure, 'auth.second_factor_required')) {
-      setAsked(true);
-      setFocusOn({ field: 'code' });
-      return true;
-    }
+    const isAsked = !asksCode && refusedAs(failure, 'auth.second_factor_required');
     const now = refusedOf(failure, next);
-    const first = (['current', 'next', 'code'] as const).find((each) => now[each]);
+    const first = isAsked ? 'code' : (['current', 'next', 'code'] as const).find((each) => now[each]);
     if (first === undefined) {
       return false;
     }
     setRefused(now);
-    if (now.code) {
+    if (isAsked || now.code) {
       setAsked(true);
       setCode('');
+    }
+    if (!asksCode) {
+      // The field of a recovery code may have shown before, and gone with the app that another device removed.
+      setKind('app');
     }
     setFocusOn({ field: first });
     return true;

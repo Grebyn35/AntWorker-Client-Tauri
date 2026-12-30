@@ -1,9 +1,9 @@
 // The ways into the account, as the page Security lists them, by what the API answered of the account and
 // what the deployment offers (SECURITY-006 to SECURITY-008).
 
-import { language } from '../components';
 import type { Capabilities, Identities, ProviderIdentity, SignInProvider } from '../contract';
 import { usableProviders } from '../shell';
+import { say } from './words';
 
 /** A provider's row: the provider, by its key and the name that shows, and whether the account is connected to it. */
 export interface ProviderWay {
@@ -22,13 +22,6 @@ export interface Ways {
   /** The names of the providers that the password may go for, joined as a sentence names them, or `null` where there is none. */
   readonly through: string | null;
   readonly providers: readonly ProviderWay[];
-}
-
-/** `names` as a sentence gives a choice of them, such as `GitHub or Google`. */
-function either(names: readonly string[]): string | null {
-  return names.length === 0
-    ? null
-    : new Intl.ListFormat(language, { style: 'long', type: 'disjunction' }).format(names);
 }
 
 /**
@@ -64,7 +57,7 @@ export function waysOf({ password, providers }: Identities, capabilities: Capabi
       mayGo: mayGo(identity.provider),
     }));
   return {
-    through: either(connected.map(({ name }) => name)),
+    through: connected.length === 0 ? null : say.either(connected.map(({ name }) => name)),
     providers: [...offered, ...others],
   };
 }

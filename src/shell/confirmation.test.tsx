@@ -187,6 +187,17 @@ test('shell_152_with_no_answer_the_toast_of_no_connection_shows_and_after_an_ans
   expect(confirmation()).toBeDefined();
 });
 
+test('shell_152_an_answered_failure_of_a_feature_that_is_off_is_said_above_the_buttons', async () => {
+  const { fails } = await asked();
+  await userEvent.click(remove());
+
+  await fails({ kind: 'answered', code: 'request.feature_disabled' });
+
+  const line = within(confirmation()).getByRole('alert');
+  expect(line.textContent).toBe("Couldn't remove Mia Member. This is no longer available.");
+  expectInOrder(line, cancel(), remove());
+});
+
 test('shell_152_a_failure_that_comes_once_the_confirmation_has_gone_is_said_by_a_toast_with_the_title_for_it', async () => {
   const { fails } = await asked();
   await userEvent.click(remove());

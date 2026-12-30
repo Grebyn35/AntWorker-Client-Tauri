@@ -12,8 +12,11 @@ import {
   chosen,
   field,
   filter,
+  MEMBER,
   MEMBERS,
   MIA,
+  memberFrame,
+  memberRead,
   memberRows,
   membersAsked,
   membersDrawn,
@@ -320,6 +323,19 @@ async function expectNoRowOverTheFoot(): Promise<void> {
   await waitFor(() => expect(memberRows()).toEqual([]));
   expect(more.closest('.table__footer')).not.toBeNull();
 }
+
+test('members_008_clear_filter_that_goes_as_a_member_of_the_role_joins_gives_the_search_field_its_focus', async () => {
+  const shell = await membersOf([MIA], membersRead());
+  shell.replies(MEMBER, memberRead(ADAM));
+  await choose('Admin');
+  const clear = await screen.findByRole('button', { name: 'Clear filter' });
+  act(() => clear.focus());
+
+  await act(async () => shell.frame(memberFrame('member.joined', ADAM)));
+
+  expect(await namesShown(1)).toEqual(['Adam Admin']);
+  expect(document.activeElement).toBe(field());
+});
 
 test('members_008_a_page_with_no_member_that_has_a_next_page_stands_as_the_table_over_its_foot', async () => {
   await membersOf([MIA], membersPage(SECOND), membersRead(ADAM));

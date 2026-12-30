@@ -14,6 +14,7 @@ import {
   BY_BOTH,
   BY_PASSWORD,
   button,
+  CHANGE_PASSWORD,
   dialogs,
   FACTORS,
   factorsFrame,
@@ -229,6 +230,36 @@ test('security_005_where_the_replay_was_cut_short_both_are_read_again_and_otherw
 
   await requestsSent(shell, WAYS, 2);
   await requestsSent(shell, FACTORS, 2);
+});
+
+test('security_005_what_couldnt_be_read_is_read_again_by_its_link_alone', async () => {
+  const shell = await securityShown({ factors: [INTERNAL_ERROR] });
+  shell.replies(CHANGE_PASSWORD, PROVED_LATER);
+  await act(async () => shell.frame(factorsFrame('second_factor.enabled')));
+  await act(async () => shell.frame(opened(true)));
+  await presses('Change password');
+
+  await userEvent.keyboard('{Enter}');
+
+  await isGone('Change password');
+  await requestsSent(shell, WAYS, 2);
+  expect(shell.requestsOf(FACTORS)).toHaveLength(1);
+});
+
+test('security_005_a_frame_that_comes_during_the_first_read_has_it_sent_again_only_where_it_gave_the_ways', async () => {
+  for (const [answer, reads] of [
+    [waysRead(BY_PASSWORD), 2],
+    [INTERNAL_ERROR, 1],
+  ] as const) {
+    const shell = securityDrawn({ ways: [{ kind: 'waits' }] });
+    await requestsSent(shell, WAYS, 1);
+    await act(async () => shell.frame(wayFrame('identity.added', GITLAB_WAY.id)));
+
+    await act(async () => shell.answerWaiting(WAYS, answer));
+
+    await requestsSent(shell, WAYS, reads);
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('security_005_one_read_is_under_way_at_a_time_and_the_page_shows_what_it_held_until_and_after_one_that_fails', async () => {

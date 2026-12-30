@@ -2,8 +2,8 @@
 // `Screen-03-Sign-in.dc.html`, `Screen-04-Create-account.dc.html`, `Screen-05-Two-step-code.dc.html`,
 // `Screen-06-Forgot-password.dc.html`, `Screen-07-Reset-password.dc.html`, `Screen-08-Verify-email.dc.html`,
 // `Screen-09-Set-up-authenticator.dc.html`, `Screen-10-Accept-terms.dc.html`, `Screen-12-Provider.dc.html`,
-// `Dlg-02-Confirm-its-you.dc.html` and
-// `Dlg-12-Failures-and-answers.dc.html`, and the owner's for what no board gives words for
+// `Dlg-02-Confirm-its-you.dc.html`,
+// `Dlg-04-Passwords.dc.html` and `Dlg-12-Failures-and-answers.dc.html`, and the owner's for what no board gives words for
 // (ADR-0007), as the spec's Boards and Design say.
 
 import { words } from '../components';

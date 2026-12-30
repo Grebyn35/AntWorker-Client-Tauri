@@ -185,7 +185,13 @@ function Names({ fieldWaits = false }: { readonly fieldWaits?: boolean }) {
   } else if (shown.asks.search === '') {
     place = <p>No names</p>;
   } else {
-    place = <NoneMatch title={`No names match “${shown.asks.search}”`} onClear={() => searchFor('')} />;
+    place = (
+      <NoneMatch
+        title={`No names match “${shown.asks.search}”`}
+        onClear={() => searchFor('')}
+        focus={focus.note}
+      />
+    );
   }
   return (
     <main>

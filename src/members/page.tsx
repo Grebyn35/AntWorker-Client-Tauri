@@ -136,7 +136,7 @@ function Place({ list, shown, clearSearch, clearFilter, focus, ...props }: Place
   if (nobody && asks.search !== '') {
     return (
       <ListCard>
-        <NoneMatch title={say.noneMatch(asks.search)} onClear={clearSearch} />
+        <NoneMatch title={say.noneMatch(asks.search)} onClear={clearSearch} focus={focus.note} />
       </ListCard>
     );
   }
@@ -149,6 +149,7 @@ function Place({ list, shown, clearSearch, clearFilter, focus, ...props }: Place
           line={say.chooseAnother}
           clear={say.clearFilter}
           onClear={clearFilter}
+          focus={focus.note}
         />
       </ListCard>
     );

@@ -98,13 +98,15 @@ interface NothingFoundProps {
   readonly clear: string;
   /** What a press of the button does, such as emptying the search. */
   readonly onClear: () => void;
+  /** What holds the focus that the button takes with it as it goes (the note's of `useListFocus`), as where a frame brings an item. */
+  readonly focus: LostFocus;
 }
 
 /**
  * What stands in a list's place where nothing was found: the icon in its tile, the title and the
  * line, as a status, since they are what came of a search or of a filter (UI-11), and the button.
  */
-export function NothingFound({ icon, title, line, clear, onClear }: NothingFoundProps) {
+export function NothingFound({ icon, title, line, clear, onClear, focus }: NothingFoundProps) {
   const Shown = Icons[icon];
   return (
     <EmptyState>
@@ -116,7 +118,7 @@ export function NothingFound({ icon, title, line, clear, onClear }: NothingFound
         <span>{line}</span>
       </span>
       <span className="mt-3 flex gap-2">
-        <Button variant="secondary" size="sm" onPress={onClear}>
+        <Button ref={useLosesFocus(focus)} variant="secondary" size="sm" onPress={onClear}>
           {clear}
         </Button>
       </span>
@@ -129,14 +131,6 @@ export function NothingFound({ icon, title, line, clear, onClear }: NothingFound
  * which is the area's, over the line and the button `Clear search`, a press of which calls
  * `onClear`.
  */
-export function NoneMatch({ title, onClear }: { readonly title: string; readonly onClear: () => void }) {
-  return (
-    <NothingFound
-      icon="Search"
-      title={title}
-      line={say.checkSpelling}
-      clear={say.clearSearch}
-      onClear={onClear}
-    />
-  );
+export function NoneMatch(props: Pick<NothingFoundProps, 'title' | 'onClear' | 'focus'>) {
+  return <NothingFound icon="Search" line={say.checkSpelling} clear={say.clearSearch} {...props} />;
 }

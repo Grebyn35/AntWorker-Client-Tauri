@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/dom';
+import { waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
@@ -32,8 +32,11 @@ import {
   CHANGED,
   dialog,
   dialogs,
+  factorsFrame,
   holdsTheChanged,
   isGone,
+  leaves,
+  NO_APP,
   presses,
   WITH_APP,
 } from '../../tests/window/security';
@@ -89,6 +92,7 @@ test('security_017_an_account_with_an_app_is_asked_for_its_code_or_a_recovery_co
   await userEvent.click(dialogs(CHANGE, 'Use a recovery code', 'link'));
   await waitFor(() => expect(document.activeElement).toBe(recoveryField()));
   expect(recoveryField().value).toBe('');
+  expectNoCopyAndNoCut(recoveryField());
   expect(within(dialog(CHANGE)).queryByLabelText('Code from your authenticator app')).toBeNull();
   await userEvent.type(recoveryField(), '7K2M');
   await userEvent.click(dialogs(CHANGE, 'Use the authenticator app', 'link'));
@@ -145,6 +149,21 @@ test('security_018_what_is_no_password_is_sent_too', async () => {
   await userEvent.click(send());
 
   expect(sent(shell)).toEqual([{ operation: CHANGE_PASSWORD, body: { current_password: '', password: '' } }]);
+});
+
+test('security_018_what_is_no_code_is_sent_too_in_the_field_that_shows', async () => {
+  const shell = await changing([fieldErrors('/code'), { kind: 'waits' }], WITH_APP);
+
+  await userEvent.click(send());
+  await within(dialog(CHANGE)).findByText(WRONG_CODE);
+  await userEvent.click(dialogs(CHANGE, 'Use a recovery code', 'link'));
+  await userEvent.click(send());
+
+  const nothing = { current_password: '', password: '' };
+  expect(sent(shell)).toEqual([
+    { operation: CHANGE_PASSWORD, body: { ...nothing, code: '' } },
+    { operation: CHANGE_PASSWORD, body: { ...nothing, recovery_code: '' } },
+  ]);
 });
 
 test('security_018_the_passwords_go_as_they_were_typed_with_the_spaces_at_their_ends', async () => {
@@ -242,6 +261,22 @@ test('security_019_where_both_are_refused_each_says_so_and_the_first_takes_focus
   expect(document.activeElement).toBe(currentField());
 });
 
+test('security_020_a_code_that_is_refused_beside_a_password_leaves_it_the_focus', async () => {
+  for (const [pointer, field] of [
+    ['/current_password', currentField],
+    ['/password', newField],
+  ] as const) {
+    await changing([fieldErrors('/code', pointer)], WITH_APP);
+
+    await userEvent.click(send());
+
+    expect(await within(dialog(CHANGE)).findByText(WRONG_CODE)).toBeDefined();
+    expect(codeBoxes().getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(field());
+    undrawAndRemoveStandInShell();
+  }
+});
+
 test('security_020_where_the_api_asks_for_a_code_the_boxes_show_with_focus_and_the_code_goes_too', async () => {
   const shell = await changing([refusal(403, 'auth.second_factor_required'), { kind: 'waits' }]);
   await typesPasswords();
@@ -253,6 +288,26 @@ test('security_020_where_the_api_asks_for_a_code_the_boxes_show_with_focus_and_t
   await userEvent.type(codeBoxes(), '482915');
   await userEvent.click(send());
   expect(sent(shell)[1]).toEqual(change({ code: '482915' }));
+});
+
+test('security_020_the_boxes_show_so_also_where_a_recovery_codes_field_went_with_the_app', async () => {
+  for (const [failure, isWrong] of [
+    [refusal(403, 'auth.second_factor_required'), false],
+    [refusal(403, 'auth.wrong_second_factor'), true],
+  ] as const) {
+    const shell = await changing([failure], WITH_APP, NO_APP);
+    await userEvent.click(dialogs(CHANGE, 'Use a recovery code', 'link'));
+    await userEvent.type(recoveryField(), '7K2M');
+    await act(async () => shell.frame(factorsFrame('second_factor.removed')));
+    await waitFor(() => expect(within(dialog(CHANGE)).queryByLabelText('Recovery code')).toBeNull());
+
+    await userEvent.click(send());
+
+    await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
+    expect(codeBoxes().value).toBe('');
+    expect(codeBoxes().getAttribute('aria-invalid')).toBe(String(isWrong));
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('security_020_a_code_that_is_asked_for_while_its_field_shows_is_any_other_failure', async () => {
@@ -349,8 +404,8 @@ test('security_021_after_too_many_tries_the_button_waits_with_a_line_above_it_an
 
 test('security_021_any_other_failure_is_said_above_the_buttons_and_the_dialog_keeps_what_was_typed', async () => {
   for (const failure of failuresOfEachKind('request.email_unverified')) {
-    const shell = await changing([failure, { kind: 'waits' }]);
-    await typesPasswords();
+    const shell = await changing([failure, { kind: 'waits' }], WITH_APP);
+    await typesPasswords(NEW, '482915');
 
     await userEvent.click(send());
 
@@ -360,11 +415,11 @@ test('security_021_any_other_failure_is_said_above_the_buttons_and_the_dialog_ke
     } else {
       const line = await within(dialog(CHANGE)).findByRole('alert');
       expect(line.textContent).toMatch(/^Couldn't change the password\. Try again/);
-      expectInOrder(newField(), line, dialogs(CHANGE, 'Cancel'));
+      expectInOrder(codeBoxes(), line, dialogs(CHANGE, 'Cancel'));
       await userEvent.type(newField(), 'x{Backspace}');
       expect(within(dialog(CHANGE)).getByRole('alert')).toBe(line);
     }
-    expect([currentField().value, newField().value]).toEqual([OLD, NEW]);
+    expect([currentField(), newField(), codeBoxes()].map(({ value }) => value)).toEqual([OLD, NEW, '482915']);
     expectWorking(send(), false);
     await userEvent.click(send());
     expect(sent(shell)).toHaveLength(2);
@@ -374,11 +429,15 @@ test('security_021_any_other_failure_is_said_above_the_buttons_and_the_dialog_ke
 });
 
 test('security_021_a_failure_that_comes_once_the_dialog_has_gone_is_a_toast', async () => {
-  const shell = await changing([{ kind: 'waits' }]);
-  await userEvent.click(send());
-  await act(async () => screen.getByText('To another page').click());
+  for (const failure of [refusal(403, 'auth.wrong_password'), TOO_MANY]) {
+    const shell = await changing([{ kind: 'waits' }]);
+    await userEvent.click(send());
+    await leaves();
 
-  await act(async () => shell.answerWaiting(CHANGE_PASSWORD, refusal(403, 'auth.wrong_password')));
+    await act(async () => shell.answerWaiting(CHANGE_PASSWORD, failure));
 
-  await waitFor(() => expect(toastOf("Couldn't change the password")).toBeDefined());
+    const toast = await waitFor(() => toastOf("Couldn't change the password"));
+    await userEvent.click(within(toast).getByRole('button', { name: 'Close' }));
+    undrawAndRemoveStandInShell();
+  }
 });

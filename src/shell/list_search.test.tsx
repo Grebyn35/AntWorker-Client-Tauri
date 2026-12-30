@@ -440,3 +440,15 @@ test('shell_097_a_search_that_finds_nothing_says_so_and_clear_search_does_what_t
   expect(namesField().value).toBe('');
   expect(await namesShown(1)).toEqual(['Acme']);
 });
+
+test('shell_103_clear_search_that_goes_as_an_item_that_the_search_finds_comes_gives_the_field_its_focus', async () => {
+  const shell = await namesFailed(workspacesRead(), workspacesRead(ACME));
+  await searchNames('ac');
+  const clear = await screen.findByText('Clear search');
+  act(() => clear.closest('button')?.focus());
+
+  await namesFollow(shell);
+
+  await namesShown(1);
+  expect(document.activeElement).toBe(namesField());
+});

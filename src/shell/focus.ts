@@ -175,7 +175,7 @@ export function useTakesFocusBack(focus: LostFocus): RefObject<HTMLButtonElement
 
 /** What a list holds of the focus of its buttons that go ({@link useListFocus}). */
 export interface ListFocus {
-  /** That of its note's `Try again`, which the note takes. */
+  /** That of its note's `Try again`, which the note takes, and of the button that clears its search or its filter. */
   readonly note: LostFocus;
   /** That of its foot's button, which the foot takes. */
   readonly foot: LostFocus;
@@ -187,8 +187,9 @@ export interface ListFocus {
  * What a list holds of the focus of its buttons that go: focus that its foot's button lost goes to
  * the first row that a page added, or the last row where it added none, as the list says which
  * ({@link ListFocus.addedRow}), and where it draws none, to `field`, the list's search
- * field, and focus that its note's `Try again` lost goes to `field`, each once it shows. The two are
- * held apart, since a note that takes the rows' place takes back only what a note lost.
+ * field, and focus that its note's `Try again` lost, or the button that clears its search or its filter,
+ * goes to `field`, each once it shows. The two are held apart, since a note that takes the rows' place
+ * takes back nothing that the foot's button lost.
  */
 export function useListFocus(field: RefObject<HTMLElement | null>): ListFocus {
   const added = useRef<HTMLElement | null>(null);

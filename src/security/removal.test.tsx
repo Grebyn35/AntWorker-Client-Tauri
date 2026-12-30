@@ -6,9 +6,12 @@ import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { focusComesBackTo } from '../../tests/window/controls';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { toastOf } from '../../tests/window/page';
+import { WITHOUT_GOOGLE, withProviders } from '../../tests/window/providers';
 import {
   BY_BOTH,
+  BY_PASSWORD,
   button,
+  COMPANY_WAY,
   dialog,
   dialogs,
   expectSaidIn,
@@ -17,6 +20,7 @@ import {
   GOOGLE_WAY,
   isGone,
   LAST_WAY,
+  leaves,
   NOTHING,
   PASSWORD_WAY,
   presses,
@@ -25,10 +29,12 @@ import {
   rowsOf,
   securityShown,
   WAYS,
+  wayFrame,
   waysRead,
 } from '../../tests/window/security';
 import type { StandInShell } from '../../tests/window/shell';
 import { refusal } from '../../tests/window/sign_in';
+import type { Capabilities } from '../contract';
 
 /** The ways into an account with a password, GitHub, Google, and a provider that is offered no more. */
 const BY_ALL = { password: PASSWORD_WAY, providers: [GITHUB_WAY, GOOGLE_WAY, GITLAB_WAY] };
@@ -36,9 +42,16 @@ const BY_ALL = { password: PASSWORD_WAY, providers: [GITHUB_WAY, GOOGLE_WAY, GIT
 const OF_PASSWORD = 'Remove your password?';
 const OF_GITHUB = 'Disconnect GitHub?';
 
-/** Shows the page of `ways`, which are read once, and presses the button `name`. */
-async function asked(name: string, ways: Parameters<typeof waysRead>[0] = BY_BOTH): Promise<StandInShell> {
-  const shell = await securityShown({ ways: [waysRead(ways), { kind: 'waits' }] });
+/** What the confirmation of the password says of the devices. */
+const SIGNED_OUT = 'Other devices that signed in with the password are signed out.';
+
+/** Shows the page of `ways`, which are read once, in a deployment that offers `offered`, and presses the button `name`. */
+async function asked(
+  name: string,
+  ways: Parameters<typeof waysRead>[0] = BY_BOTH,
+  offered: Capabilities = withProviders,
+): Promise<StandInShell> {
+  const shell = await securityShown({ ways: [waysRead(ways), { kind: 'waits' }], offered: [offered] });
   await presses(name);
   return shell;
 }
@@ -47,13 +60,12 @@ test('security_013_remove_asks_first_and_names_the_providers_that_the_person_the
   for (const [ways, through] of [
     [BY_BOTH, 'GitHub'],
     [BY_ALL, 'GitHub or Google'],
+    [{ ...BY_ALL, providers: [COMPANY_WAY, ...BY_ALL.providers] }, 'GitHub, Google, or Company SSO'],
   ] as const) {
     const shell = await asked('Remove password', { ...ways, providers: [...ways.providers] });
 
     expect(
-      within(dialog(OF_PASSWORD)).getByText(
-        `You'll sign in through ${through} only. Other devices that signed in with the password are signed out.`,
-      ),
+      within(dialog(OF_PASSWORD)).getByText(`You'll sign in through ${through} only. ${SIGNED_OUT}`),
     ).toBeDefined();
     await userEvent.click(dialogs(OF_PASSWORD, 'Cancel'));
     await isGone(OF_PASSWORD);
@@ -61,6 +73,33 @@ test('security_013_remove_asks_first_and_names_the_providers_that_the_person_the
     expect(shell.requestsOf(REMOVE_WAY)).toEqual([]);
     undrawAndRemoveStandInShell();
   }
+});
+
+test('security_013_the_line_names_no_provider_that_this_app_cant_ask', async () => {
+  await asked(
+    'Remove password',
+    { password: PASSWORD_WAY, providers: [GITHUB_WAY, GOOGLE_WAY] },
+    WITHOUT_GOOGLE,
+  );
+
+  expect(
+    within(dialog(OF_PASSWORD)).getByText(`You'll sign in through GitHub only. ${SIGNED_OUT}`),
+  ).toBeDefined();
+});
+
+test('security_013_the_line_follows_the_providers_that_go_while_it_shows', async () => {
+  const shell = await asked('Remove password', BY_ALL);
+  shell.replies(WAYS, waysRead(BY_BOTH), waysRead(BY_PASSWORD));
+
+  // The read that the frame asks for comes after the one that waits from the page's start.
+  await act(async () => shell.frame(wayFrame('identity.removed', GOOGLE_WAY.id)));
+
+  expect(
+    await within(dialog(OF_PASSWORD)).findByText(`You'll sign in through GitHub only. ${SIGNED_OUT}`),
+  ).toBeDefined();
+  await act(async () => shell.frame(wayFrame('identity.removed', GITHUB_WAY.id)));
+  expect(await within(dialog(OF_PASSWORD)).findByText(SIGNED_OUT)).toBeDefined();
+  expect(dialogs(OF_PASSWORD, 'Remove password')).toBeDefined();
 });
 
 test('security_014_disconnect_asks_first_and_names_the_provider', async () => {
@@ -150,6 +189,21 @@ test('security_015_the_row_of_a_provider_that_is_offered_no_more_goes_with_the_f
   await focusComesBackTo(() => button('Change password'));
 });
 
+test('security_015_the_row_of_a_provider_that_this_app_cant_ask_goes_too', async () => {
+  const shell = await asked(
+    'Disconnect Google',
+    { password: PASSWORD_WAY, providers: [GOOGLE_WAY] },
+    WITHOUT_GOOGLE,
+  );
+  shell.replies(REMOVE_WAY, NOTHING);
+
+  await userEvent.click(dialogs('Disconnect Google?', 'Disconnect'));
+
+  await isGone('Disconnect Google?');
+  expect(rowsOf('Sign-in methods').map(([name]) => name)).toEqual(['Password', 'GitHub']);
+  await focusComesBackTo(() => button('Change password'));
+});
+
 test('security_015_the_toast_of_a_provider_goes_with_the_session', async () => {
   const shell = await asked('Disconnect GitHub');
   shell.replies(REMOVE_WAY, NOTHING);
@@ -174,6 +228,23 @@ test('security_016_another_failure_is_said_in_the_confirmation_by_what_was_tried
     await expectSaidIn(title, act, said);
 
     expect(shell.requestsOf(WAYS)).toHaveLength(1);
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('security_016_a_failure_that_comes_once_the_page_has_gone_is_a_toast_that_names_no_provider', async () => {
+  for (const [name, title, does, said] of [
+    ['Remove password', OF_PASSWORD, 'Remove password', "Couldn't remove the password"],
+    ['Disconnect gitlab', 'Disconnect gitlab?', 'Disconnect', "Couldn't disconnect the provider"],
+  ] as const) {
+    const shell = await asked(name, BY_ALL);
+    shell.replies(REMOVE_WAY, { kind: 'waits' });
+    await userEvent.click(dialogs(title, does));
+    await leaves();
+
+    await act(async () => shell.answerWaiting(REMOVE_WAY, INTERNAL_ERROR));
+
+    await waitFor(() => expect(toastOf(said)).toBeDefined());
     undrawAndRemoveStandInShell();
   }
 });

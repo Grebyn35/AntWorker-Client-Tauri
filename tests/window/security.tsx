@@ -51,6 +51,11 @@ export const GOOGLE_WAY = {
   provider: 'google',
   created_at: '2026-05-03T10:00:00Z',
 };
+export const COMPANY_WAY = {
+  id: '66666666-1a2b-4c3d-8e4f-5a6b7c8d9e06',
+  provider: 'company',
+  created_at: '2026-06-04T10:00:00Z',
+};
 export const GITLAB_WAY = {
   id: '44444444-1a2b-4c3d-8e4f-5a6b7c8d9e04',
   provider: 'gitlab',
