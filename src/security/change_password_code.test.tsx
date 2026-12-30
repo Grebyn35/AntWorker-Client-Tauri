@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
-import { aFrameDrawn } from '../../tests/window/controls';
+import { aFrameDrawn, focusComesBackTo } from '../../tests/window/controls';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   CHANGE,
@@ -20,6 +20,7 @@ import {
 } from '../../tests/window/passwords';
 import { WRONG_CODE, WRONG_RECOVERY } from '../../tests/window/proof';
 import {
+  button,
   CHANGE_PASSWORD,
   dialog,
   dialogs,
@@ -92,6 +93,17 @@ test('security_017_each_opening_asks_for_the_code_of_the_app_first_in_empty_boxe
 
   expect(codeBoxes().value).toBe('');
   expect(within(dialog(CHANGE)).queryByLabelText('Recovery code')).toBeNull();
+});
+
+test('security_017_esc_in_the_field_of_a_code_closes_the_dialog_too_with_the_focus_back_on_the_button', async () => {
+  await changing([], WITH_APP);
+  await userEvent.click(codeBoxes());
+  await aFrameDrawn();
+
+  await userEvent.keyboard('{Escape}');
+
+  await isGone(CHANGE);
+  await focusComesBackTo(() => button('Change password'));
 });
 
 test('security_017_the_field_of_a_code_that_goes_with_the_app_gives_its_focus_to_the_first_field', async () => {
