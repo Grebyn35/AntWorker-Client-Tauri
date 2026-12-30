@@ -3,9 +3,18 @@
 
 import { useRef, useState } from 'react';
 import type { Identities } from '../contract';
-import { namesField, refusedAs, type SendFailure, send, toastDone, useOpening } from '../shell';
+import {
+  DialogForm,
+  DialogFrame,
+  namesField,
+  refusedAs,
+  type SendFailure,
+  send,
+  toastDone,
+  useOpening,
+  useRequests,
+} from '../shell';
 import { PasswordField, refusedPassword } from '../sign_in';
-import { DialogForm, DialogFrame, useRequests } from './dialog';
 import { say } from './words';
 
 /** What the dialog takes. */

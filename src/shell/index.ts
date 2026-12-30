@@ -7,8 +7,9 @@
 // show a failure, an action that is done, and something that happened to the person, that UI-05
 // gives a toast, the line of a failure in a dialog, the confirmation before an action, the button that
 // copies a value, and the note of what a screen couldn't read; what a form reads of a refusal; the
-// section of a page, the openings of a dialog, and whether a part of an area still shows; the read of one
-// thing that an area holds; the reading of a list's pages, with the parts that every list draws
+// section of a page, and those in which a person changes a name and a picture in place, with the changes that
+// are under way; the frame, the form and the openings of a dialog, and whether a part of an area still
+// shows; the read of one thing that an area holds, and the version of it that a change names; the reading of a list's pages, with the parts that every list draws
 // alike, how its rows come and go, and the picture of a person; the focus of a button that goes from the page, which goes on to another element; what the
 // shell holds and tells the window of by a message, as the window's code reads it; the update that
 // is ready and the restart that installs it, which the window holds for every screen, with the
@@ -59,8 +60,17 @@ export {
   version,
 } from './bridge';
 export { CaughtScreens } from './caught_screens';
+export { type Changes, useChanges } from './changes';
 export { Confirmation } from './confirmation';
 export { CopyButton } from './copy_button';
+export {
+  DialogForm,
+  DialogFrame,
+  DialogTitle,
+  type Requests,
+  useOpened,
+  useRequests,
+} from './dialog';
 export type { Download } from './downloads';
 export { useDrawn } from './drawn';
 export { FailureLine, type LineFailure } from './failure_line';
@@ -79,8 +89,10 @@ export { type HeldRead, type ReadState, useHeldRead } from './held_read';
 export { type List, type ListPage, type ListShown, type ReadPage, useList } from './list';
 export { CellBar, ListCard, ListFoot, ListSearching, NoneMatch, NothingFound } from './list_parts';
 export { write } from './logger';
+export { NameSection } from './name_section';
 export { useOpening } from './opening';
 export { PersonPicture } from './person_picture';
+export { PictureSection } from './picture_section';
 export { HeldPictures, PicturesWithin, usePicture } from './pictures';
 export {
   InTheBrowser,
@@ -100,6 +112,7 @@ export { HeldTransfers, useDownloads, useFileGone, useUploads } from './transfer
 export { HeldUpdate, useUpdate } from './update';
 export { UploadDialog } from './upload_dialog';
 export type { Upload } from './uploads';
+export { ifMatch, isOutdated } from './version';
 
 export { useWait, WaitLine, waitAfter } from './wait';
 

@@ -3,9 +3,16 @@
 
 import { type ReactNode, useState } from 'react';
 import type { Identities } from '../contract';
-import { Confirmation, type HeldRead, refusedAs, type SendFailure, send, toastDone } from '../shell';
+import {
+  Confirmation,
+  type HeldRead,
+  refusedAs,
+  type SendFailure,
+  send,
+  toastDone,
+  useOpened,
+} from '../shell';
 import { useUntilSessionEnds } from '../startup';
-import { useOpened } from './dialog';
 import type { ProviderWay, Ways } from './ways';
 import { say } from './words';
 

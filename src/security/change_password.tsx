@@ -5,6 +5,8 @@
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import type { SecondFactorsResponse } from '../contract';
 import {
+  DialogForm,
+  DialogFrame,
   type LostFocus,
   namesField,
   refusedAs,
@@ -14,10 +16,10 @@ import {
   useLosesFocus,
   useLostFocus,
   useOpening,
+  useRequests,
 } from '../shell';
 import { CodeField, type CodeKind, PasswordField, refusedPassword } from '../sign_in';
 import { useHoldSession } from '../startup';
-import { DialogForm, DialogFrame, useRequests } from './dialog';
 import { say } from './words';
 
 /** What the dialog takes. */

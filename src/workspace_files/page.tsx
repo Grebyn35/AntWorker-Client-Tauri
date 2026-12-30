@@ -1,12 +1,12 @@
 // The page Files of the open workspace: the list of the workspace's files, which `file_list` draws
 // (`App-05-Files.dc.html`, `App-06-Files-states.dc.html`), with who added each.
 
+import type { File } from '../contract';
 import { type FileFrames, FilesPage, idOf, useDeletionsOfDownloads, useFileList } from '../file_list';
 import type { Page } from '../navigation';
 import { CellBar, PersonPicture, PicturesWithin, send, useUploads } from '../shell';
 import { useCapabilities } from '../startup';
-import { useMaySend, useOpenWorkspace } from '../workspaces';
-import { type Uploader, useUploaders } from './uploaders';
+import { type SomeoneNamed, useMaySend, useOpenWorkspace, usePeople } from '../workspaces';
 import { say } from './words';
 
 /** The operations of a workspace's files. */
@@ -22,12 +22,15 @@ const DELETIONS: Pick<FileFrames, 'deleted' | 'names'> = {
   names: (frame) => (frame.event === 'file.deleted' ? frame.data.file_id : null),
 };
 
+/** The ID of who added a file, or `null` where the file names nobody, as once their account was deleted. */
+const uploaderOf = ({ uploader_id: id }: Pick<File, 'uploader_id'>): readonly (string | null)[] => [id];
+
 /** Who added a file: their picture and their name, that they left, a bar while they are read, or nothing. */
-function AddedBy({ uploader }: { readonly uploader: Uploader }) {
+function AddedBy({ uploader }: { readonly uploader: SomeoneNamed }) {
   switch (uploader) {
     case 'reading':
       return <CellBar width="w-[96px]" />;
-    case 'left':
+    case 'no_member':
       return <span className="text-ink-2">{say.someoneWhoLeft}</span>;
     case 'unknown':
       return null;
@@ -65,7 +68,7 @@ function useFiles(id: string) {
 function WorkspaceFiles({ id, name }: { readonly id: string; readonly name: string }) {
   const path = { workspace_id: id };
   const files = useFiles(id);
-  const uploaderOf = useUploaders(id, files.rows);
+  const personOf = usePeople(id, files.rows, uploaderOf);
   const maySend = useMaySend();
   const { begin, ...uploads } = useUploads(`workspace_files ${idOf(id)}`);
   return (
@@ -81,7 +84,10 @@ function WorkspaceFiles({ id, name }: { readonly id: string; readonly name: stri
         whoDownloads: say.onlyMembers(name),
         whatIsLost: say.deletedForEveryone(name),
       }}
-      column={{ title: say.addedBy, cell: (file) => <AddedBy uploader={uploaderOf(file)} /> }}
+      column={{
+        title: say.addedBy,
+        cell: ({ uploader_id: by }) => <AddedBy uploader={by === null ? 'no_member' : personOf(by)} />,
+      }}
       uploads={uploads}
       uploadFile={
         maySend(UPLOAD)

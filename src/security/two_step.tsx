@@ -17,11 +17,11 @@ import {
   toastFailure,
   useDrawn,
   useLostFocus,
+  useOpened,
   useWait,
   WaitLine,
 } from '../shell';
 import { NewCodes, SetUpApp, START } from './authenticator';
-import { useOpened } from './dialog';
 import { Row, RowButton, Rows } from './rows';
 import { say } from './words';
 

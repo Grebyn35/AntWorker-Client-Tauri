@@ -16,13 +16,13 @@ import {
   toastFailed,
   useLosesFocus,
   useLostFocus,
+  useOpened,
   WaitLine,
 } from '../shell';
 import { useCapabilities } from '../startup';
 import { AddPassword } from './add_password';
 import { ChangePassword } from './change_password';
 import { type Connection, useConnection } from './connect';
-import { useOpened } from './dialog';
 import { useRemoval } from './removal';
 import { Row, RowButton, Rows } from './rows';
 import { type ProviderWay, type Ways, waysOf } from './ways';

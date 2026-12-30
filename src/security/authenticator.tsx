@@ -6,9 +6,18 @@
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import { Button, Modal } from '../components';
 import type { SetupResponse } from '../contract';
-import { refusedAs, type SendFailure, send, useOpening } from '../shell';
+import {
+  DialogForm,
+  DialogFrame,
+  DialogTitle,
+  type Requests,
+  refusedAs,
+  type SendFailure,
+  send,
+  useOpening,
+  useRequests,
+} from '../shell';
 import { CodesToSave, refusesTheCode, SetupCode, SetupToScan } from '../sign_in';
-import { DialogForm, DialogFrame, DialogTitle, type Requests, useRequests } from './dialog';
 import { say } from './words';
 
 /** The operation that starts a setup, which the section's buttons send, and `Start again` of the dialog. */

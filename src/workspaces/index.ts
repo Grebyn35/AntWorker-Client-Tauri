@@ -14,3 +14,4 @@ export {
   useMaySend,
   useOpenWorkspace,
 } from './open';
+export { type SomeoneNamed, usePeople } from './people';

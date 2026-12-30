@@ -1,170 +1,42 @@
 // The section Photo of the page Profile: the person's photo, which they upload or remove
 // (`Acct-01-Profile.dc.html`, `Acct-02-Profile-states.dc.html`, PROFILE-008 to PROFILE-012).
 
-import { useRef } from 'react';
-import { Button } from '../components';
-import {
-  chooseFile,
-  type LostFocus,
-  PersonPicture,
-  Section,
-  SectionLine,
-  type SendFailure,
-  send,
-  toastDone,
-  toastFailure,
-  useDrawn,
-  useLosesFocus,
-  useLostFocus,
-  useUploads,
-  useWait,
-  WaitLine,
-} from '../shell';
+import { ifMatch, PersonPicture, PictureSection, send } from '../shell';
 import { useAccount } from './account';
-import { ifMatch, isOutdated } from './version';
 import { say } from './words';
 
-/** The lines of a photo that the person mends by another file. */
-const FAULTS = {
-  refused: {
-    'request.payload_too_large': say.largerThanAllowed,
-    'accounts.avatar_not_image': say.notAnImage,
-    'accounts.avatar_malware_detected': say.holdsMalware,
-  },
-  unreadable: say.cantBeRead,
-} as const;
-
-/**
- * What a failure of a change of the photo does. Where the account is newer than the change's, it is read
- * again. Then `toastFailure` takes the failure, but where it asks the button to wait, which `waitsOn` has it
- * do while the section is drawn.
- */
-function useFails(): (
-  title: string,
-  failure: SendFailure,
-  waitsOn: (failure: SendFailure) => boolean,
-) => void {
-  const { readAgain } = useAccount();
-  const drawn = useDrawn();
-  return (title, failure, waitsOn) => {
-    if (isOutdated(failure)) {
-      void readAgain();
-    }
-    if (!drawn.current || !waitsOn(failure)) {
-      toastFailure(title, failure);
-    }
-  };
-}
-
-/**
- * The person's photo, or their initials, with `Upload photo`, which has them choose a picture in the
- * system's file picker and uploads it, `Remove`, while they have a photo, and the line of a picture that
- * was refused.
- */
+/** The person's photo, or their initials, with the buttons that change it. */
 export function Photo() {
-  const { account, now, hold, changing, change, unreadable, setUnreadable } = useAccount();
-  const { underWay, refused, begin, dismiss } = useUploads('profile_photo');
-  const [until, waitsOn] = useWait();
-  const [removeUntil, removeWaitsOn] = useWait();
-  const fails = useFails();
-  const upload = useRef<HTMLButtonElement>(null);
-  const focus = useLostFocus(() => upload.current?.focus());
-  const uploading = changing.has('choice') || underWay.length > 0;
-  const choose = async (): Promise<void> => {
-    try {
-      const chosen = await chooseFile('picture', say.images);
-      if (chosen !== null) {
-        begin(
-          { operation: 'PUT /v1/users/me/avatar', ...ifMatch(now()) },
-          chosen,
-          ({ body, etag }) => {
-            hold(() => body, etag);
-            toastDone(say.photoChanged, say.peopleSeePhoto);
-          },
-          { faults: FAULTS, fails: (failure) => fails(say.couldntUploadPhoto, failure, waitsOn) },
-        );
-      }
-    } catch {
-      // The shell's log has the line that says why.
-      setUnreadable(true);
-    }
-  };
-  const press = (): void => {
-    setUnreadable(false);
-    for (const { transfer } of refused) {
-      dismiss(transfer);
-    }
-    change('choice', choose);
-  };
-  const why = unreadable ? say.cantBeRead : refused[0]?.why;
+  const { account, now, hold, readAgain, changes } = useAccount();
   return (
-    <Section title={say.photo}>
-      <SectionLine>{say.shownBesideName}</SectionLine>
-      <div className="flex flex-wrap items-center gap-3">
-        <PersonPicture name={account.name} avatar_url={account.avatar_url} size="lg" />
-        <Button
-          ref={upload}
-          variant="secondary"
-          size="sm"
-          isPending={uploading}
-          isWaiting={until !== null}
-          isDisabled={changing.has('removal')}
-          onPress={press}
-        >
-          {say.uploadPhoto}
-        </Button>
-        {account.avatar_url === undefined ? null : (
-          <Remove
-            focus={focus}
-            isDisabled={uploading}
-            until={removeUntil}
-            fails={(failure) => fails(say.couldntRemovePhoto, failure, removeWaitsOn)}
-          />
-        )}
-        <span className="type-table text-ink-2">{say.oneImage}</span>
-      </div>
-      {why === undefined ? null : (
-        <p role="alert" className="type-meta m-0 text-red">
-          {why}
-        </p>
-      )}
-      {until === null ? null : <WaitLine until={until} words={say.tooManyTries} />}
-      {removeUntil === null ? null : <WaitLine until={removeUntil} words={say.tooManyTries} />}
-    </Section>
-  );
-}
-
-/** What `Remove` takes. */
-interface RemoveProps {
-  /** What holds the focus that the button takes with it, as it goes with the photo. */
-  readonly focus: LostFocus;
-  /** Whether the system's file picker is open for a photo, or an upload of one is under way. */
-  readonly isDisabled: boolean;
-  /** Until when it waits, or `null`. */
-  readonly until: Date | null;
-  readonly fails: (failure: SendFailure) => void;
-}
-
-/** The button that removes the photo, which shows while the person has one. */
-function Remove({ focus, isDisabled, until, fails }: RemoveProps) {
-  const { now, hold, changing, change } = useAccount();
-  const button = useLosesFocus(focus);
-  const removes = (): Promise<void> =>
-    send({ operation: 'DELETE /v1/users/me/avatar', ...ifMatch(now()) }).then(() => {
-      hold(({ avatar_url: _, ...account }) => account);
-      toastDone(say.photoRemoved, say.initialsStandIn);
-    }, fails);
-  return (
-    <Button
-      ref={button}
-      variant="quiet"
-      size="sm"
-      isPending={changing.has('removal')}
-      isWaiting={until !== null}
-      isDisabled={isDisabled}
-      onPress={() => change('removal', removes)}
+    <PictureSection
+      words={{
+        title: say.photo,
+        line: say.shownBesideName,
+        upload: say.uploadPhoto,
+        changed: say.photoChanged,
+        whoSeesIt: say.peopleSeePhoto,
+        removed: say.photoRemoved,
+        whatStandsIn: say.initialsStandIn,
+        couldntUpload: say.couldntUploadPhoto,
+        couldntRemove: say.couldntRemovePhoto,
+      }}
+      hasPicture={account.avatar_url !== undefined}
+      place="profile_photo"
+      notImage="accounts.avatar_not_image"
+      malware="accounts.avatar_malware_detected"
+      request={() => ({ operation: 'PUT /v1/users/me/avatar', ...ifMatch(now()?.etag) }) as const}
+      uploaded={({ body, etag }) => hold(() => body, etag)}
+      remove={async () => {
+        await send({ operation: 'DELETE /v1/users/me/avatar', ...ifMatch(now()?.etag) });
+        hold(({ avatar_url: _, ...without }) => without);
+      }}
+      readAgain={() => void readAgain()}
+      changes={changes}
+      choice="choice"
+      removal="removal"
     >
-      {say.remove}
-    </Button>
+      <PersonPicture name={account.name} avatar_url={account.avatar_url} size="lg" />
+    </PictureSection>
   );
 }

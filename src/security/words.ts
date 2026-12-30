@@ -72,7 +72,6 @@ export const say = words({
     couldntAddPassword: "Couldn't add the password",
     cancel: 'Cancel',
     tooManyTries: (until: string) => `Too many tries. Try again ${until}.`,
-    tooManyTriesYouCan: (until: string) => `Too many tries. You can try again ${until}.`,
     twoStep: 'Two-step verification',
     addAnApp: 'Add an authenticator app as a second step when you sign in.',
     setUp: 'Set up',

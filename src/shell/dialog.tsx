@@ -1,24 +1,22 @@
-// The frame and the form that the area's dialogs draw alike (`Dlg-04-Passwords.dc.html`,
-// `Dlg-05-Authenticator-app.dc.html`), and what each holds of its request.
+// The frame and the form that the areas' dialogs draw alike (`Dlg-04-Passwords.dc.html`,
+// `Dlg-05-Authenticator-app.dc.html`, `Dlg-07-Workspace-and-invitations.dc.html`,
+// `App-15-Transfer-ownership.dc.html`), what opens one and has the focus go on as it closes, and what each
+// holds of its request.
 
 import { type FormEvent, type ReactNode, type RefObject, useCallback, useRef, useState } from 'react';
 import { Button, type IconName, Icons, Modal } from '../components';
-import {
-  FailureLine,
-  type LineFailure,
-  type SendFailure,
-  toastFailure,
-  useDrawn,
-  useGivesFocusOn,
-  useWait,
-  WaitLine,
-} from '../shell';
+import type { SendFailure } from './bridge';
+import { useDrawn } from './drawn';
+import { FailureLine, type LineFailure } from './failure_line';
+import { useGivesFocusOn } from './focus';
+import { toastFailure } from './toasts';
+import { useWait, WaitLine } from './wait';
 import { say } from './words';
 
 /** A dialog that a button of the page opens. */
 interface Opened {
   readonly isOpen: boolean;
-  /** Opens the dialog, by `button`, to which focus goes back, or by none, where it goes to the section's own. */
+  /** Opens the dialog, by `button`, to which focus goes back, or by none, where `giveFocus` gives it on. */
   readonly open: (button: Element | null) => void;
   readonly close: () => void;
   /** Has focus go on as the dialog closes, though what opened it still shows, as a button of a row that is about to go. */
@@ -127,22 +125,24 @@ export function DialogFrame({ isOpen, onClose, isHeld, children }: FrameProps) {
   );
 }
 
-/** The heading of a dialog, or of a step of one, under its icon. */
-export function DialogTitle({ icon, title }: { readonly icon: IconName; readonly title: string }) {
-  const Shown = Icons[icon];
+/** The heading of a dialog, or of a step of one, under its icon, where it has one. */
+export function DialogTitle({ icon, title }: { readonly icon: IconName | null; readonly title: string }) {
+  const Shown = icon === null ? null : Icons[icon];
   return (
     <Modal.Header>
-      <Modal.Icon>
-        <Shown />
-      </Modal.Icon>
-      <Modal.Heading>{title}</Modal.Heading>
+      {Shown === null ? null : (
+        <Modal.Icon>
+          <Shown />
+        </Modal.Icon>
+      )}
+      <Modal.Heading className="[overflow-wrap:anywhere]">{title}</Modal.Heading>
     </Modal.Header>
   );
 }
 
 /** What the form of a dialog takes. */
 interface FormProps {
-  readonly icon: IconName;
+  readonly icon: IconName | null;
   readonly title: string;
   readonly line: string;
   /** Whether the line says that something failed, so that a screen reader hears it as it shows (UI-10). */
@@ -151,6 +151,8 @@ interface FormProps {
   /** The words of the button that sends the form, and what that does. */
   readonly submit: string;
   readonly onSubmit: () => void;
+  /** Whether there is nothing to send yet, as while the person has chosen nobody of a list: the button is then disabled. */
+  readonly isIncomplete?: boolean;
   /** Takes the button that sends the form, where the dialog gives it focus. */
   readonly button?: RefObject<HTMLButtonElement | null>;
   /** The fields, where there are any. */
@@ -169,6 +171,7 @@ export function DialogForm({
   requests,
   submit,
   onSubmit,
+  isIncomplete = false,
   button,
   children,
 }: FormProps) {
@@ -190,7 +193,7 @@ export function DialogForm({
             {line}
           </p>
           {children}
-          {until === null ? null : <WaitLine until={until} words={say.tooManyTriesYouCan} />}
+          {until === null ? null : <WaitLine until={until} words={say.tooManyTries} />}
           {failed === null ? null : <FailureLine {...failed} />}
         </Modal.Body>
         <Modal.Footer>
@@ -202,6 +205,7 @@ export function DialogForm({
             variant="primary"
             isPending={working}
             isWaiting={until !== null}
+            isDisabled={isIncomplete}
             {...(button === undefined ? {} : { ref: button })}
           >
             {submit}

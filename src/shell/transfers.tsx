@@ -104,6 +104,8 @@ interface UploadsThere extends Uploads {
     done: (answer: AnswerTo<R['operation']>) => void,
     own?: OwnWords,
   ) => number;
+  /** Holds as refused a file that the shell couldn't read as the person chose it, with the line that says so. */
+  readonly refuse: (why: string) => void;
   readonly dismiss: (transfer: number) => void;
 }
 
@@ -113,6 +115,7 @@ export function useUploads(place: string): UploadsThere {
   return {
     ...(uploads.get(place) ?? NO_UPLOADS),
     begin: (request, chosen, done, own) => held.begin(place, request, chosen, done, own),
+    refuse: (why) => held.refuse(place, why),
     dismiss: (transfer) => held.dismiss(place, transfer),
   };
 }

@@ -21,10 +21,10 @@ import {
   useListFocus,
   useLosesFocus,
   useLostFocus,
+  useOpened,
 } from '../shell';
 import { useUntilSessionEnds } from '../startup';
 import { DeviceBars, DeviceRows, nameOf } from './device_table';
-import { useOpened } from './dialog';
 import { type Devices, idOf, useDevices } from './live';
 import { say } from './words';
 

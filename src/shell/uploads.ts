@@ -28,6 +28,7 @@ export interface Upload {
 /** An upload whose file was refused, with the line that says why. */
 export interface RefusedUpload {
   readonly transfer: number;
+  /** The file's name, empty of one that the shell couldn't read as the person chose it. */
   readonly name: string;
   readonly why: string;
 }
@@ -165,6 +166,14 @@ export class HeldUploads implements Transfers {
       },
     );
     return transfer;
+  };
+
+  /** Holds as refused a file for `place` that the shell couldn't read as the person chose it, with the line `why`. */
+  readonly refuse = (place: string, why: string): void => {
+    if (this.drawn) {
+      const refusal = { transfer: this.nextNumber(), name: '', why };
+      this.change(place, ({ underWay, refused }) => ({ underWay, refused: [refusal, ...refused] }));
+    }
   };
 
   /** Holds the refused upload `transfer` to `place` no more. */

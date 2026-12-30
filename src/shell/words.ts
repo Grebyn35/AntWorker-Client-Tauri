@@ -11,7 +11,8 @@
 // with those that the spec's Design says the boards leave out, and of the panel that shows once a
 // screen threw, which are the owner's (ADR-0007, ADR-0064), and of the wait for a provider's page, which are
 // those of `Screen-12-Provider.dc.html` and `Dlg-02-Confirm-its-you.dc.html`, with the owner's of the page
-// that the browser shows after it.
+// that the browser shows after it, and of the sections that change a name and a picture, which are those of
+// `Acct-01-Profile.dc.html`, `Acct-02-Profile-states.dc.html` and `App-09-Settings.dc.html`.
 
 import { words } from '../components';
 
@@ -22,6 +23,7 @@ export const say = words({
     tryAgain: 'Nothing was changed. Try again.',
     noLongerAvailable: 'Nothing was changed. This is no longer available.',
     tooManyTries: (until: string) => `Too many tries. You can try again ${until}.`,
+    tooManyTriesOf: (until: string) => `Too many tries. Try again ${until}.`,
     copyReference: 'Copy reference',
     copied: 'Copied',
     couldntCopyReference: "Couldn't copy the reference",
@@ -90,5 +92,12 @@ export const say = words({
     waitingInBrowser: (provider: string) => `Waiting for ${provider} in your browser.`,
     openAgain: 'Open the browser again',
     couldntRestart: "Couldn't restart the app",
+    save: 'Save',
+    remove: 'Remove',
+    oneImage: 'One image, up to 1 MiB.',
+    images: 'Images',
+    imageTooLarge: 'That image is larger than 1 MiB. Choose a smaller one.',
+    notAnImage: 'That file is not an image. Choose a PNG, JPEG, GIF or WebP image.',
+    imageHoldsMalware: 'That image was found to hold malware. Choose another.',
   },
 });
