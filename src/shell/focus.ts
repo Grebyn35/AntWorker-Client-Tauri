@@ -21,8 +21,8 @@ const OVERLAY = '[role="dialog"], [role="alertdialog"], [role="menu"]';
 export interface LostFocus {
   /** Whether a button went with focus, which no element has held since but in a dialog over where it stood. */
   readonly lost: boolean;
-  /** Says that `button` goes with the focus that it holds. */
-  readonly lose: (button: Element) => void;
+  /** Says that the control goes with the focus that it holds, which stood in the dialog `stood`, or in none. */
+  readonly lose: (stood: Element | null) => void;
 }
 
 /** Where focus was lost, and where it is meanwhile. */
@@ -80,7 +80,7 @@ export function useLostFocus(give?: () => void): LostFocus {
       over === null ? undefined : onceGone(over, () => setHeld((held) => held && { ...held, over: null })),
     [over],
   );
-  const lose = useCallback((button: Element) => setHeld({ stood: dialogOf(button), over: null }), []);
+  const lose = useCallback((stood: Element | null) => setHeld({ stood, over: null }), []);
   // A new object for each change of what is held, so that what is drawn of it is drawn again.
   return useMemo(() => ({ lost: held !== null, lose }), [held, lose]);
 }
@@ -104,9 +104,13 @@ function onceGone(dialog: Element, then: () => void): () => void {
   };
 }
 
+/** What says of each control of {@link useLosesFocus} that it went with the focus that it held, by the control. */
+const wentWithFocus = new WeakMap<Element, () => void>();
+
 /**
- * The ref of a button, or of a link, that is drawn and goes with the component that calls this: it tells
- * `focus` where the control goes while it holds focus.
+ * The ref of a button, of a link, or of what holds a field, that is drawn and goes with the component that
+ * calls this: it tells `focus` where the control goes while it holds focus, or while a dialog over it does
+ * that would give the focus back to it ({@link useGivesFocusBack}).
  */
 export function useLosesFocus<Control extends HTMLElement = HTMLButtonElement>({
   lose,
@@ -114,10 +118,15 @@ export function useLosesFocus<Control extends HTMLElement = HTMLButtonElement>({
   const button = useRef<Control>(null);
   useLayoutEffect(() => {
     const drawn = button.current;
+    if (drawn === null) {
+      return undefined;
+    }
+    const stood = dialogOf(drawn);
+    wentWithFocus.set(drawn, () => lose(stood));
     // React cleans up before it takes the button from the page, which is when the button still holds focus.
     return () => {
-      if (drawn !== null && drawn === document.activeElement) {
-        lose(drawn);
+      if (drawn.contains(document.activeElement)) {
+        lose(stood);
       }
     };
   }, [lose]);
@@ -207,4 +216,18 @@ export function useListFocus(field: RefObject<HTMLElement | null>): ListFocus {
     added.current = row;
   }, []);
   return { note, foot, addedRow };
+}
+
+/**
+ * Has the focus go on once the dialog that is open while `isOpen`, and that opens over whatever holds the
+ * focus, has gone, where the control that `held` holds, which held the focus as the dialog opened, has gone
+ * from the page by then: to where the control's screen gives the focus of a control that goes
+ * ({@link useLosesFocus}).
+ */
+export function useGivesFocusBack(isOpen: boolean, held: RefObject<Element | null>): void {
+  useGivesFocusOn(isOpen, held, () => {
+    if (held.current !== null) {
+      wentWithFocus.get(held.current)?.();
+    }
+  });
 }

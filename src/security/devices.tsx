@@ -161,7 +161,7 @@ function Place({ devices, focus, rowFocus, clearSearch, onSignOut }: PlaceProps)
   if (shown.kind === 'rows' && shown.asks.search !== '' && rows.length === 0 && shown.next_cursor === null) {
     return (
       <ListCard>
-        <NoneMatch title={say.noneMatch(shown.asks.search)} onClear={clearSearch} focus={focus.note} />
+        <NoneMatch title={say.noneMatch(shown.asks.search)} onClear={clearSearch} focus={focus} />
       </ListCard>
     );
   }

@@ -10,6 +10,8 @@ class Asks {
   private drawn = 0;
   /** How many times the dialog has opened, so that each opening draws a dialog of its own. */
   private opened = 0;
+  /** What held the focus as the dialog last opened, to which the dialog gives it back. */
+  readonly heldFocus: { current: Element | null } = { current: null };
   private readonly listeners = new Set<() => void>();
 
   /**
@@ -24,6 +26,7 @@ class Asks {
       this.waiting.push(tell);
       if (this.waiting.length === 1) {
         this.opened += 1;
+        this.heldFocus.current = document.activeElement;
         this.changed();
       }
     });

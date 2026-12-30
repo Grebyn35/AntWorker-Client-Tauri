@@ -68,6 +68,7 @@ export { FailureNote } from './failure_note';
 export {
   type ListFocus,
   type LostFocus,
+  useGivesFocusBack,
   useGivesFocusOn,
   useListFocus,
   useLosesFocus,

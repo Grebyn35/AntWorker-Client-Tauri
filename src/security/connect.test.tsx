@@ -4,6 +4,8 @@ import { act } from 'react';
 import { expect, test } from 'vitest';
 import { failuresOfEachKind, TOO_MANY } from '../../tests/window/answers';
 import {
+  aFrameDrawn,
+  closedFading,
   expectDisabled,
   expectNoPressTaken,
   expectWaiting,
@@ -130,6 +132,8 @@ test('security_010_what_the_page_gave_connects_the_provider_whose_button_then_di
   expect(document.activeElement).toBe(button('Disconnect GitHub'));
   expect(screen.queryByText('Connecting GitHub')).toBeNull();
   expectDisabled(button('Disconnect Google'), false);
+  // The answer has them read again (SECURITY-005).
+  await requestsSent(shell, WAYS, 2);
 });
 
 test('security_010_a_provider_that_is_the_only_way_in_once_connected_gives_the_focus_to_the_first_button', async () => {
@@ -160,6 +164,37 @@ test('security_010_the_request_waits_for_the_proof_that_the_api_asks_for_and_goe
   await userEvent.type(await within(proof).findByLabelText('Password'), 'a password{Enter}');
   await waitFor(() => expect(toastOf('GitHub connected')).toBeDefined());
   expect(shell.requestsOf(CONNECT)).toHaveLength(2);
+});
+
+test('security_010_the_focus_goes_from_a_link_to_the_button_of_the_row_also_under_the_proof', async () => {
+  for (const [isProved, fades, name] of [
+    [false, false, 'Connect GitHub'],
+    [false, true, 'Connect GitHub'],
+    [true, false, 'Disconnect GitHub'],
+    [true, true, 'Disconnect GitHub'],
+  ] as const) {
+    const { shell, pages } = await connecting(PROOF, waysRead(BY_BOTH));
+    shell.replies(PROVE, PROVED);
+    shell.replies(WAYS, waysRead(BY_PASSWORD), waysRead(BY_BOTH));
+    act(() => link('Open the browser again').focus());
+    await aFrameDrawn();
+    await pages.came();
+    const proof = await screen.findByRole('dialog', { name: "Confirm it's you" });
+    const field = await within(proof).findByLabelText('Password');
+    const ends = () => userEvent.type(field, isProved ? 'a password{Enter}' : '{Escape}');
+
+    if (fades) {
+      const endTheFade = await closedFading(ends);
+      await waitFor(() => expect(hasButton(name)).toBe(true));
+      await endTheFade();
+    } else {
+      await ends();
+    }
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: "Confirm it's you" })).toBeNull());
+    await focusComesBackTo(() => button(name));
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('security_010_a_provider_that_is_connected_once_the_person_left_the_page_is_said_all_the_same', async () => {
@@ -211,6 +246,19 @@ test('security_011_after_any_other_end_of_the_page_a_toast_says_that_it_couldnt_
     await userEvent.click(within(toast).getByRole('button', { name: 'Close' }));
     undrawAndRemoveStandInShell();
   }
+});
+
+test('security_011_a_page_that_another_part_of_the_window_took_the_place_of_ends_with_nothing_said', async () => {
+  const { shell, pages } = await connecting();
+
+  await pages.failed('given_up');
+
+  await settled();
+  expectWorking(button('Connect GitHub'), false);
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(within(section('Sign-in methods')).queryByRole('alert')).toBeNull();
+  expect(screen.queryByText(/GitHub did not answer|was cancelled/)).toBeNull();
+  expect(shell.requestsOf(CONNECT)).toEqual([]);
 });
 
 test('security_012_a_refusal_that_the_person_can_mend_is_said_under_the_rows', async () => {
@@ -312,6 +360,25 @@ test('security_009_cancel_gives_the_focus_to_the_provider_that_was_asked_for_las
   await focusComesBackTo(() => button('Connect Company SSO'));
 });
 
+test('security_009_where_the_provider_was_connected_meanwhile_cancel_gives_the_focus_to_the_button_of_its_row_or_the_first', async () => {
+  for (const [ways, name] of [
+    [BY_BOTH, 'Disconnect GitHub'],
+    [BY_GITHUB, 'Add password'],
+  ] as const) {
+    const shell = await securityShown({ ways: [waysRead(BY_PASSWORD), waysRead(ways)] });
+    pagesOn(shell);
+    await presses('Connect GitHub');
+    act(() => link('Cancel').focus());
+    await act(async () => shell.frame(wayFrame('identity.added', GITHUB_WAY.id)));
+    await waitFor(() => expect(hasButton('Connect GitHub')).toBe(false));
+
+    await userEvent.click(link('Cancel'));
+
+    await focusComesBackTo(() => button(name));
+    undrawAndRemoveStandInShell();
+  }
+});
+
 test('security_009_where_the_providers_row_has_gone_cancel_gives_the_focus_to_the_first_button', async () => {
   const shell = await securityShown({
     offered: [withProviders, { ...withProviders, sign_in_providers: [GOOGLE] }],
@@ -328,7 +395,7 @@ test('security_009_where_the_providers_row_has_gone_cancel_gives_the_focus_to_th
   await focusComesBackTo(() => button('Change password'));
 });
 
-test('security_005_where_the_button_that_works_goes_during_the_wait_the_link_takes_the_focus', async () => {
+test('security_045_where_the_button_that_works_goes_during_the_wait_the_link_takes_the_focus', async () => {
   const shell = await securityShown({
     ways: [waysRead(BY_PASSWORD), waysRead(BY_GITHUB)],
     offered: [withProviders, { ...withProviders, sign_in_providers: [GOOGLE] }],
@@ -348,7 +415,7 @@ test('security_005_where_the_button_that_works_goes_during_the_wait_the_link_tak
   expect(document.activeElement).toBe(button('Connect Google'));
 });
 
-test('security_005_where_the_provider_became_the_only_way_in_during_the_wait_the_link_takes_the_focus', async () => {
+test('security_045_where_the_provider_became_the_only_way_in_during_the_wait_the_link_takes_the_focus', async () => {
   const shell = await securityShown({ ways: [waysRead(BY_PASSWORD), waysRead(BY_GITHUB)] });
   pagesOn(shell);
   await presses('Connect GitHub');

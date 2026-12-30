@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 import { failuresOfEachKind, TOO_MANY } from '../../tests/window/answers';
 import {
+  closedFading,
   expectDisabled,
   expectNoPressTaken,
   expectWaiting,
@@ -15,8 +16,9 @@ import { copyAndCut, rangeOf } from '../../tests/window/copy';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, expectInOrder, toastOf } from '../../tests/window/page';
 import { expectToastOf } from '../../tests/window/profile';
-import { PROOF, WRONG_CODE } from '../../tests/window/proof';
+import { PROOF, PROVE, PROVED, WRONG_CODE } from '../../tests/window/proof';
 import {
+  BY_PASSWORD,
   button,
   CODES,
   CODES_READ,
@@ -29,6 +31,7 @@ import {
   isGone,
   leaves,
   NO_APP,
+  OTHER_SETUP,
   OTHER_SETUP_READ,
   presses,
   requestsSent,
@@ -37,11 +40,14 @@ import {
   START_SETUP,
   savesTheCodes,
   securityShown,
+  WAYS,
   WITH_APP,
+  waysRead,
 } from '../../tests/window/security';
 import type { Reply, StandInShell } from '../../tests/window/shell';
 import { fieldErrors, labeledInput, refusal } from '../../tests/window/sign_in';
 import { QrCode } from '../components';
+import type { SetupResponse } from '../contract';
 
 const SET_UP = 'Set up authenticator app';
 const REPLACE = 'Replace authenticator app';
@@ -71,6 +77,14 @@ async function scanning(replies: readonly Reply[] = [], replaces = false): Promi
 
 /** The name of the picture of the code to scan. */
 const QR = 'QR code to scan with your authenticator app';
+
+/** Fails unless the code to scan that `open` shows is that of `setup`. */
+function expectCodeOf(open: HTMLElement, { uri }: SetupResponse): void {
+  const picture = within(open).getByRole('img', { name: QR });
+  const drawn = picture.querySelector('path')?.getAttribute('d') ?? '';
+  expect(drawn).not.toBe('');
+  expect(renderToStaticMarkup(<QrCode value={uri} size={132} />)).toContain(`d="${drawn}"`);
+}
 
 /** Types a code and presses Enter, which sends it. */
 const sendsCode = () => userEvent.keyboard('482915{Enter}');
@@ -106,9 +120,7 @@ test('security_027_the_dialog_shows_the_setup_to_scan_with_focus_on_the_code_box
       dialogs(title, 'Cancel'),
       dialogs(title, act),
     );
-    const drawn = within(open).getByRole('img', { name: QR }).querySelector('path')?.getAttribute('d') ?? '';
-    expect(drawn).not.toBe('');
-    expect(renderToStaticMarkup(<QrCode value={SETUP.uri} size={132} />)).toContain(`d="${drawn}"`);
+    expectCodeOf(open, SETUP);
     expect(boxes(title).getAttribute('aria-invalid')).not.toBe('true');
     expect(within(open).queryByRole('alert')).toBeNull();
     await expectAccessible(open);
@@ -146,6 +158,8 @@ test('security_027_cancel_and_esc_close_the_dialog_and_a_press_outside_it_doesnt
     await presses('Set up');
     await waitFor(() => expect(document.activeElement).toBe(boxes(SET_UP)));
     expect(boxes(SET_UP).value).toBe('');
+    // Each opening shows the setup that its own press started.
+    expectCodeOf(dialog(SET_UP), OTHER_SETUP);
   }
   expect(sent(shell)).toEqual([]);
   expect(shell.requestsOf(FACTORS)).toHaveLength(1);
@@ -241,6 +255,7 @@ test('security_030_a_setup_that_ran_out_gives_way_to_start_again_which_shows_a_n
   await act(async () => shell.answerWaiting(START_SETUP, OTHER_SETUP_READ));
 
   expect(await within(dialog(SET_UP)).findByText('KRSX G5CT MVRX EZLU KRSX G5CT MVRX EZLU')).toBeDefined();
+  expectCodeOf(dialog(SET_UP), OTHER_SETUP);
   await waitFor(() => expect(document.activeElement).toBe(boxes(SET_UP)));
   expect(boxes(SET_UP).value).toBe('');
   shell.replies(CONFIRM_SETUP, { kind: 'waits' });
@@ -269,6 +284,35 @@ test('security_030_start_again_waits_under_the_proof_that_the_api_asks_for', asy
   await givesTheProofUp();
   expectWorking(dialogs(SET_UP, 'Start again'), false);
   expect(within(dialog(SET_UP)).queryByRole('alert')).toBeNull();
+  await waitFor(() => expect(document.activeElement).toBe(dialogs(SET_UP, 'Start again')));
+});
+
+test('security_030_the_new_setup_has_the_focus_on_its_code_boxes_also_where_it_comes_with_the_proof', async () => {
+  for (const fades of [false, true]) {
+    const shell = await scanning([RAN_OUT]);
+    await sendsCode();
+    await waitFor(() => expect(document.activeElement).toBe(dialogs(SET_UP, 'Start again')));
+    shell.replies(START_SETUP, PROOF, OTHER_SETUP_READ);
+    shell.replies(PROVE, PROVED);
+    shell.replies(WAYS, waysRead(BY_PASSWORD));
+    shell.replies(FACTORS, factorsRead(NO_APP));
+    await userEvent.click(dialogs(SET_UP, 'Start again'));
+    const proof = await screen.findByRole('dialog', { name: "Confirm it's you" });
+    const field = await within(proof).findByLabelText('Password');
+    const proves = () => userEvent.type(field, 'a password{Enter}');
+
+    if (fades) {
+      const endTheFade = await closedFading(proves);
+      await waitFor(() => expect(boxes(SET_UP)).toBeDefined());
+      await endTheFade();
+    } else {
+      await proves();
+    }
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: "Confirm it's you" })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(boxes(SET_UP)));
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('security_031_another_failure_of_the_code_is_said_above_the_buttons_by_what_was_tried', async () => {

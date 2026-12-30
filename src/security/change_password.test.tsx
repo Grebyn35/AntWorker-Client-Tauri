@@ -4,6 +4,7 @@ import { act } from 'react';
 import { expect, test } from 'vitest';
 import { failuresOfEachKind, TOO_MANY } from '../../tests/window/answers';
 import {
+  aFrameDrawn,
   expectDisabled,
   expectNoPressTaken,
   expectWaiting,
@@ -306,6 +307,43 @@ test('security_020_the_boxes_show_so_also_where_a_recovery_codes_field_went_with
     await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
     expect(codeBoxes().value).toBe('');
     expect(codeBoxes().getAttribute('aria-invalid')).toBe(String(isWrong));
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('security_017_the_field_of_a_code_that_goes_with_the_app_gives_its_focus_to_the_first_field', async () => {
+  for (const focused of [codeBoxes, () => dialogs(CHANGE, 'Use a recovery code', 'link')]) {
+    const shell = await changing([], WITH_APP, NO_APP);
+    act(() => focused().focus());
+    // For a frame after the focus moved, React Aria gives it back to where it came from by itself.
+    await aFrameDrawn();
+    expect(document.activeElement).toBe(focused());
+
+    await act(async () => shell.frame(factorsFrame('second_factor.removed')));
+
+    await waitFor(() => expect(within(dialog(CHANGE)).queryByRole('link')).toBeNull());
+    expect(document.activeElement).toBe(currentField());
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('security_020_what_shows_as_the_answer_comes_says_whether_the_boxes_show_so', async () => {
+  for (const [failure, isWrong] of [
+    [refusal(403, 'auth.second_factor_required'), false],
+    [refusal(403, 'auth.wrong_second_factor'), true],
+  ] as const) {
+    const shell = await changing([{ kind: 'waits' }], WITH_APP, NO_APP);
+    await userEvent.click(dialogs(CHANGE, 'Use a recovery code', 'link'));
+    await userEvent.type(recoveryField(), RECOVERY);
+    await userEvent.click(send());
+    await act(async () => shell.frame(factorsFrame('second_factor.removed')));
+    await waitFor(() => expect(within(dialog(CHANGE)).queryByLabelText('Recovery code')).toBeNull());
+
+    await act(async () => shell.answerWaiting(CHANGE_PASSWORD, failure));
+
+    await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
+    expect(codeBoxes().getAttribute('aria-invalid')).toBe(String(isWrong));
+    expect(within(dialog(CHANGE)).queryByText(/Couldn't change the password/)).toBeNull();
     undrawAndRemoveStandInShell();
   }
 });

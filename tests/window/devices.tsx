@@ -4,6 +4,7 @@
 
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
+import { expect } from 'vitest';
 import type { Frame, SessionItem } from '../../src/contract';
 import { useDevicesPage } from '../../src/security';
 import { Toasts } from '../../src/shell';
@@ -113,6 +114,13 @@ export async function devicesShown(...replies: Reply[]): Promise<StandInShell> {
   return shell;
 }
 
+/** The name of the row of {@link THIS}, with what stands beside it. */
+export const THIS_ONE = "Olivia's MacBook ProThis device";
+
+/** The titles of the confirmation that signs {@link IMAC} out, and of the one that signs every other device out. */
+export const OF_IMAC = 'Sign out Office iMac?';
+export const OF_OTHERS = 'Sign out everywhere else?';
+
 /** The names of the devices whose rows show, in their order. */
 export const devicesNow = (): string[] =>
   screen.queryByRole('grid', { name: 'Devices' }) === null
@@ -143,4 +151,10 @@ export const offersOthers = (): boolean =>
 export async function asksToSignOut(name: string, title: string): Promise<HTMLElement> {
   await userEvent.click(button(name));
   return waitFor(() => screen.getByRole('alertdialog', { name: title }));
+}
+
+/** Closes the confirmation, and fails unless the rows of {@link THIS} and {@link IMAC} show then. */
+export async function expectTheRowsToStay(): Promise<void> {
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(devicesNow()).toEqual([THIS_ONE, 'Office iMac']));
 }

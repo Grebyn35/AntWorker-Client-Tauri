@@ -13,7 +13,14 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { Button, Icons, Modal, Skeleton } from '../components';
-import { FailureLine, type LineFailure, type SendFailure, toastFailure, useLosesFocus } from '../shell';
+import {
+  FailureLine,
+  type LineFailure,
+  type SendFailure,
+  toastFailure,
+  useGivesFocusBack,
+  useLosesFocus,
+} from '../shell';
 import { useSession } from '../startup';
 import { asks } from './asks';
 import { ByProviderAlone, CodeAfterProvider, InBrowser } from './by_provider';
@@ -41,6 +48,8 @@ export function ConfirmItsYou() {
   useLayoutEffect(() => (signedIn ? asks.draw() : undefined), [signedIn]);
   const isOpen = useSyncExternalStore(asks.subscribe, asks.isOpen);
   const opening = useSyncExternalStore(asks.subscribe, asks.opening);
+  // What the request changed, or a frame, may have taken what held the focus away by the dialog's end.
+  useGivesFocusBack(isOpen, asks.heldFocus);
   // The opening whose proof is under way, or `null` while none is. A proof that a dialog sent
   // before it closed, as where the session ended (SIGN_IN-031), leaves the next opening alone: its
   // form takes a press as it opens, and that proof's answer, once it comes, ends none of its waits.

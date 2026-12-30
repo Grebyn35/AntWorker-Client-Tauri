@@ -4,7 +4,7 @@
 
 import type { ReactNode } from 'react';
 import { Button, EmptyState, type IconName, Icons, Skeleton, Spinner } from '../components';
-import { type LostFocus, useLosesFocus } from './focus';
+import { type ListFocus, type LostFocus, useLosesFocus } from './focus';
 import type { List, ListAsks, ListMore } from './list';
 import { WaitLine } from './wait';
 import { say } from './words';
@@ -98,8 +98,8 @@ interface NothingFoundProps {
   readonly clear: string;
   /** What a press of the button does, such as emptying the search. */
   readonly onClear: () => void;
-  /** What holds the focus that the button takes with it as it goes (the note's of `useListFocus`), as where a frame brings an item. */
-  readonly focus: LostFocus;
+  /** What the list holds of the focus of its buttons, of which the button's goes with the note's as it goes, as where a frame brings an item (SHELL-103). */
+  readonly focus: ListFocus;
 }
 
 /**
@@ -118,7 +118,7 @@ export function NothingFound({ icon, title, line, clear, onClear, focus }: Nothi
         <span>{line}</span>
       </span>
       <span className="mt-3 flex gap-2">
-        <Button ref={useLosesFocus(focus)} variant="secondary" size="sm" onPress={onClear}>
+        <Button ref={useLosesFocus(focus.note)} variant="secondary" size="sm" onPress={onClear}>
           {clear}
         </Button>
       </span>

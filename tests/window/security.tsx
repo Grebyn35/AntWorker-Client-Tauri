@@ -91,11 +91,13 @@ export const SETUP = {
   expires_at: '2026-12-11T10:15:00Z',
 };
 export const SETUP_READ: Success = { kind: 'success', status: 200, body: SETUP };
-export const OTHER_SETUP_READ: Success = {
-  kind: 'success',
-  status: 200,
-  body: { ...SETUP, secret: 'KRSXG5CTMVRXEZLUKRSXG5CTMVRXEZLU' },
+const OTHER_SECRET = 'KRSXG5CTMVRXEZLUKRSXG5CTMVRXEZLU';
+export const OTHER_SETUP = {
+  ...SETUP,
+  secret: OTHER_SECRET,
+  uri: SETUP.uri.replace(SETUP.secret, OTHER_SECRET),
 };
+export const OTHER_SETUP_READ: Success = { kind: 'success', status: 200, body: OTHER_SETUP };
 
 /** The recovery codes that the API answers, of which a list shows each as it is. */
 export const CODES = Array.from({ length: 10 }, (_, at) => `7K2M-9QXD-4T8R-HV3N-6WPC-1ZB${at}`);

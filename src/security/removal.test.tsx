@@ -91,7 +91,6 @@ test('security_013_the_line_follows_the_providers_that_go_while_it_shows', async
   const shell = await asked('Remove password', BY_ALL);
   shell.replies(WAYS, waysRead(BY_BOTH), waysRead(BY_PASSWORD));
 
-  // The read that the frame asks for comes after the one that waits from the page's start.
   await act(async () => shell.frame(wayFrame('identity.removed', GOOGLE_WAY.id)));
 
   expect(

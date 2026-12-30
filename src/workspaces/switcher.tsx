@@ -227,7 +227,7 @@ export function Switcher(props: SwitcherProps) {
           searchFor('');
           field.current?.focus();
         }}
-        focus={focus.note}
+        focus={focus}
       />
     );
   }

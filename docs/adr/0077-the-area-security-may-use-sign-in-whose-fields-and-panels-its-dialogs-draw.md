@@ -15,14 +15,14 @@ Open was how the parts reach both areas.
 ## Decision
 
 - **`security` may use `sign_in`,** which joins its row of ARCH-11's list.
-- **`sign_in` offers it, in its index file, the parts of a form and of a panel,** and no screen: `PasswordField`, `CodeField`, `SetupToScan`, `SetupCode` and `CodesToSave`, with `refusedPassword`, which says why the API refused a password that the person typed, and `refusesTheCode`, which reads whether a refusal is of a setup's code.
-- **What each area holds and sends is its own.** A screen before the app stands in a panel with `Sign out`, sends the setup as it shows, says a failure by a toast, or, of the setup's start, by a note, and reads the session again once the codes are saved, since the account owed the setup. A dialog of the page has `Cancel`, but over the recovery codes, opens on a setup that its button started, says a failure above its buttons (UI-05), and reads no session. The specs of the two areas state each, and `security`'s cites `sign_in`'s behaviors for what the parts do.
+- **`sign_in` offers it, in its index file, the parts of a form and of a panel,** and no screen: `PasswordField`, `CodeField`, `SetupToScan`, `SetupCode` and `CodesToSave`, with `refusedPassword`, which says why the API refused a password that the person typed, `refusesTheCode`, which reads whether a refusal is of a setup's code, and `CodeKind`, the type of which code a field takes.
+- **What each area holds and sends is its own.** Set up authenticator stands in a panel with `Sign out`, sends the setup as it shows, says a failure by a toast, or, of the setup's start, by a note, and reads the session again once the codes are saved, since the account owed the setup. The page's dialog of a setup has `Cancel`, but over the recovery codes, opens on a setup that its button started, says a failure above its buttons (UI-05), and reads no session. So it is with the fields: Sign in, Create account and Reset password say such a failure by a toast, and the page's two dialogs of a password above their buttons. The specs of the two areas state each, and `security`'s cites `sign_in`'s behaviors for what the parts do.
 
 The other designs:
 
 - **An area of its own, as `file_list` is.** Two areas would then stand on a third, which holds fields and panels and no page, with a spec of what fields do. `file_list` is an area since neither `workspace_files` nor `your_files` could use the other: a product may have the one without the other. No product is without `sign_in`, so none keeps an area for `security`'s sake.
 - **`shell` holds the parts.** What `shell` holds of the window is for any screen, and these are of two areas, which speak of the same thing. Its spec is the longest of them all.
-- **The window's composition file gives the parts to `security`,** as it gives `sign_in` `profile`'s dialog of the address (ARCH-12). That dialog is one part, which does all of its work itself. These are seven, each with properties that the two areas' own code reads, and the composition file would name each and know none.
+- **The window's composition file gives the parts to `security`,** as it gives `sign_in` `profile`'s dialog of the address (ARCH-12). That dialog is one part, which does all of its work itself. These are five, each with properties that the two areas' own code reads, beside two functions, and the composition file would name each and know none.
 - **`security` writes its own.** The two guards of a secret would be there twice, and a defect of one would be left in the other.
 
 ## Consequences

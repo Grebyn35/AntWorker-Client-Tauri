@@ -7,7 +7,7 @@ import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { focusComesBackTo } from '../../tests/window/controls';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectInOrder, expectNoBars, expectStillBars } from '../../tests/window/page';
-import { changing } from '../../tests/window/passwords';
+import { ADD, ADDED, adding, changing } from '../../tests/window/passwords';
 import { PROOF, PROVE } from '../../tests/window/proof';
 import { withProviders } from '../../tests/window/providers';
 import {
@@ -26,6 +26,7 @@ import {
   NOTHING,
   PROVED_LATER,
   presses,
+  REMOVE_APP,
   REMOVE_WAY,
   requestsSent,
   rowsOf,
@@ -204,7 +205,7 @@ test('security_005_a_proof_by_confirm_its_you_has_the_second_factors_read_again_
   expect(shell.requestsOf(REMOVE_WAY)).toHaveLength(2);
 });
 
-test('security_005_where_the_button_that_has_focus_goes_with_a_read_the_first_of_its_section_takes_it', async () => {
+test('security_045_where_the_button_that_has_focus_goes_with_a_read_the_first_of_its_section_takes_it', async () => {
   const shell = await securityShown({
     ways: [waysRead({ ...BY_BOTH, providers: [...BY_BOTH.providers, GITLAB_WAY] }), waysRead(BY_BOTH)],
     factors: [factorsRead(WITH_APP), factorsRead(NO_APP)],
@@ -230,6 +231,28 @@ test('security_005_where_the_replay_was_cut_short_both_are_read_again_and_otherw
 
   await requestsSent(shell, WAYS, 2);
   await requestsSent(shell, FACTORS, 2);
+});
+
+test('security_005_an_answer_to_a_change_made_on_the_page_has_what_it_changed_read_again', async () => {
+  const added = await adding([ADDED]);
+  await userEvent.click(dialogs(ADD, 'Add password'));
+  await requestsSent(added, WAYS, 2);
+  expect(added.requestsOf(FACTORS)).toHaveLength(1);
+  undrawAndRemoveStandInShell();
+
+  for (const [name, title, does, operation, asked, other] of [
+    ['Remove password', 'Remove your password?', 'Remove password', REMOVE_WAY, WAYS, FACTORS],
+    ['Remove authenticator app', 'Remove your authenticator app?', 'Remove app', REMOVE_APP, FACTORS, WAYS],
+  ] as const) {
+    const shell = await securityShown({ ways: [waysRead(BY_BOTH)], factors: [factorsRead(WITH_APP)] });
+    shell.replies(operation, NOTHING);
+    shell.replies(asked, { kind: 'waits' });
+    await presses(name);
+    await userEvent.click(dialogs(title, does));
+    await requestsSent(shell, asked, 2);
+    expect(shell.requestsOf(other)).toHaveLength(1);
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('security_005_what_couldnt_be_read_is_read_again_by_its_link_alone', async () => {

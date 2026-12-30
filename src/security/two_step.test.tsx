@@ -151,6 +151,26 @@ test('security_026_the_setup_starts_once_the_person_proved_who_they_are_and_says
   await focusComesBackTo(() => button('Set up'));
 });
 
+test('security_045_a_button_that_goes_under_the_proof_gives_the_focus_to_the_first_of_the_section_as_the_dialog_ends', async () => {
+  for (const [name, factors, next] of [
+    ['Set up', [NO_APP, WITH_APP], 'Replace authenticator app'],
+    ['Replace authenticator app', [WITH_APP, NO_APP], 'Set up'],
+  ] as const) {
+    const shell = await securityShown({ factors: factors.map(factorsRead) });
+    shell.replies(START_SETUP, PROOF);
+    shell.replies(WAYS, waysRead(BY_PASSWORD));
+    await presses(name);
+    await screen.findByRole('dialog', { name: "Confirm it's you" });
+    await act(async () => shell.frame(factorsFrame('second_factor.enabled')));
+    await waitFor(() => expect(hasButton(name)).toBe(false));
+
+    await givesTheProofUp();
+
+    await focusComesBackTo(() => button(next));
+    undrawAndRemoveStandInShell();
+  }
+});
+
 test('security_026_too_many_tries_have_the_button_wait_and_any_other_failure_is_a_toast', async () => {
   for (const failure of failuresOfEachKind('request.email_unverified')) {
     const shell = await securityShown();

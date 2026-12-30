@@ -293,7 +293,7 @@ test('members_008_a_search_that_finds_nobody_says_what_was_searched_for_whicheve
 });
 
 test('members_008_a_role_that_nobody_has_says_so_and_clear_filter_chooses_all', async () => {
-  const shell = await membersOf([MIA], membersRead(), membersRead(MIA));
+  const shell = await membersOf([MIA], membersRead(), { kind: 'waits' });
 
   await choose('Admin');
 
@@ -312,7 +312,10 @@ test('members_008_a_role_that_nobody_has_says_so_and_clear_filter_chooses_all', 
   await userEvent.click(screen.getByRole('button', { name: 'Clear filter' }));
 
   expect(chosen()).toBe('All');
+  // While the button still shows, which gives the field its focus as it goes too.
+  expect(screen.getByRole('button', { name: 'Clear filter' })).toBeDefined();
   expect(document.activeElement).toBe(field());
+  await act(async () => shell.answerWaiting(MEMBERS, membersRead(MIA)));
   expect(await namesShown(1)).toEqual(['Mia Member']);
   expect(shell.requestsOf(MEMBERS).at(-1)).toEqual(membersAsked());
 });

@@ -3,7 +3,17 @@
 // (SECURITY-017 to SECURITY-021).
 
 import { type RefObject, useEffect, useRef, useState } from 'react';
-import { namesField, refusedAs, type SendFailure, send, toastDone, useOpening } from '../shell';
+import {
+  type LostFocus,
+  namesField,
+  refusedAs,
+  type SendFailure,
+  send,
+  toastDone,
+  useLosesFocus,
+  useLostFocus,
+  useOpening,
+} from '../shell';
 import { CodeField, type CodeKind, PasswordField, refusedPassword } from '../sign_in';
 import { useHoldSession } from '../startup';
 import { DialogForm, DialogFrame, useRequests } from './dialog';
@@ -74,7 +84,9 @@ function useFields(hasApp: boolean) {
   const asksCode = hasApp || asked;
   /** Shows what the API refused of the fields, and gives whether it refused one, or asked for a code. */
   const shows = (failure: SendFailure): boolean => {
-    const isAsked = !asksCode && refusedAs(failure, 'auth.second_factor_required');
+    // Read as the answer comes: the field may have gone since the press, with an app that another device removed.
+    const showsCode = refs.code.current !== null;
+    const isAsked = !showsCode && refusedAs(failure, 'auth.second_factor_required');
     const now = refusedOf(failure, next);
     const first = isAsked ? 'code' : (['current', 'next', 'code'] as const).find((each) => now[each]);
     if (first === undefined) {
@@ -85,8 +97,8 @@ function useFields(hasApp: boolean) {
       setAsked(true);
       setCode('');
     }
-    if (!asksCode) {
-      // The field of a recovery code may have shown before, and gone with the app that another device removed.
+    if (!showsCode) {
+      // The field that went may have been that of a recovery code.
       setKind('app');
     }
     setFocusOn({ field: first });
@@ -122,11 +134,36 @@ function useFields(hasApp: boolean) {
   };
 }
 
+/** The field of the code, which tells `focus` where it goes while the focus is in it, as with an app that another device removed. */
+function CodeOfApp({ fields, isWaiting, focus }: CodeOfAppProps) {
+  return (
+    <div ref={useLosesFocus<HTMLDivElement>(focus)} className="contents">
+      <CodeField
+        kind={fields.kind}
+        code={fields.code}
+        onCode={fields.setCode}
+        wrong={fields.refused.code}
+        isWaiting={isWaiting}
+        fieldRef={fields.refs.code}
+        onSwitch={fields.switchTo}
+      />
+    </div>
+  );
+}
+
+/** What {@link CodeOfApp} takes. */
+interface CodeOfAppProps {
+  readonly fields: ReturnType<typeof useFields>;
+  readonly isWaiting: boolean;
+  readonly focus: LostFocus;
+}
+
 /** One opening of the dialog. */
 function Dialog({ isOpen, onClose, hasApp }: ChangePasswordProps) {
   const hold = useHoldSession();
   const requests = useRequests(isOpen);
   const fields = useFields(hasApp);
+  const focus = useLostFocus(() => fields.refs.current.current?.focus());
   const change = (): void =>
     requests.sends({
       title: say.couldntChangePassword,
@@ -168,17 +205,7 @@ function Dialog({ isOpen, onClose, hasApp }: ChangePasswordProps) {
           autoFocus={false}
           inputRef={refs.next}
         />
-        {fields.asksCode ? (
-          <CodeField
-            kind={fields.kind}
-            code={fields.code}
-            onCode={fields.setCode}
-            wrong={refused.code}
-            isWaiting={requests.working}
-            fieldRef={refs.code}
-            onSwitch={fields.switchTo}
-          />
-        ) : null}
+        {fields.asksCode ? <CodeOfApp fields={fields} isWaiting={requests.working} focus={focus} /> : null}
       </DialogForm>
     </DialogFrame>
   );

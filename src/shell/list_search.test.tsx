@@ -30,6 +30,7 @@ import {
   typeInWhileTheSearchWaits,
 } from '../../tests/window/list';
 import { expectAccessible, expectInOrder, holderOf } from '../../tests/window/page';
+import type { Reply } from '../../tests/window/shell';
 import {
   ACME,
   ACME_LABS,
@@ -441,14 +442,24 @@ test('shell_097_a_search_that_finds_nothing_says_so_and_clear_search_does_what_t
   expect(await namesShown(1)).toEqual(['Acme']);
 });
 
-test('shell_103_clear_search_that_goes_as_an_item_that_the_search_finds_comes_gives_the_field_its_focus', async () => {
-  const shell = await namesFailed(workspacesRead(), workspacesRead(ACME));
+/** Has a search find nothing, gives `Clear search` focus, and has the list read again as a frame asks, which `reply` answers. */
+async function clearSearchGoesWith(reply: Reply): Promise<void> {
+  const shell = await namesFailed(workspacesRead(), reply);
   await searchNames('ac');
   const clear = await screen.findByText('Clear search');
   act(() => clear.closest('button')?.focus());
-
   await namesFollow(shell);
+}
+
+test('shell_103_clear_search_that_goes_as_an_item_that_the_search_finds_comes_gives_the_field_its_focus', async () => {
+  await clearSearchGoesWith(workspacesRead(ACME));
 
   await namesShown(1);
   expect(document.activeElement).toBe(namesField());
+});
+
+test('shell_103_where_the_read_that_takes_clear_search_away_failed_the_notes_try_again_takes_its_focus', async () => {
+  await clearSearchGoesWith(INTERNAL_ERROR);
+
+  await waitFor(() => expect(document.activeElement).toBe(button('Try again')));
 });

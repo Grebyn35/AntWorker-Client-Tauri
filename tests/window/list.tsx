@@ -189,7 +189,7 @@ function Names({ fieldWaits = false }: { readonly fieldWaits?: boolean }) {
       <NoneMatch
         title={`No names match “${shown.asks.search}”`}
         onClear={() => searchFor('')}
-        focus={focus.note}
+        focus={focus}
       />
     );
   }

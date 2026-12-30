@@ -25,11 +25,6 @@
     width: 100%;
     align-items: center;
   }
-  /* The field's letters are as high as the boxes, with a line around them that is higher: cut off, so
-     that a dialog's body whose last part the boxes are doesn't scroll by it. */
-  .input-otp > div:has(> [data-input-otp]) {
-    overflow: clip;
-  }
   .input-otp__group {
     display: flex;
     min-width: 0px;

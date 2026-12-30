@@ -21,6 +21,7 @@ import {
   sessionsPage,
   sessionsRead,
   THIS,
+  THIS_ONE,
   UNNAMED,
 } from '../../tests/window/devices';
 import { settled } from '../../tests/window/draw';
@@ -29,9 +30,6 @@ import { opened } from '../../tests/window/start';
 import { reduceMotion } from '../../tests/window/system';
 import { rowsIn, sends } from '../../tests/window/table';
 import type { SessionItem } from '../contract';
-
-/** The name of the row of {@link THIS}, with what stands beside it. */
-const THIS_ONE = "Olivia's MacBook ProThis device";
 
 test('security_039_a_session_that_began_has_the_first_page_read_again_and_its_row_comes', async () => {
   const shell = await devicesShown(sessionsRead(THIS), sessionsRead(PHONE, THIS));
