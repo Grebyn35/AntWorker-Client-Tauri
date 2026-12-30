@@ -6,7 +6,13 @@ import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { expectNoPressTaken, expectWaiting, expectWorking } from '../../tests/window/controls';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { createShown, linkNamed, nameField } from '../../tests/window/new_account';
-import { expectAccessible, expectInOrder, expectRightUnder, toastOf } from '../../tests/window/page';
+import {
+  deferred,
+  expectAccessible,
+  expectInOrder,
+  expectRightUnder,
+  toastOf,
+} from '../../tests/window/page';
 import {
   answerOf,
   continueButton,
@@ -109,6 +115,19 @@ test('sign_in_079_back_to_sign_in_gives_the_attempt_up_and_focus_goes_back_to_th
   expect(screen.queryByText(/did not answer|was cancelled/)).toBeNull();
   expect(screen.queryByRole('region')).toBeNull();
   expect(shell.requestsOf(THROUGH)).toEqual([]);
+});
+
+test('sign_in_079_a_press_that_opened_nothing_says_nothing_once_the_person_is_back_at_sign_in', async () => {
+  const { shell } = await pressed();
+  const opens = deferred<null>();
+  shell.answer('open_provider_again', () => opens.promise);
+  await userEvent.click(againLink());
+  await userEvent.click(backLink());
+
+  await act(async () => opens.reject('not_opened'));
+
+  await waitFor(() => expect(document.activeElement).toBe(continueButton()));
+  expect(screen.queryByRole('region')).toBeNull();
 });
 
 test('sign_in_080_what_the_page_gave_goes_to_the_api_while_the_status_says_so_and_the_links_wait', async () => {

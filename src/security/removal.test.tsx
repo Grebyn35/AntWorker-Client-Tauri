@@ -203,6 +203,17 @@ test('security_015_the_row_of_a_provider_that_this_app_cant_ask_goes_too', async
   await focusComesBackTo(() => button('Change password'));
 });
 
+test('security_015_a_way_that_is_removed_once_the_person_left_the_page_is_said', async () => {
+  const shell = await asked('Remove password');
+  shell.replies(REMOVE_WAY, { kind: 'waits' });
+  await userEvent.click(dialogs(OF_PASSWORD, 'Remove password'));
+  await leaves();
+
+  await act(async () => shell.answerWaiting(REMOVE_WAY, NOTHING));
+
+  await waitFor(() => expect(toastOf('Password removed')).toBeDefined());
+});
+
 test('security_015_the_toast_goes_with_the_session', async () => {
   for (const [name, title, does, said] of [
     ['Remove password', OF_PASSWORD, 'Remove password', 'Password removed'],

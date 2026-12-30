@@ -422,14 +422,16 @@ test('security_045_a_link_that_goes_as_the_wait_ends_gives_its_focus_to_the_butt
     (pages: Pages) => pages.failed('given_up'),
     (pages: Pages) => pages.came(),
   ]) {
-    const { pages } = await connecting(refusal(409, 'auth.identity_in_use'));
-    act(() => link('Open the browser again').focus());
+    for (const name of ['Open the browser again', 'Cancel'] as const) {
+      const { pages } = await connecting(refusal(409, 'auth.identity_in_use'));
+      act(() => link(name).focus());
 
-    await ends(pages);
+      await ends(pages);
 
-    await waitFor(() => expect(screen.queryByRole('link', { name: 'Cancel' })).toBeNull());
-    await waitFor(() => expect(document.activeElement).toBe(button('Connect GitHub')));
-    undrawAndRemoveStandInShell();
+      await waitFor(() => expect(screen.queryByRole('link', { name })).toBeNull());
+      await waitFor(() => expect(document.activeElement).toBe(button('Connect GitHub')));
+      undrawAndRemoveStandInShell();
+    }
   }
 });
 

@@ -276,6 +276,23 @@ test('shell_148_the_link_opens_the_page_once_more_and_says_where_that_fails_and_
   expect(shell.inputsOf('open_provider_again')).toHaveLength(2);
 });
 
+test('shell_148_a_press_that_opened_nothing_tells_nothing_once_the_link_has_gone', async () => {
+  const shell = shellTakingLines();
+  const opens = deferred<null>();
+  shell.answer('open_provider_again', () => opens.promise);
+  let failures = 0;
+  const failed = () => {
+    failures += 1;
+  };
+  const { redraw } = draw(<OpenAgain isWaiting={false} failed={failed} />);
+  await userEvent.click(screen.getByRole('link', { name: 'Open the browser again' }));
+
+  redraw(<p>The form</p>);
+  await act(async () => opens.reject('not_opened'));
+
+  expect(failures).toBe(0);
+});
+
 test('shell_147_a_provider_shows_its_own_icon_where_the_kit_has_one_and_a_key_otherwise', () => {
   const { root } = draw(
     [GITHUB, GOOGLE, COMPANY, providerOf('gitlab', 'GitLab')].map((provider) => (

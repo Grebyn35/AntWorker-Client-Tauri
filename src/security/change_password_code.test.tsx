@@ -25,7 +25,9 @@ import {
   dialogs,
   FACTORS,
   factorsFrame,
+  isGone,
   NO_APP,
+  presses,
   WITH_APP,
 } from '../../tests/window/security';
 import { fieldErrors, refusal } from '../../tests/window/sign_in';
@@ -77,6 +79,19 @@ test('security_020_the_boxes_show_so_also_where_a_recovery_codes_field_went_with
     expect(codeBoxes().getAttribute('aria-invalid')).toBe(String(isWrong));
     undrawAndRemoveStandInShell();
   }
+});
+
+test('security_017_each_opening_asks_for_the_code_of_the_app_first_in_empty_boxes', async () => {
+  await changing([], WITH_APP);
+  await userEvent.click(dialogs(CHANGE, 'Use a recovery code', 'link'));
+  await userEvent.type(recoveryField(), '7K2M');
+  await userEvent.click(dialogs(CHANGE, 'Cancel'));
+  await isGone(CHANGE);
+
+  await presses('Change password');
+
+  expect(codeBoxes().value).toBe('');
+  expect(within(dialog(CHANGE)).queryByLabelText('Recovery code')).toBeNull();
 });
 
 test('security_017_the_field_of_a_code_that_goes_with_the_app_gives_its_focus_to_the_first_field', async () => {

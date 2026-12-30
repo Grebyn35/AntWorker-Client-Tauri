@@ -14,6 +14,7 @@ import {
   type ProviderAnswer,
   type ProviderFailure,
 } from './bridge';
+import { useDrawn } from './drawn';
 import { write } from './logger';
 import { say } from './words';
 
@@ -170,8 +171,10 @@ interface OpenAgainProps {
 
 /** The link that opens the page that waits once more, as for a person who closed it (SHELL-148). */
 export function OpenAgain({ isWaiting, pressed, failed, ref }: OpenAgainProps) {
-  // How many times the link was pressed: a press says nothing once the next has come.
+  // How many times the link was pressed: a press says nothing once the next has come, or the link has gone
+  // with the wait, as once the person gave the page up.
   const presses = useRef(0);
+  const drawn = useDrawn();
   return (
     <Link
       ref={ref}
@@ -181,7 +184,7 @@ export function OpenAgain({ isWaiting, pressed, failed, ref }: OpenAgainProps) {
         const press = presses.current;
         pressed?.();
         openProviderAgain().catch(() => {
-          if (press === presses.current) {
+          if (drawn.current && press === presses.current) {
             failed();
           }
         });

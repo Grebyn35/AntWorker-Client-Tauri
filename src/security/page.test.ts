@@ -9,7 +9,7 @@ import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { barsOf, expectInOrder, expectNoBars, expectStillBars } from '../../tests/window/page';
 import { ADD, ADDED, adding, changing } from '../../tests/window/passwords';
 import { PROOF, PROVE } from '../../tests/window/proof';
-import { withProviders } from '../../tests/window/providers';
+import { WITHOUT_GOOGLE, withProviders } from '../../tests/window/providers';
 import {
   BY_BOTH,
   BY_GITHUB,
@@ -105,11 +105,14 @@ test('security_003_where_both_reads_fail_the_page_shows_a_note_whose_try_again_r
   expect(note.textContent).toBe(
     `Couldn't load this pageTry again. If it keeps failing, quote reference ${TRACE_ID.slice(0, 6)}.`,
   );
+  const title = screen.getByRole('heading', { level: 1, name: 'Security' });
+  expectInOrder(title, note);
   expect(sections()).toEqual([]);
 
   await userEvent.click(button('Try again'));
 
   expect(screen.queryByRole('alert')).toBeNull();
+  expectStillBars(title.closest('header')?.parentElement as HTMLElement);
   await requestsSent(shell, WAYS, 2);
   await requestsSent(shell, FACTORS, 2);
   await act(async () => shell.answerWaiting(WAYS, INTERNAL_ERROR));
@@ -120,6 +123,20 @@ test('security_003_where_both_reads_fail_the_page_shows_a_note_whose_try_again_r
   await act(async () => shell.answerWaiting(WAYS, waysRead(BY_PASSWORD)));
   await act(async () => shell.answerWaiting(FACTORS, factorsRead(NO_APP)));
   await focusComesBackTo(() => button('Change password'));
+});
+
+test('security_003_the_focus_that_the_person_moved_during_the_reads_stays_where_it_is', async () => {
+  const shell = securityDrawn({
+    ways: [INTERNAL_ERROR, { kind: 'waits' }],
+    factors: [INTERNAL_ERROR, factorsRead(NO_APP)],
+  });
+  await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+  act(() => button('To another page').focus());
+
+  await act(async () => shell.answerWaiting(WAYS, waysRead(BY_PASSWORD)));
+
+  await waitFor(() => expect(hasButton('Change password')).toBe(true));
+  expect(document.activeElement).toBe(button('To another page'));
 });
 
 test('security_004_a_section_that_couldnt_be_read_says_so_in_its_place_and_reads_itself_again', async () => {
@@ -240,6 +257,16 @@ test('security_045_where_the_button_that_has_focus_goes_with_a_read_the_first_of
     await focusComesBackTo(() => button(first));
     undrawAndRemoveStandInShell();
   }
+});
+
+test('security_045_where_connect_goes_with_what_the_capabilities_list_the_first_of_the_section_takes_its_focus', async () => {
+  const shell = await securityShown({ offered: [withProviders, WITHOUT_GOOGLE] });
+  act(() => button('Connect Google').focus());
+
+  await act(async () => shell.send('feature_disabled', null));
+
+  await waitFor(() => expect(hasButton('Connect Google')).toBe(false));
+  await focusComesBackTo(() => button('Change password'));
 });
 
 test('security_045_a_button_that_goes_while_the_focus_is_elsewhere_leaves_it_there', async () => {
