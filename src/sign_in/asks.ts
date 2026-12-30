@@ -26,7 +26,11 @@ class Asks {
       this.waiting.push(tell);
       if (this.waiting.length === 1) {
         this.opened += 1;
-        this.heldFocus.current = document.activeElement;
+        const { activeElement } = document;
+        // The dialog before may still fade out with the focus in it, which then goes back to what held it before that one.
+        if (!activeElement?.closest('[data-exiting]')) {
+          this.heldFocus.current = activeElement;
+        }
         this.changed();
       }
     });

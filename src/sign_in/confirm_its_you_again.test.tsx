@@ -34,6 +34,22 @@ test('sign_in_030_focus_goes_back_to_what_held_it_as_the_dialog_opened_also_wher
   await focusComesBackTo(() => control);
 });
 
+test('sign_in_030_focus_goes_back_to_what_held_it_before_a_dialog_that_still_fades_out_with_it', async () => {
+  const { shell, control } = await proofAsked([]);
+  shell.replies(OTHERS, PROOF, ENDED);
+  const endTheFade = await closedFading(() => userEvent.keyboard('{Escape}'));
+  expect(document.activeElement).toBe(passwordOf());
+
+  sendOthers();
+  await waitFor(() => expect(shell.requestsOf(OTHERS)).toHaveLength(2));
+  await endTheFade();
+  await waitFor(() => expect(document.activeElement).toBe(passwordOf()));
+  await userEvent.keyboard('{Escape}');
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await focusComesBackTo(() => control);
+});
+
 test('sign_in_030_focus_goes_back_to_the_last_that_held_it_also_where_no_frame_is_drawn_while_the_next_is_open', async () => {
   const { endTheFade, control } = await fadingUnderAnother();
 
