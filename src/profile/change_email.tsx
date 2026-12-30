@@ -3,9 +3,9 @@
 // `POST /v1/users/me/email/change/confirm` changes it (PROFILE-019 to PROFILE-027). The page Profile opens
 // it, and Verify your email, which the window's composition file gives it.
 
-import { type FormEvent, type ReactNode, useState } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import { Button, FieldError, Icons, Input, Label, Link, Modal, TextField } from '../components';
-import { FailureLine, WaitLine } from '../shell';
+import { FailureLine, useOpening, WaitLine } from '../shell';
 import { type Change, useChange } from './change_of_email';
 import { say } from './words';
 
@@ -20,11 +20,7 @@ interface ChangeEmailProps {
 
 /** The dialog, of which each opening draws one of its own, also while the one before still fades out. */
 export function ChangeEmail({ isOpen, ...does }: ChangeEmailProps) {
-  const [opening, setOpening] = useState({ isOpen, count: 0 });
-  if (opening.isOpen !== isOpen) {
-    setOpening({ isOpen, count: opening.count + (isOpen ? 1 : 0) });
-  }
-  return <Dialog key={opening.count} isOpen={isOpen} {...does} />;
+  return <Dialog key={useOpening(isOpen)} isOpen={isOpen} {...does} />;
 }
 
 /** One opening of the dialog, which the person can't close while a request of it is under way. */

@@ -3,9 +3,9 @@
 // SIGN_IN-076).
 
 import { type FormEvent, type RefObject, useEffect, useRef, useState } from 'react';
-import { type SendFailure, send, toastDone, toastFailure } from '../shell';
+import { namesField, refusedAs, type SendFailure, send, toastDone, toastFailure } from '../shell';
 import { useCapabilities, useReadCapabilitiesAgain } from '../startup';
-import { names, refusedAs, refusedPassword } from './refusals';
+import { refusedPassword } from './refusals';
 import type { Wait } from './waits';
 import { say } from './words';
 
@@ -61,11 +61,13 @@ function refusedFields(failure: SendFailure, password: string, kind: Kind): Refu
   const invalid = refusedAs(failure, 'auth.invalid_second_factor');
   // The API asks for a second factor of an account that has one, whichever of its codes the screen shows.
   const shown = kind === 'none' && (missing || invalid) ? 'app' : kind;
-  const wrong = invalid || (kind !== 'none' && names(failure, FIELD[kind]));
+  const wrong = invalid || (kind !== 'none' && namesField(failure, FIELD[kind]));
   const refused: Refused = {
     code:
-      refusedAs(failure, 'auth.invalid_reset_code') || names(failure, '/code') ? say.wrongResetCode : null,
-    password: names(failure, '/password') ? refusedPassword(password) : null,
+      refusedAs(failure, 'auth.invalid_reset_code') || namesField(failure, '/code')
+        ? say.wrongResetCode
+        : null,
+    password: namesField(failure, '/password') ? refusedPassword(password) : null,
     second: wrong ? (shown === 'recovery' ? say.wrongRecoveryCode : say.wrongAppCode) : null,
     kind: shown,
   };

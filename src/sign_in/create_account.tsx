@@ -4,14 +4,23 @@
 import { type FormEvent, useRef, useState } from 'react';
 import { Button, FieldError, Input, Label, Link, TextField } from '../components';
 import type { Session } from '../contract';
-import { Panel, type SendFailure, send, toastFailure, useLostFocus, WaitLine } from '../shell';
+import {
+  namesField,
+  Panel,
+  refusedAs,
+  type SendFailure,
+  send,
+  toastFailure,
+  useLostFocus,
+  WaitLine,
+} from '../shell';
 import { useCapabilities, useReadCapabilitiesAgain } from '../startup';
 import { EmailField } from './email_field';
 import { registeredWith } from './first_code';
 import { LineWithLink } from './line_with_link';
 import { PasswordField } from './password_field';
 import { Providers, type ProvidersProps } from './providers';
-import { names, refusedAs, refusedPassword } from './refusals';
+import { refusedPassword } from './refusals';
 import { TermsLine } from './terms';
 import type { Wait } from './waits';
 import { say } from './words';
@@ -29,13 +38,13 @@ const NONE: Refused = { name: null, email: null, password: null };
 /** What the form shows beside its fields of `failure`, whose request sent `password` (SIGN_IN-064), or `null` where it names none. */
 function refusedFields(failure: SendFailure, password: string): Refused | null {
   const refused: Refused = {
-    name: names(failure, '/name') ? say.nameOfLength : null,
+    name: namesField(failure, '/name') ? say.nameOfLength : null,
     email: refusedAs(failure, 'auth.email_in_use')
       ? say.addressInUse
-      : names(failure, '/email')
+      : namesField(failure, '/email')
         ? say.validEmail
         : null,
-    password: names(failure, '/password') ? refusedPassword(password) : null,
+    password: namesField(failure, '/password') ? refusedPassword(password) : null,
   };
   return (refused.name ?? refused.email ?? refused.password) ? refused : null;
 }

@@ -3,11 +3,10 @@
 
 import { useRef, useState } from 'react';
 import { Button } from '../components';
-import { type LostFocus, useGivesFocusOn, useLosesFocus, useLostFocus } from '../shell';
+import { type LostFocus, Section, SectionLine, useGivesFocusOn, useLosesFocus, useLostFocus } from '../shell';
 import { useCapabilities } from '../startup';
 import { useAccount } from './account';
 import { ChangeEmail } from './change_email';
-import { Section, SectionLine } from './section';
 import { say } from './words';
 
 /**

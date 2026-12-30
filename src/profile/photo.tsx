@@ -7,10 +7,13 @@ import {
   chooseFile,
   type LostFocus,
   PersonPicture,
+  Section,
+  SectionLine,
   type SendFailure,
   send,
   toastDone,
   toastFailure,
+  useDrawn,
   useLosesFocus,
   useLostFocus,
   useUploads,
@@ -18,8 +21,6 @@ import {
   WaitLine,
 } from '../shell';
 import { useAccount } from './account';
-import { useDrawn } from './drawn';
-import { Section, SectionLine } from './section';
 import { ifMatch, isOutdated } from './version';
 import { say } from './words';
 

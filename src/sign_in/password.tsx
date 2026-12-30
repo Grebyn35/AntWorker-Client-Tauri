@@ -4,13 +4,21 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Button, Link } from '../components';
 import type { Session } from '../contract';
-import { Panel, type SendFailure, send, toastFailure, useLostFocus, WaitLine } from '../shell';
+import {
+  namesField,
+  Panel,
+  refusedAs,
+  type SendFailure,
+  send,
+  toastFailure,
+  useLostFocus,
+  WaitLine,
+} from '../shell';
 import { useCapabilities } from '../startup';
 import { EmailField } from './email_field';
 import { LineWithLink } from './line_with_link';
 import { PasswordField } from './password_field';
 import { Providers, type ProvidersProps } from './providers';
-import { names, refusedAs } from './refusals';
 import { TermsLine } from './terms';
 import type { Wait } from './waits';
 import { say } from './words';
@@ -46,8 +54,8 @@ function refusedFields(failure: SendFailure): Refused | null {
   if (refusedAs(failure, 'auth.invalid_credentials')) {
     return { email: null, password: say.wrongEmailOrPassword, together: true };
   }
-  const email = names(failure, '/email') ? say.validEmail : null;
-  const password = names(failure, '/password') ? say.yourPassword : null;
+  const email = namesField(failure, '/email') ? say.validEmail : null;
+  const password = namesField(failure, '/password') ? say.yourPassword : null;
   return email === null && password === null ? null : { email, password, together: false };
 }
 

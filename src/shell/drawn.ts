@@ -1,4 +1,4 @@
-// Whether a part of the area still shows as the API answers a request that it sent.
+// Whether a part of an area still shows as the API answers a request that it sent.
 
 import { type RefObject, useLayoutEffect, useRef } from 'react';
 

@@ -5,8 +5,10 @@
 // person chose on this device, and gives the areas' answers to the general refusals that UI-06
 // gives them; the window's logger, through which they write the log; the toasts, through which they
 // show a failure, an action that is done, and something that happened to the person, that UI-05
-// gives a toast, the line of a failure in a dialog, the button that copies a value, and the note of
-// what a screen couldn't read; the reading of a list's pages, with the parts that every list draws
+// gives a toast, the line of a failure in a dialog, the confirmation before an action, the button that
+// copies a value, and the note of what a screen couldn't read; what a form reads of a refusal; the
+// section of a page, the openings of a dialog, and whether a part of an area still shows; the read of one
+// thing that an area holds; the reading of a list's pages, with the parts that every list draws
 // alike, how its rows come and go, and the picture of a person; the focus of a button that goes from the page, which goes on to another element; what the
 // shell holds and tells the window of by a message, as the window's code reads it; the update that
 // is ready and the restart that installs it, which the window holds for every screen, with the
@@ -57,8 +59,10 @@ export {
   version,
 } from './bridge';
 export { CaughtScreens } from './caught_screens';
+export { Confirmation } from './confirmation';
 export { CopyButton } from './copy_button';
 export type { Download } from './downloads';
+export { useDrawn } from './drawn';
 export { FailureLine, type LineFailure } from './failure_line';
 export { FailureNote } from './failure_note';
 export {
@@ -70,9 +74,11 @@ export {
   useLostFocus,
   useTakesFocusBack,
 } from './focus';
+export { type HeldRead, type ReadState, useHeldRead } from './held_read';
 export { type List, type ListPage, type ListShown, type ReadPage, useList } from './list';
 export { CellBar, ListCard, ListFoot, ListSearching, NoneMatch, NothingFound } from './list_parts';
 export { write } from './logger';
+export { useOpening } from './opening';
 export { PersonPicture } from './person_picture';
 export { HeldPictures, PicturesWithin, usePicture } from './pictures';
 export {
@@ -83,7 +89,9 @@ export {
   usableProviders,
   useProviderPage,
 } from './provider';
+export { namesField, refusedAs } from './refusals';
 export { type Moving, RowMoves, rowMotion } from './row_moves';
+export { Section, SectionLine } from './section';
 export { copyLink, Toasts, toastDone, toastFailed, toastFailure, toastNews } from './toasts';
 export { listened, type Told, useToldOrAsked } from './told';
 export { DownloadButton, FileName, RefusedUploads, UploadName } from './transfer_parts';

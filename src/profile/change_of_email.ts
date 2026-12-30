@@ -4,14 +4,16 @@
 import { type RefObject, useRef, useState } from 'react';
 import {
   type LineFailure,
+  namesField,
+  refusedAs,
   type SendFailure,
   send as sendRequest,
   toastDone,
   toastFailure,
+  useDrawn,
   useWait,
 } from '../shell';
 import { useHoldSession, useUntilSessionEnds } from '../startup';
-import { useDrawn } from './drawn';
 import { say } from './words';
 
 /** The step that the dialog is at: the new address, or the code that was sent to it. */
@@ -58,34 +60,20 @@ export interface Change {
   readonly toAddress: () => void;
 }
 
-/** The code of `failure`, where it is a refusal, or of the general refusal that an area answered. */
-function codeOf(failure: SendFailure): string | null {
-  return 'code' in failure ? failure.code : null;
-}
-
-/** Whether `failure` is a refusal whose field errors name `field`. */
-function names(failure: SendFailure, field: string): boolean {
-  return (
-    failure.kind === 'refusal' &&
-    failure.code === 'request.invalid_fields' &&
-    (failure.errors ?? []).some((error) => error.field === field)
-  );
-}
-
 /** Why the API refused the address of `failure`'s request, or `null` where it refused another thing. */
 function refusedAddress(failure: SendFailure): string | null {
-  if (codeOf(failure) === 'auth.email_in_use') {
+  if (refusedAs(failure, 'auth.email_in_use')) {
     return say.addressInUse;
   }
-  return names(failure, '/email') ? say.validEmail : null;
+  return namesField(failure, '/email') ? say.validEmail : null;
 }
 
 /** Why the API refused the code of `failure`'s request, or `null` where it refused another thing. */
 function refusedCode(failure: SendFailure): string | null {
-  if (codeOf(failure) === 'auth.code_expired') {
+  if (refusedAs(failure, 'auth.code_expired')) {
     return say.codeRanOut;
   }
-  return codeOf(failure) === 'auth.wrong_code' || names(failure, '/code') ? say.wrongCode : null;
+  return refusedAs(failure, 'auth.wrong_code') || namesField(failure, '/code') ? say.wrongCode : null;
 }
 
 /** A field of the dialog, with what says why the API refused what it holds, which gives it focus, or takes that away. */
@@ -121,7 +109,7 @@ function useRequests(isOpen: boolean, onClose: () => void) {
       () => setWorking(null),
       (failure: SendFailure) => {
         setWorking(null);
-        if (codeOf(failure) === 'request.feature_disabled') {
+        if ('code' in failure && failure.code === 'request.feature_disabled') {
           // The dialog goes with the feature, so a toast says it (UI-04, UI-05).
           onClose();
           toastFailure(title, failure);

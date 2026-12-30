@@ -3,9 +3,8 @@
 
 import { type FormEvent, useRef, useState } from 'react';
 import { Button, Link } from '../components';
-import { Panel, type SendFailure, send, toastFailure, WaitLine } from '../shell';
+import { namesField, Panel, type SendFailure, send, toastFailure, WaitLine } from '../shell';
 import { EmailField } from './email_field';
-import { names } from './refusals';
 import type { Wait } from './waits';
 import { say } from './words';
 
@@ -44,7 +43,7 @@ export function ForgotPassword({ email, onEmail, wait, codeSent, toSignIn }: For
       () => codeSent(email),
       (failure: SendFailure) => {
         setWorking(false);
-        if (names(failure, '/email')) {
+        if (namesField(failure, '/email')) {
           setRefused(true);
           field.current?.focus();
         } else if (!waitOn(failure)) {

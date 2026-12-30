@@ -1,6 +1,5 @@
 // The `file_list` area's words (UI-03), which each list of files shows alike: those of the boards that
-// the spec names, those of what the boards draw with no words, as its Design says, and the line of too
-// many tries (FILE_LIST-022).
+// the spec names, and those of what the boards draw with no words, as its Design says.
 
 import { words } from '../components';
 
@@ -23,11 +22,9 @@ export const say = words({
     delete: 'Delete',
     deleteIt: (name: string) => `Delete ${name}?`,
     linkStopsWorking: "Its public link stops working. This can't be undone.",
-    cancel: 'Cancel',
     deleteFile: 'Delete file',
     fileDeleted: 'File deleted',
     couldntDelete: (name: string) => `Couldn't delete ${name}`,
     couldntDeleteTheFile: "Couldn't delete the file",
-    tooManyTriesYouCan: (until: string) => `Too many tries. You can try again ${until}.`,
   },
 });

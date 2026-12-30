@@ -1,5 +1,5 @@
 // The `shell` area's words (UI-03): those of the toasts that the shell shows for every area, of
-// the line of a failure in a dialog and of the buttons that copy, which are those of
+// the line of a failure in a dialog, of a confirmation and of the buttons that copy, which are those of
 // `Dlg-12-Failures-and-answers.dc.html` and UI-05's, of the note of what a screen couldn't read,
 // which are those of `Dlg-11-Pages-that-load.dc.html`, `App-02-Members-states.dc.html` and
 // `Screen-02-Start-up.dc.html`, of the parts that every list draws alike, which are those of

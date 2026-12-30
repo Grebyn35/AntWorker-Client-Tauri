@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import type { Session, SignInProvider } from '../contract';
 import {
   type ProviderAnswer,
+  refusedAs,
   type SendFailure,
   send,
   toastFailed,
@@ -15,7 +16,6 @@ import {
 } from '../shell';
 import { useCapabilities, useReadCapabilitiesAgain } from '../startup';
 import type { ProviderLine, ProvidersProps } from './providers';
-import { refusedAs } from './refusals';
 import { say } from './words';
 
 /** What a sign-in through a provider tells of each answer that has a screen of its own. */

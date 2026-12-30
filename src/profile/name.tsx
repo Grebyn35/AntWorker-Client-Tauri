@@ -3,10 +3,18 @@
 
 import { type FormEvent, type RefObject, useState } from 'react';
 import { Button, FieldError, Input, Label, TextField } from '../components';
-import { type SendFailure, send, toastDone, toastFailure, useWait, WaitLine } from '../shell';
+import {
+  namesField,
+  Section,
+  type SendFailure,
+  send,
+  toastDone,
+  toastFailure,
+  useDrawn,
+  useWait,
+  WaitLine,
+} from '../shell';
 import { useAccount } from './account';
-import { useDrawn } from './drawn';
-import { Section } from './section';
 import { ifMatch, isOutdated } from './version';
 import { say } from './words';
 
@@ -16,12 +24,6 @@ interface Draft {
   /** The name over which they typed. */
   readonly over: string;
 }
-
-/** Whether the API refused the name of `failure`'s request itself. */
-const refusesTheName = (failure: SendFailure): boolean =>
-  failure.kind === 'refusal' &&
-  failure.code === 'request.invalid_fields' &&
-  (failure.errors ?? []).some((error) => error.field === '/name');
 
 /**
  * The person's name in the field that `field` holds, and `Save`, which sends what they typed over it. The
@@ -51,7 +53,7 @@ export function Name({ field }: { readonly field: RefObject<HTMLInputElement | n
         return;
       }
     }
-    if (drawn.current && refusesTheName(failure)) {
+    if (drawn.current && namesField(failure, '/name')) {
       refused(say.nameOfLength);
     } else if (!drawn.current || !waitsOn(failure)) {
       toastFailure(say.couldntSaveName, failure);

@@ -4,13 +4,20 @@
 
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import type { SignInProvider } from '../contract';
-import { type ProviderAnswer, type SendFailure, send, useProviderPage, useWait } from '../shell';
+import {
+  namesField,
+  type ProviderAnswer,
+  refusedAs,
+  type SendFailure,
+  send,
+  useProviderPage,
+  useWait,
+} from '../shell';
 import { useHoldSession, useReadCapabilitiesAgain } from '../startup';
 import { asks } from './asks';
 import type { CodeKind } from './code_field';
 import type { ProofState } from './password_proof';
 import type { ProviderLine } from './providers';
-import { names, refusedAs } from './refusals';
 import { say } from './words';
 
 /** The field of the code of each kind, by its JSON Pointer in the request's body. */
@@ -115,7 +122,7 @@ export function useProviderProof(app: boolean, { working, onWorking, failed }: P
     }
     onWorking(false);
     const isWrong =
-      refusedAs(failure, 'auth.wrong_second_factor') || (withCode && names(failure, FIELD[code.kind]));
+      refusedAs(failure, 'auth.wrong_second_factor') || (withCode && namesField(failure, FIELD[code.kind]));
     if (isWrong || (!withCode && refusedAs(failure, 'auth.second_factor_required'))) {
       askForCode(came, isWrong);
       return;
