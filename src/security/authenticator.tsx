@@ -157,6 +157,7 @@ function RanOut({ title, requests, onStartAgain }: RanOutProps) {
       icon="Shield"
       title={title}
       line={say.setupRanOut}
+      isAlert
       requests={requests}
       submit={say.startAgain}
       onSubmit={onStartAgain}

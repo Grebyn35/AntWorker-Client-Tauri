@@ -64,8 +64,14 @@ function useFields(hasApp: boolean) {
   const [next, setNext] = useState('');
   const [code, setCode] = useState('');
   const [kind, setKind] = useState<CodeKind>('app');
-  // The API asks for a code of an account whose app the page doesn't know of, as where its read failed.
+  // The API asks for a code of an account whose app the page doesn't know of, as where its read failed. What
+  // the page learns of the app since takes the place of that.
   const [asked, setAsked] = useState(false);
+  const [knew, setKnew] = useState(hasApp);
+  if (knew !== hasApp) {
+    setKnew(hasApp);
+    setAsked(false);
+  }
   const [refused, setRefused] = useState(NONE);
   const refs: Readonly<Record<keyof Refused, RefObject<HTMLInputElement | null>>> = {
     current: useRef<HTMLInputElement>(null),

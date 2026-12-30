@@ -67,6 +67,19 @@ export async function closedFading(close: () => Promise<unknown>): Promise<() =>
   return () => act(async () => fade.resolve());
 }
 
+/** Does `does` with no frame drawn meanwhile, as where answers come faster than the webview draws, and then draws the frames that were asked for. */
+export async function withNoFrameDrawn(does: () => Promise<unknown>): Promise<void> {
+  const asked: FrameRequestCallback[] = [];
+  const frames = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) => asked.push(frame));
+  await does();
+  frames.mockRestore();
+  await act(async () => {
+    for (const frame of asked) {
+      frame(performance.now());
+    }
+  });
+}
+
 /**
  * Has `person` press `button`, a button that works or waits or a link that waits, with the pointer,
  * and then with Enter, once it has given `button` focus, and fails unless `button` takes it, as a

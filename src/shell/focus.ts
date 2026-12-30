@@ -138,8 +138,10 @@ export function useLosesFocus<Control extends HTMLElement = HTMLButtonElement>({
  * gone with what drew it, where the element that `opener` holds as it closes, what opened it, has gone
  * from the page by then, or where `opener` holds none, as of one that is about to go (UI-10). React Aria
  * gives focus back to one that is still there, and otherwise to what it finds, such as a cell of the table
- * that the element stood in. A dialog or a menu that the person has opened by then, which holds the focus,
- * keeps it, since a menu closes as its focus is taken.
+ * that the element stood in, or to nothing, where nothing held it as the dialog opened, as in the frame after
+ * another dialog went: what opened the dialog then takes it. A dialog or a menu that the person has opened by
+ * then, which holds the focus, keeps it, since a menu closes as its focus is taken, but one that fades out,
+ * to which a dialog that closed over it gave the focus back, is waited for.
  */
 export function useGivesFocusOn(isOpen: boolean, opener: RefObject<Element | null>, give: () => void): void {
   const gives = useRef(give);
@@ -154,7 +156,15 @@ export function useGivesFocusOn(isOpen: boolean, opener: RefObject<Element | nul
       const opened = opener.current;
       const closes = document.activeElement?.closest(OVERLAY);
       const then = (): void => {
-        if (!opened?.isConnected && !document.activeElement?.closest(OVERLAY)) {
+        const over = document.activeElement?.closest(OVERLAY) ?? null;
+        // As React Aria marks an overlay, or what it stands in, while it fades out.
+        if (over?.closest('[data-exiting]')) {
+          onceGone(over, then);
+        } else if (opened?.isConnected) {
+          if (nowhere()) {
+            (opened as HTMLElement).focus();
+          }
+        } else if (over === null) {
           gives.current();
         }
       };

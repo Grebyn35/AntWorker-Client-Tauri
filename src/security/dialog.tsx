@@ -145,6 +145,8 @@ interface FormProps {
   readonly icon: IconName;
   readonly title: string;
   readonly line: string;
+  /** Whether the line says that something failed, so that a screen reader hears it as it shows (UI-10). */
+  readonly isAlert?: boolean;
   readonly requests: Requests;
   /** The words of the button that sends the form, and what that does. */
   readonly submit: string;
@@ -159,7 +161,17 @@ interface FormProps {
  * The form of a dialog, or of a step of one: its heading, its line, its fields, the lines of a wait and of a
  * failure, `Cancel`, and the button that sends it, as Enter in a field does.
  */
-export function DialogForm({ icon, title, line, requests, submit, onSubmit, button, children }: FormProps) {
+export function DialogForm({
+  icon,
+  title,
+  line,
+  isAlert,
+  requests,
+  submit,
+  onSubmit,
+  button,
+  children,
+}: FormProps) {
   const { working, until, failed } = requests;
   return (
     <>
@@ -174,7 +186,9 @@ export function DialogForm({ icon, title, line, requests, submit, onSubmit, butt
         }}
       >
         <Modal.Body className="flex flex-col gap-4">
-          <p className="type-body m-0 text-ink-2">{line}</p>
+          <p role={isAlert ? 'alert' : undefined} className="type-body m-0 text-ink-2">
+            {line}
+          </p>
           {children}
           {until === null ? null : <WaitLine until={until} words={say.tooManyTriesYouCan} />}
           {failed === null ? null : <FailureLine {...failed} />}

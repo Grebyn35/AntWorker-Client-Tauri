@@ -12,6 +12,7 @@ import {
   BY_PASSWORD,
   CHANGE_PASSWORD,
   dialog,
+  dialogs,
   factorsRead,
   presses,
   securityShown,
@@ -52,6 +53,21 @@ export async function changing(
   await waitFor(() => expect(document.activeElement).toBe(currentField()));
   return shell;
 }
+
+/** The button of the dialog that sends the change. */
+export const sendButton = () => dialogs(CHANGE, 'Change password');
+
+/** The changes that the window sent `shell`. */
+export const changesSent = (shell: StandInShell) => shell.requestsOf(CHANGE_PASSWORD);
+
+/** The recovery code that the tests type. */
+export const RECOVERY = '7K2M-9QXD-4T8R-HV3N-6WPC-1ZBY';
+
+/** The change with the two passwords that the tests type, and `more`. */
+export const change = (more: object = {}) => ({
+  operation: CHANGE_PASSWORD,
+  body: { current_password: OLD, password: NEW, ...more },
+});
 
 /** Types {@link OLD} and {@link NEW}, or `next`, in the dialog's two fields, and `code` in that of a code, where it is given. */
 export async function typesPasswords(next = NEW, code?: string): Promise<void> {

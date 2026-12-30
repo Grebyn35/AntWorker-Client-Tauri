@@ -126,8 +126,8 @@ class Live {
   };
 
   /**
-   * Gives what takes that every other session has ended which the page knows of now, as the request that signs
-   * them out goes, and reads the first page again (SECURITY-043). One that begins meanwhile may have come after
+   * Gives what is called once every other session was signed out: it takes that each has ended which the page
+   * knows of now, as the request goes, and reads the first page again (SECURITY-043). One that begins meanwhile may have come after
    * the API signed the others out, and that read says whether it is still there.
    */
   readonly signsOthersOut = (): (() => void) => {

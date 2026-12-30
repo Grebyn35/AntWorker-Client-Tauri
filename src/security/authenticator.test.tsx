@@ -56,6 +56,15 @@ const SAVE = 'Save your recovery codes';
 /** The words of the key of {@link SETUP}, as the dialog writes it. */
 const KEY = 'JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP';
 
+/** What the dialog says as alerts, in their order. */
+const alertsOf = (of: string): (string | null)[] =>
+  within(dialog(of))
+    .queryAllByRole('alert')
+    .map(({ textContent }) => textContent);
+
+/** The line of a setup that ran out. */
+const HAS_RUN_OUT = 'This setup has run out: one lasts 15 minutes. Start again to get a new code to scan.';
+
 /** The refusal of a setup that ran out. */
 const RAN_OUT = refusal(422, 'auth.setup_expired');
 
@@ -234,9 +243,7 @@ test('security_030_a_setup_that_ran_out_gives_way_to_start_again_which_shows_a_n
   await sendsCode();
 
   await waitFor(() => expect(document.activeElement).toBe(dialogs(SET_UP, 'Start again')));
-  const line = within(dialog(SET_UP)).getByText(
-    'This setup has run out: one lasts 15 minutes. Start again to get a new code to scan.',
-  );
+  const line = within(dialog(SET_UP)).getByText(HAS_RUN_OUT);
   expectInOrder(
     within(dialog(SET_UP)).getByRole('heading', { name: SET_UP }),
     line,
@@ -244,7 +251,8 @@ test('security_030_a_setup_that_ran_out_gives_way_to_start_again_which_shows_a_n
     dialogs(SET_UP, 'Start again'),
   );
   expect(within(dialog(SET_UP)).queryByText(KEY)).toBeNull();
-  expect(within(dialog(SET_UP)).queryByRole('alert')).toBeNull();
+  // A screen reader hears why the setup went, and no other failure is said.
+  expect(alertsOf(SET_UP)).toEqual([HAS_RUN_OUT]);
   shell.replies(START_SETUP, { kind: 'waits' });
   await userEvent.click(dialogs(SET_UP, 'Start again'));
   expect(shell.requestsOf(START_SETUP)).toHaveLength(2);
@@ -283,7 +291,7 @@ test('security_030_start_again_waits_under_the_proof_that_the_api_asks_for', asy
 
   await givesTheProofUp();
   expectWorking(dialogs(SET_UP, 'Start again'), false);
-  expect(within(dialog(SET_UP)).queryByRole('alert')).toBeNull();
+  expect(alertsOf(SET_UP)).toEqual([HAS_RUN_OUT]);
   await waitFor(() => expect(document.activeElement).toBe(dialogs(SET_UP, 'Start again')));
 });
 
@@ -347,8 +355,9 @@ test('security_031_a_failure_of_start_again_is_said_so_too_and_too_many_tries_ha
 
   await userEvent.click(dialogs(SET_UP, 'Start again'));
 
-  const line = await within(dialog(SET_UP)).findByRole('alert');
-  expect(line.textContent).toBe("Couldn't start the setup. Try again.");
+  await waitFor(() =>
+    expect(alertsOf(SET_UP)).toEqual([HAS_RUN_OUT, "Couldn't start the setup. Try again."]),
+  );
   await userEvent.click(dialogs(SET_UP, 'Start again'));
   expect(
     await within(dialog(SET_UP)).findByText('Too many tries. You can try again in 12 minutes.'),

@@ -203,17 +203,23 @@ test('security_015_the_row_of_a_provider_that_this_app_cant_ask_goes_too', async
   await focusComesBackTo(() => button('Change password'));
 });
 
-test('security_015_the_toast_of_a_provider_goes_with_the_session', async () => {
-  const shell = await asked('Disconnect GitHub');
-  shell.replies(REMOVE_WAY, NOTHING);
-  await userEvent.click(dialogs(OF_GITHUB, 'Disconnect'));
-  await waitFor(() => expect(toastOf('GitHub disconnected')).toBeDefined());
+test('security_015_the_toast_goes_with_the_session', async () => {
+  for (const [name, title, does, said] of [
+    ['Remove password', OF_PASSWORD, 'Remove password', 'Password removed'],
+    ['Disconnect GitHub', OF_GITHUB, 'Disconnect', 'GitHub disconnected'],
+  ] as const) {
+    const shell = await asked(name);
+    shell.replies(REMOVE_WAY, NOTHING);
+    await userEvent.click(dialogs(title, does));
+    await waitFor(() => expect(toastOf(said)).toBeDefined());
 
-  await act(() => shell.send('session_ended', null));
+    await act(() => shell.send('session_ended', null));
 
-  // Long before it would leave by itself.
-  await settled();
-  expect(screen.queryByText('GitHub disconnected')).toBeNull();
+    // Long before it would leave by itself.
+    await settled();
+    expect(screen.queryByText(said)).toBeNull();
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('security_016_another_failure_is_said_in_the_confirmation_by_what_was_tried', async () => {
