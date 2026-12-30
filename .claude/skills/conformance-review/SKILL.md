@@ -24,6 +24,7 @@ The caller states the scope. Without one, ask the owner.
    - Read each part of each behavior that the scope holds beside its tests, and make by hand the change that breaks it where no operator of the tool does:
      - what stands until something happens, such as a line, a mark or a wait, goes sooner, as at the first letter that the person types, or stays longer, as past its dialog or its page;
      - an answer is held, or a failure said, only while the page or the dialog that sent the request shows, or while no other page was looked at since;
+     - what the page or the dialog says of an answer itself, in a line, by a wait or in a step that follows, is said by nothing where the answer comes once it has gone;
      - of two sources, the other is read, such as the first of two answers in the place of the last, or what is drawn in the place of what the area holds;
      - what the person typed is checked, or changed, before it goes;
      - a line stands above what the statement has it under, and a toast that leaves by itself stays, or the other way round;

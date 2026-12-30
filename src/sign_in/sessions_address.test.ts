@@ -19,6 +19,7 @@ import {
   signedIn,
   withTerms,
 } from '../../tests/window/start';
+import { reduceMotion } from '../../tests/window/system';
 import { shellOfTheWindow, startTheWindow } from '../../tests/window/window';
 import { accountControlShown, menuSignOut } from '../../tests/window/window_frame';
 import { accountReadWith, userUpdated } from '../../tests/window/window_frame_reads';
@@ -180,13 +181,15 @@ test('sign_in_060_after_a_change_of_the_address_on_verify_your_email_the_new_one
   const owes = { ...owingTheSetup.session, id: owingTheProof.session.id };
   const shell = await changeSent({ ...EMAIL_CHANGED, body: owes }, { kind: 'signed_in', session: owes });
   await screen.findByRole('heading', { name: 'Set up two-step verification' });
+  // A toast that is taken away goes at once then, and one that leaves by itself does later.
+  reduceMotion();
 
   await act(() => shell.send('session_ended', null));
   await screen.findByText(SIGNED_OUT);
 
   expect(emailField().value).toBe(NEW_EMAIL);
   // The toast of the change goes with the session (PROFILE-022).
-  await waitFor(() => expect(screen.queryByText('Email address changed')).toBeNull());
+  expect(screen.queryByText('Email address changed')).toBeNull();
 });
 
 test('sign_in_060_where_the_session_ends_while_confirm_its_you_is_open_focus_is_on_the_password_too', async () => {

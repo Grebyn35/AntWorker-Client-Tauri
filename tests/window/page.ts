@@ -248,7 +248,10 @@ export function shownTheme(element: Element = document.documentElement): string 
 /**
  * The toast whose title is `title`, as a screen reader names it: React Aria gives each toast of the
  * region the role `alertdialog`, which its title names. Throws where no such toast shows, or more
- * than one does.
+ * than one does. The toast of something that is done leaves by itself after 4 seconds (SHELL-065), and
+ * `waitFor` waits longer: a test of what else takes it away has the system reduce motion, by which a
+ * toast goes at once, and reads that it has gone without `waitFor`, under which it goes whatever the
+ * code does.
  */
 export function toastOf(title: string): HTMLElement {
   return screen.getByRole('alertdialog', { name: title });
