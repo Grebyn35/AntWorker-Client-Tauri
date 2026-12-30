@@ -14,6 +14,7 @@ import {
   Section,
   SectionLine,
   toastFailed,
+  useDrawn,
   useLosesFocus,
   useLostFocus,
   WaitLine,
@@ -219,6 +220,7 @@ interface BrowserWaitProps {
 
 /** The wait for the page of the provider in the browser, and for the API once the page has answered (SECURITY-009, SECURITY-010). */
 function BrowserWait({ connection: { through, isBack, giveUp }, focus, first }: BrowserWaitProps) {
+  const drawn = useDrawn();
   const own = useLosesFocus<HTMLAnchorElement>(focus);
   const cancel = useLosesFocus<HTMLAnchorElement>(focus);
   return through === null ? null : (
@@ -231,7 +233,12 @@ function BrowserWait({ connection: { through, isBack, giveUp }, focus, first }: 
             first.current = shown;
           }}
           isWaiting={isBack}
-          failed={() => toastFailed(say.couldntOpenAgain, say.nothingChanged)}
+          failed={() => {
+            // Once the wait has ended, as by `Cancel`, nothing is said of a press before it.
+            if (drawn.current) {
+              toastFailed(say.couldntOpenAgain, say.nothingChanged);
+            }
+          }}
         />
         <Link ref={cancel} isWaiting={isBack} onPress={giveUp}>
           {say.cancel}

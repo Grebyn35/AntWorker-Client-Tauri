@@ -286,9 +286,13 @@ test('security_030_start_again_waits_under_the_proof_that_the_api_asks_for', asy
   await sendsCode();
   await waitFor(() => expect(document.activeElement).toBe(dialogs(SET_UP, 'Start again')));
   shell.replies(START_SETUP, PROOF);
+  const [cancel, again] = [dialogs(SET_UP, 'Cancel'), dialogs(SET_UP, 'Start again')];
 
-  await userEvent.click(dialogs(SET_UP, 'Start again'));
+  await userEvent.click(again);
 
+  await screen.findByRole('dialog', { name: "Confirm it's you" });
+  expectWorking(again, true);
+  expectDisabled(cancel, true);
   await givesTheProofUp();
   expectWorking(dialogs(SET_UP, 'Start again'), false);
   expect(alertsOf(SET_UP)).toEqual([HAS_RUN_OUT]);

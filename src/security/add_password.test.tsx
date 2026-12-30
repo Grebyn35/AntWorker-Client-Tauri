@@ -141,9 +141,14 @@ test('security_023_the_password_goes_as_it_was_typed_with_the_spaces_at_its_ends
 test('security_023_the_dialog_waits_while_the_proof_that_the_api_asks_for_stands_over_it', async () => {
   const shell = await adding([PROOF, ADDED]);
   shell.replies(WAYS, waysRead({ password: null, providers: [GITHUB_WAY] }));
+  const [field, cancel, add] = [addedField(), dialogs(ADD, 'Cancel'), send()];
 
-  await userEvent.click(send());
+  await userEvent.click(add);
 
+  await screen.findByRole('dialog', { name: "Confirm it's you" });
+  expectWorking(add, true);
+  expectWaiting(field, true);
+  expectDisabled(cancel, true);
   await givesTheProofUp();
   expectWorking(send(), false);
   expect(within(dialog(ADD)).queryByRole('alert')).toBeNull();

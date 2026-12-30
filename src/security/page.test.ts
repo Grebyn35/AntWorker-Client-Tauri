@@ -6,12 +6,13 @@ import { accountEntries } from '../../tests/window/account_sidebar';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { focusComesBackTo } from '../../tests/window/controls';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectInOrder, expectNoBars, expectStillBars } from '../../tests/window/page';
+import { barsOf, expectInOrder, expectNoBars, expectStillBars } from '../../tests/window/page';
 import { ADD, ADDED, adding, changing } from '../../tests/window/passwords';
 import { PROOF, PROVE } from '../../tests/window/proof';
 import { withProviders } from '../../tests/window/providers';
 import {
   BY_BOTH,
+  BY_GITHUB,
   BY_PASSWORD,
   button,
   CHANGE_PASSWORD,
@@ -75,6 +76,11 @@ test('security_002_until_both_reads_have_ended_the_page_shows_its_title_over_sti
 
     const main = title.closest('header')?.parentElement as HTMLElement;
     expectStillBars(main);
+    // The bars of a section stand together, and each of the two has its own.
+    expect([...barsOf(main).children].map((each) => each.querySelector('.skeleton') !== null)).toEqual([
+      true,
+      true,
+    ]);
     expect(sections()).toEqual([]);
     expect(screen.getAllByRole('button').map(({ textContent }) => textContent)).toEqual(['To another page']);
     expect(screen.queryByRole('link')).toBeNull();
@@ -206,19 +212,62 @@ test('security_005_a_proof_by_confirm_its_you_has_the_second_factors_read_again_
 });
 
 test('security_045_where_the_button_that_has_focus_goes_with_a_read_the_first_of_its_section_takes_it', async () => {
+  const byAll = { ...BY_BOTH, providers: [...BY_BOTH.providers, GITLAB_WAY] };
+  const wayRemoved = wayFrame('identity.removed', GITLAB_WAY.id);
+  const appRemoved = factorsFrame('second_factor.removed');
+  const without = [factorsRead(WITH_APP), factorsRead(NO_APP)];
+  for (const [name, frame, read, first] of [
+    ['Remove password', wayRemoved, { ways: [waysRead(BY_BOTH), waysRead(BY_PASSWORD)] }, 'Change password'],
+    ['Remove password', wayRemoved, { ways: [waysRead(BY_BOTH), waysRead(BY_GITHUB)] }, 'Add password'],
+    ['Disconnect gitlab', wayRemoved, { ways: [waysRead(byAll), waysRead(BY_BOTH)] }, 'Change password'],
+    ['Disconnect GitHub', wayRemoved, { ways: [waysRead(BY_BOTH), waysRead(BY_GITHUB)] }, 'Add password'],
+    [
+      'Set up',
+      factorsFrame('second_factor.enabled'),
+      { factors: [...without].reverse() },
+      'Replace authenticator app',
+    ],
+    ['Replace authenticator app', appRemoved, { factors: without }, 'Set up'],
+    ['Remove authenticator app', appRemoved, { factors: without }, 'Set up'],
+    ['New recovery codes', appRemoved, { factors: without }, 'Set up'],
+  ] as const) {
+    const shell = await securityShown(read);
+    act(() => button(name).focus());
+
+    await act(async () => shell.frame(frame));
+
+    await waitFor(() => expect(hasButton(name), name).toBe(false));
+    await focusComesBackTo(() => button(first));
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('security_045_a_button_that_goes_while_the_focus_is_elsewhere_leaves_it_there', async () => {
   const shell = await securityShown({
     ways: [waysRead({ ...BY_BOTH, providers: [...BY_BOTH.providers, GITLAB_WAY] }), waysRead(BY_BOTH)],
     factors: [factorsRead(WITH_APP), factorsRead(NO_APP)],
   });
-  button('Disconnect gitlab').focus();
+  act(() => button('Replace authenticator app').focus());
   await act(async () => shell.frame(wayFrame('identity.removed', GITLAB_WAY.id)));
   await waitFor(() => expect(hasButton('Disconnect gitlab')).toBe(false));
-  await focusComesBackTo(() => button('Change password'));
-  button('New recovery codes').focus();
+  expect(document.activeElement).toBe(button('Replace authenticator app'));
+  act(() => button('Disconnect GitHub').focus());
 
   await act(async () => shell.frame(factorsFrame('second_factor.removed')));
 
-  await focusComesBackTo(() => button('Set up'));
+  await waitFor(() => expect(hasButton('Set up')).toBe(true));
+  expect(document.activeElement).toBe(button('Disconnect GitHub'));
+});
+
+test('security_004_the_focus_that_the_person_moved_during_the_read_stays_where_it_is', async () => {
+  const shell = await securityShown({ ways: [INTERNAL_ERROR, { kind: 'waits' }] });
+  await userEvent.click(tryAgain());
+  act(() => button('Set up').focus());
+
+  await act(async () => shell.answerWaiting(WAYS, waysRead(BY_PASSWORD)));
+
+  await waitFor(() => expect(hasButton('Change password')).toBe(true));
+  expect(document.activeElement).toBe(button('Set up'));
 });
 
 test('security_005_where_the_replay_was_cut_short_both_are_read_again_and_otherwise_neither', async () => {

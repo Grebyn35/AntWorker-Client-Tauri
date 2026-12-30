@@ -134,8 +134,10 @@ test('security_026_the_setup_starts_once_the_person_proved_who_they_are_and_says
   shell.replies(START_SETUP, PROOF, SETUP_READ);
   shell.replies(PROVE, PROVED);
   shell.replies(WAYS, waysRead(BY_PASSWORD));
-  await presses('Set up');
+  const setUp = button('Set up');
+  await userEvent.click(setUp);
   const proof = await screen.findByRole('dialog', { name: "Confirm it's you" });
+  expectWorking(setUp, true);
   await userEvent.type(await within(proof).findByLabelText('Password'), 'a password{Enter}');
   await screen.findByRole('dialog', { name: 'Set up authenticator app' });
   await userEvent.click(dialogs('Set up authenticator app', 'Cancel'));

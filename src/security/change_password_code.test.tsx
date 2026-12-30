@@ -143,6 +143,17 @@ test('security_017_the_field_of_a_code_that_went_with_the_app_shows_as_at_first_
   expect(within(dialog(CHANGE)).queryByRole('alert')).toBeNull();
 });
 
+test('security_017_the_field_of_a_code_that_goes_while_the_focus_is_in_another_leaves_it_there', async () => {
+  const shell = await changing([], WITH_APP, NO_APP);
+  await userEvent.click(newField());
+  await aFrameDrawn();
+
+  await act(async () => shell.frame(factorsFrame('second_factor.removed')));
+
+  await waitFor(() => expect(within(dialog(CHANGE)).queryByRole('link')).toBeNull());
+  expect(document.activeElement).toBe(newField());
+});
+
 test('security_017_a_read_that_still_finds_the_app_leaves_the_field_of_a_code_as_it_is', async () => {
   const shell = await changing([], WITH_APP, { ...WITH_APP, recovery_codes_left: 7 });
   await userEvent.click(dialogs(CHANGE, 'Use a recovery code', 'link'));
