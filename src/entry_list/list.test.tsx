@@ -152,3 +152,13 @@ test('entry_list_004_a_failed_read_shows_the_note_under_the_filters_whose_try_ag
     undrawAndRemoveStandInShell();
   }
 });
+
+test('entry_list_001_a_typed_word_goes_to_the_row_whose_sentence_starts_with_it', async () => {
+  await logShown([logRead(entry(0), entry(1, { action: 'sign_in.failed' }))]);
+  act(() => rows()[0]?.focus());
+  expect(document.activeElement).toBe(rows()[0]);
+
+  await userEvent.keyboard('It says si');
+
+  expect(document.activeElement).toBe(rows()[1]);
+});

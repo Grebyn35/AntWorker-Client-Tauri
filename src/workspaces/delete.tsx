@@ -3,7 +3,7 @@
 
 import { useState } from 'react';
 import { Button } from '../components';
-import { Confirmation, Section, SectionLine, send, toastDone, useDrawn, useOpened } from '../shell';
+import { Confirmation, Section, SectionLine, send, toastDone, useOpened } from '../shell';
 import { useUntilSessionEnds } from '../startup';
 import type { EndingProps } from './leave';
 import { MEMBERS } from './members_page';
@@ -36,16 +36,14 @@ export function Delete({ workspace: { id, name }, giveFocus }: EndingProps) {
   const untilSessionEnds = useUntilSessionEnds();
   const [members, setMembers] = useState<number | null>(null);
   const [isCounting, setCounting] = useState(false);
-  const drawn = useDrawn();
   const { isOpen, open, close } = useOpened(giveFocus);
   const ask = async (button: Element): Promise<void> => {
     setCounting(true);
     const members = await countMembers(id);
     setCounting(false);
     setMembers(members);
-    if (drawn.current) {
-      open(button);
-    }
+    // Once the person has left the page, no dialog is drawn that this opens.
+    open(button);
   };
   const deletes = async (): Promise<() => void> => {
     await ends(id, () =>

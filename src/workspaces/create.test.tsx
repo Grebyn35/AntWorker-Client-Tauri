@@ -161,14 +161,16 @@ test('workspaces_048_the_frame_that_says_so_before_the_answer_changes_nothing_of
 });
 
 test('workspaces_049_a_refused_name_is_said_under_the_field_and_any_other_failure_above_the_buttons', async () => {
-  for (const [name, refused, says] of [
-    ['   ', fieldErrors('/name'), 'Enter a name.'],
-    ['x', fieldErrors('/name'), 'Enter a name of 1 to 255 characters.'],
-    ['x', INTERNAL_ERROR, "Couldn't create the workspace. Try again, or quote reference 4bf92f."],
+  const enter = () => userEvent.keyboard('{Enter}');
+  const press = () => userEvent.click(dialogs(TITLE, 'Create workspace'));
+  for (const [name, sends, refused, says] of [
+    ['   ', enter, fieldErrors('/name'), 'Enter a name.'],
+    ['x', press, fieldErrors('/name'), 'Enter a name of 1 to 255 characters.'],
+    ['x', enter, INTERNAL_ERROR, "Couldn't create the workspace. Try again, or quote reference 4bf92f."],
   ] as const) {
     await opensTheDialog(true, name, refused, { kind: 'waits' });
 
-    await userEvent.keyboard('{Enter}');
+    await sends();
 
     const line = await within(dialog(TITLE)).findByRole('alert');
     expect(line.textContent).toBe(says);
@@ -178,8 +180,10 @@ test('workspaces_049_a_refused_name_is_said_under_the_field_and_any_other_failur
     if (isOfTheField) {
       expectRightUnder(line, nameField());
       expect(document.activeElement).toBe(nameField());
+      await userEvent.keyboard('y');
+      expect(within(dialog(TITLE)).getByRole('alert')).toBeDefined();
     }
-    await userEvent.click(dialogs(TITLE, 'Create workspace'));
+    await press();
     expect(within(dialog(TITLE)).queryByRole('alert')).toBeNull();
     undrawAndRemoveStandInShell();
   }

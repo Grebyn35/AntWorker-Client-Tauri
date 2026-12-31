@@ -13,22 +13,45 @@ import {
   OLIVIA,
   WITH_BOTH,
 } from '../../tests/window/audit_log';
+import { expectDisabled, expectWorking } from '../../tests/window/controls';
+import { settled } from '../../tests/window/draw';
 import { chooses, closes, opens } from '../../tests/window/entry_list';
-import { AVATAR_PATH, pictureShownIn, picturesOfPaths } from '../../tests/window/pictures';
-import { acmeAs, ENDED, LEAVE, versionOf } from '../../tests/window/settings';
+import {
+  AVATAR_PATH,
+  pictureShownIn,
+  picturesOfPaths,
+  WORKSPACE_PICTURE_PATH,
+} from '../../tests/window/pictures';
+import {
+  acmeAs,
+  button,
+  ENDED,
+  LEAVE,
+  REMOVE_PICTURE,
+  RENAME,
+  SET_PICTURE,
+  versionOf,
+} from '../../tests/window/settings';
 import type { StandInShell } from '../../tests/window/shell';
+import { refusal } from '../../tests/window/sign_in';
 import { read, signedIn } from '../../tests/window/start';
 import { chooseInTheSwitcher } from '../../tests/window/switcher';
+import { picks } from '../../tests/window/uploads';
 import { shellOfTheWindow, startTheWindow } from '../../tests/window/window';
 import { accountControlShown, openTitle } from '../../tests/window/window_frame';
-import { answerTheWindowFramesReads, workspaceUpdated } from '../../tests/window/window_frame_reads';
+import {
+  answerTheWindowFramesReads,
+  workspaceRead,
+  workspaceUpdated,
+} from '../../tests/window/window_frame_reads';
 import { BY_ID } from '../../tests/window/workspace_again';
-import { ACME, LIST, SIDE_PROJECT, workspacesRead } from '../../tests/window/workspaces';
+import { ACME, LIST, NORTHWIND, SIDE_PROJECT, workspacesRead } from '../../tests/window/workspaces';
 import type { WorkspaceItem } from '../contract';
 
 /** Starts the window of a person in `workspaces`, of which the first opens, whose log holds one entry. */
 async function started(...workspaces: WorkspaceItem[]): Promise<StandInShell> {
-  const shell = shellOfTheWindow(read(WITH_BOTH), signedIn);
+  const features = { ...WITH_BOTH.features, workspace_creation: true };
+  const shell = shellOfTheWindow(read({ ...WITH_BOTH, features }), signedIn);
   answerTheWindowFramesReads(shell, { workspaces: workspacesRead(...workspaces) });
   shell.replies(LOG, logRead(entry(0)));
   shell.replies(MEMBER, memberRead(OLIVIA, { avatar_url: AVATAR_PATH }));
@@ -91,6 +114,66 @@ test('workspaces_025_another_workspaces_page_is_another_with_nothing_typed', asy
 function idOf({ id, name, joined_at }: WorkspaceItem): Pick<WorkspaceItem, 'id' | 'name' | 'joined_at'> {
   return { id, name, joined_at };
 }
+
+test('workspaces_025_another_workspaces_page_shows_nothing_of_what_is_under_way_in_the_one_before', async () => {
+  const withPicture = { picture_url: WORKSPACE_PICTURE_PATH };
+  const shell = await started(acmeAs('owner'), { ...acmeAs('owner'), ...idOf(SIDE_PROJECT) });
+  shell.replies(BY_ID, versionOf(1, 'owner', withPicture));
+  shell.replies(RENAME, { kind: 'waits' });
+  shell.replies(REMOVE_PICTURE, { kind: 'waits' });
+  await opensPage('Settings');
+  await userEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+  await userEvent.click(button('Save'));
+  expectWorking(button('Save'), true);
+  expectWorking(button('Remove'), true);
+  shell.replies(BY_ID, versionOf(1, 'owner', { ...idOf(SIDE_PROJECT), ...withPicture }));
+
+  await chooseInTheSwitcher(SIDE_PROJECT.name);
+  await opensPage('Settings');
+
+  expectWorking(await screen.findByRole('button', { name: 'Remove' }), false);
+  expectWorking(button('Save'), false);
+  expectDisabled(button('Upload picture'), false);
+});
+
+test('workspaces_034_the_line_of_a_picture_stays_with_its_workspace_and_so_does_the_choice_of_one', async () => {
+  const shell = await started(acmeAs('owner'), { ...acmeAs('owner'), ...idOf(SIDE_PROJECT) });
+  picks(shell, { file: 6, name: 'logo.png', size: 90_000 });
+  shell.replies(SET_PICTURE, refusal(422, 'workspaces.picture_not_image'));
+  await opensPage('Settings');
+  await userEvent.click(await screen.findByRole('button', { name: 'Upload picture' }));
+  const line = 'That file is not an image. Choose a PNG, JPEG, GIF or WebP image.';
+  expect(await screen.findByText(line)).toBeDefined();
+  shell.replies(BY_ID, versionOf(1, 'owner', idOf(SIDE_PROJECT)), versionOf(1));
+
+  await chooseInTheSwitcher(SIDE_PROJECT.name);
+  await opensPage('Settings');
+
+  const upload = await screen.findByRole('button', { name: 'Upload picture' });
+  expect(screen.queryByText(line)).toBeNull();
+  shell.answer('choose_file', () => new Promise(() => undefined));
+  await userEvent.click(upload);
+  expectWorking(button('Upload picture'), true);
+  await chooseInTheSwitcher(ACME.name, SIDE_PROJECT.name);
+  await opensPage('Settings');
+  expectWorking(await screen.findByRole('button', { name: 'Upload picture' }), false);
+  expect(screen.getByText(line)).toBeDefined();
+});
+
+test('workspaces_048_a_workspace_that_the_person_creates_on_no_workspace_opens', async () => {
+  const shell = await started();
+  const created = { ...acmeAs('owner'), ...idOf(NORTHWIND) };
+  shell.replies('POST /v1/workspaces', { ...workspaceRead(created), status: 201 });
+  await userEvent.click(button('Create workspace'));
+  await screen.findByRole('dialog', { name: 'Create a workspace' });
+
+  await userEvent.keyboard('Northwind{Enter}');
+
+  expect(await screen.findByRole('button', { name: 'Northwind, switch workspace' })).toBeDefined();
+  expect(openTitle()).toBe(firstEntry());
+  await settled();
+  expect(shell.requestsOf(BY_ID)).toEqual([]);
+});
 
 test('workspaces_050_the_page_audit_log_goes_with_the_permission_and_comes_back_with_it', async () => {
   const shell = await started(ACME_WITH_LOG);

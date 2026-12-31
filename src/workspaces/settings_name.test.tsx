@@ -111,8 +111,9 @@ test('workspaces_029_the_rename_names_the_version_of_the_name_over_which_the_per
   ];
   const shell = await settingsShown({ reads });
   shell.replies(RENAME, { kind: 'waits' });
-  await typesName('Acme Ltd');
+  await typesName('Acme');
   await readsAgain(shell, 2);
+  await userEvent.type(nameField(), ' Ltd');
   await readsAgain(shell, 3);
   await readsAgain(shell, 4);
 
@@ -132,6 +133,7 @@ test('workspaces_029_the_rename_goes_on_while_the_person_looks_at_another_page',
   expect(renames(shell)).toHaveLength(1);
   await act(async () => shell.answerWaiting(RENAME, versionOf(2, 'owner', { name: 'Acme Ltd' })));
   expect(nameField().value).toBe('Acme Ltd');
+  expect(toastOf('Workspace renamed')).toBeDefined();
 });
 
 test('workspaces_030_a_name_of_spaces_alone_says_to_enter_one_and_another_how_long_it_may_be', async () => {
@@ -145,6 +147,8 @@ test('workspaces_030_a_name_of_spaces_alone_says_to_enter_one_and_another_how_lo
     expect(nameField().getAttribute('aria-invalid')).toBe('true');
     expect(document.activeElement).toBe(nameField());
     expect(nameField().value).toBe(name);
+    await userEvent.type(nameField(), 'y');
+    expect(line()).toBe(says);
     await presses('Save');
     expect(line()).toBeNull();
     undrawAndRemoveStandInShell();

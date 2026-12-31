@@ -26,7 +26,7 @@ import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { chooses, closes, filter, opens } from '../../tests/window/entry_list';
 import { changeTheSearch, SECOND } from '../../tests/window/list';
 import { membersAsked } from '../../tests/window/members';
-import { AVATAR_PATH, pictureBytes, pictureShownIn } from '../../tests/window/pictures';
+import { AVATAR_PATH, pictureBytes, pictureShownIn, picturesOfPaths } from '../../tests/window/pictures';
 import type { StandInShell } from '../../tests/window/shell';
 import { columnsOf, rowsIn } from '../../tests/window/table';
 import { ACME, MEMBERS, MIA, membersPage, membersRead } from '../../tests/window/workspaces';
@@ -34,9 +34,10 @@ import type { LoggedEntry } from '../contract';
 
 /** Opens the filter of who did it, whose reads of the members give Mia and Adam, and then Olivia. */
 async function membersOffered(shell: StandInShell): Promise<HTMLElement> {
-  shell.replies(MEMBERS, membersPage(SECOND, MIA, ADAM), membersRead(OLIVIA), membersRead(MIA));
+  const withPicture = { ...MIA, avatar_url: AVATAR_PATH };
+  shell.replies(MEMBERS, membersPage(SECOND, withPicture), membersRead(ADAM, OLIVIA), { kind: 'waits' });
   const popover = await opens('Anyone', 'Members');
-  await waitFor(() => expect(within(popover).getAllByRole('checkbox')).toHaveLength(2));
+  await within(popover).findByRole('checkbox');
   return popover;
 }
 
@@ -229,6 +230,17 @@ test('workspaces_054_an_entry_says_who_did_it_and_to_whom_as_far_as_they_can_be_
       ],
     ],
     [{}, [INTERNAL_ERROR], []],
+    [
+      { action: 'invitation.created', details: { role: 'member' } },
+      [INTERNAL_ERROR],
+      [['Details', 'role member']],
+    ],
+    [
+      { action: 'access.denied', details: { access: 'superadmin', permission: 'workspace.delete' } },
+      [INTERNAL_ERROR],
+      [['Details', 'permission workspace.deleteaccess superadmin']],
+    ],
+    [{ ...change, target_user_id: MIA.user_id }, [{ kind: 'waits' }], [['Details', 'from memberto admin']]],
   ] as const) {
     const shell = await logDrawnFor({}, { kind: 'waits' });
     shell.replies(MEMBER, ...replies);
@@ -269,6 +281,7 @@ test('workspaces_055_the_filter_offers_what_the_deployments_parts_let_happen', a
 
 test('workspaces_056_the_filter_of_who_did_it_offers_each_member_a_page_at_a_time_with_a_search', async () => {
   const shell = await logDrawnFor({}, logRead(entry(0)), { kind: 'waits' });
+  picturesOfPaths(shell);
   await rowsOf(1);
 
   const popover = await membersOffered(shell);
@@ -277,17 +290,23 @@ test('workspaces_056_the_filter_of_who_did_it_offers_each_member_a_page_at_a_tim
     within(popover)
       .getAllByRole('checkbox')
       .map((box) => box.closest('label')?.textContent ?? undefined);
-  const field = within(popover).getByRole('searchbox', { name: 'Search members' });
+  const field = within(popover).getByRole<HTMLInputElement>('searchbox', { name: 'Search members' });
   expect(document.activeElement).toBe(field);
-  expect(names()).toEqual(['MMMia Membermember@example.com', 'AAAdam Adminadmin@example.com']);
+  expect(field.placeholder).toBe('Search members');
+  const group = within(popover).getByRole('group', { name: 'Members' });
+  await waitFor(() => expect(pictureShownIn(group)).toMatch(/^blob:/));
+  expect(names()).toEqual(['Mia Membermember@example.com']);
   await userEvent.click(within(popover).getByRole('button', { name: 'Load more' }));
   await waitFor(() => expect(names()).toHaveLength(3));
-  expect(document.activeElement).toBe(within(popover).getAllByRole('checkbox')[2]);
+  expect(document.activeElement).toBe(within(popover).getAllByRole('checkbox')[1]);
   await chooses('Olivia Owner|OOOlivia');
   expect(filter('1 person')).toBeDefined();
   field.focus();
-  await changeTheSearch((person) => person.paste('mia'));
-  await waitFor(() => expect(names()).toHaveLength(1));
+  await changeTheSearch((person) => person.keyboard('mia'));
+  expect(field.value).toBe('mia');
+  expect(within(popover).getByText('Searching')).toBeDefined();
+  await act(async () => shell.answerWaiting(MEMBERS, membersRead(MIA)));
+  expect(names()).toHaveLength(1);
   expect(within(popover).getByText('1 chosen')).toBeDefined();
   await chooses('Mia|MMMia');
 
@@ -301,14 +320,19 @@ test('workspaces_056_the_filter_of_who_did_it_offers_each_member_a_page_at_a_tim
     membersAsked({ cursor: SECOND }),
     membersAsked({ search: 'mia' }),
   ]);
+  await userEvent.click(within(popover).getByRole('button', { name: 'Clear' }));
+  expect(within(popover).getByText('0 chosen')).toBeDefined();
+  expect(shell.requestsOf(LOG).at(-1)).toEqual(logAsked());
+  // The first Esc empties the search field, which holds the focus (COMPONENTS-013).
+  await userEvent.keyboard('{Escape}');
   await closes();
-  await focusComesBackTo(() => filter('2 people'));
+  await focusComesBackTo(() => filter('Anyone'));
 });
 
 test('workspaces_056_a_list_of_members_that_fails_and_a_search_that_finds_nobody_say_so', async () => {
   const shell = await logDrawnFor({}, logRead(entry(0)));
   await rowsOf(1);
-  shell.replies(MEMBERS, { kind: 'waits' }, membersRead(MIA), membersRead());
+  shell.replies(MEMBERS, { kind: 'waits' }, membersRead(MIA), membersPage(SECOND), membersRead());
   const popover = await opens('Anyone', 'Members');
   expect(popover.querySelectorAll('.skeleton').length).toBeGreaterThan(0);
   await act(async () => shell.answerWaiting(MEMBERS, INTERNAL_ERROR));
@@ -316,7 +340,11 @@ test('workspaces_056_a_list_of_members_that_fails_and_a_search_that_finds_nobody
 
   await userEvent.click(within(popover).getByRole('button', { name: 'Try again' }));
   await waitFor(() => expect(within(popover).getAllByRole('checkbox')).toHaveLength(1));
+  expect(document.activeElement).toBe(within(popover).getByRole('searchbox'));
   await changeTheSearch((person) => person.paste('zoe'));
+  const more = await within(popover).findByRole('button', { name: 'Load more' });
+  expect(within(popover).queryByText(/^No members match/)).toBeNull();
+  await userEvent.click(more);
 
   const none = await within(popover).findByText('No members match “zoe”.');
   expect(none.getAttribute('role')).toBe('status');

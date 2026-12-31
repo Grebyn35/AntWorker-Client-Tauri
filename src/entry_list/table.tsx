@@ -2,7 +2,7 @@
 // opens it, and the still bars of its place (`App-07-Audit-log.dc.html`, `App-08-Audit-log-states.dc.html`,
 // `Acct-11-Activity.dc.html`, `Acct-12-Activity-states.dc.html`).
 
-import { Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { Button, Chip, formatDate, Icons, reducesMotion, Table, Tooltip } from '../components';
 import type { LoggedEntry } from '../contract';
 import { CellBar, CopyButton } from '../shell';
@@ -116,10 +116,6 @@ type Opened = ReadonlyMap<string, boolean>;
 function useOpenedEntries(): readonly [Opened, (id: string) => void] {
   const [opened, setOpened] = useState<Opened>(new Map());
   const waits = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-  useEffect(() => {
-    const held = waits.current;
-    return () => held.forEach(clearTimeout);
-  }, []);
   const toggle = (id: string): void => {
     clearTimeout(waits.current.get(id));
     const goes = (): void => setOpened((before) => new Map([...before].filter(([each]) => each !== id)));
@@ -278,7 +274,7 @@ interface EverythingProps {
 /** The fields of `entry`'s details that the action's have words for, each with its value as the API gave it, where it is one text, number or truth. */
 function detailsOf({ details }: LoggedEntry, words: LoggedAction['details']): [string, string][] {
   return Object.entries(words).flatMap(([field, word]): [string, string][] => {
-    const value = Object.hasOwn(details, field) ? details[field] : undefined;
+    const value = details[field];
     return ['string', 'number', 'boolean'].includes(typeof value) ? [[word, String(value)]] : [];
   });
 }
@@ -330,7 +326,7 @@ function Client({ ip, user_agent: agent }: NonNullable<LoggedEntry['client']>) {
   return (
     <span className="flex flex-col">
       <span>{ip}</span>
-      {agent === null ? null : <span>{agent}</span>}
+      <span>{agent}</span>
     </span>
   );
 }

@@ -4,35 +4,30 @@
 import { toastNews } from '../shell';
 import { say } from './words';
 
-/** The ID `id` in the form in which two texts of one UUID are the same. */
-const idOf = (id: string): string => id.toLowerCase();
-
 /** The messages of the workspaces that went, while the area is drawn. */
 export class News {
-  /** What says that a workspace went whose end the person asked for, by its ID, until the request has ended: `null` until it went. */
+  /** What says that a workspace went whose end the person asked for, by its ID as the area holds it, until the request has ended: `null` until it went. */
   private readonly asked = new Map<string, (() => void) | null>();
   /** What closes each toast that was shown, while it may show. */
-  private closers: (() => void)[] = [];
+  private readonly closers: (() => void)[] = [];
 
   /** Closes each toast, and says nothing of what the person asked for, as the area stops being drawn (ARCH-13). */
   goes(): void {
-    const { closers } = this;
-    this.closers = [];
     this.asked.clear();
-    for (const close of closers) {
+    for (const close of this.closers) {
       close();
     }
   }
 
   /** Has the message of the workspace `id` wait until {@link ended} says how the request that ends it ended. */
   awaits(id: string): void {
-    this.asked.set(idOf(id), null);
+    this.asked.set(id, null);
   }
 
   /** Takes that the request that ends the workspace `id` has ended: where it was not `done`, what went is said now, where it did. */
   ended(id: string, done: boolean): void {
-    const says = this.asked.get(idOf(id));
-    this.asked.delete(idOf(id));
+    const says = this.asked.get(id);
+    this.asked.delete(id);
     if (!done) {
       says?.();
     }
@@ -40,8 +35,8 @@ export class News {
 
   /** Calls `says`, which says that the workspace `id` went, at once, or once the person's own request has failed. */
   tells(id: string, says: () => void): void {
-    if (this.asked.has(idOf(id))) {
-      this.asked.set(idOf(id), says);
+    if (this.asked.has(id)) {
+      this.asked.set(id, says);
     } else {
       says();
     }

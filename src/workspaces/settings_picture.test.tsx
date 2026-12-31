@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { failuresOfEachKind, TOO_MANY } from '../../tests/window/answers';
 import { expectDisabled, expectWaiting, expectWorking, waitLine } from '../../tests/window/controls';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectInOrder, expectRightUnder, toastOf } from '../../tests/window/page';
+import { deferred, expectInOrder, expectRightUnder, toastOf } from '../../tests/window/page';
 import { picturePath, pictureShownIn, WORKSPACE_PICTURE_PATH } from '../../tests/window/pictures';
 import {
   answersEnded,
@@ -100,6 +100,28 @@ test('workspaces_033_the_file_that_the_person_chose_is_uploaded_against_the_vers
   expect(pictureShownIn(section('Picture').querySelector('.sidebar__tile'))).toBe(pictureShownIn(control()));
 });
 
+test('workspaces_033_the_upload_names_the_version_that_the_area_holds_once_the_file_is_chosen_or_none_was', async () => {
+  const shell = await settingsShown({ reads: [versionOf(1), versionOf(2)] });
+  const picked = [deferred<typeof LOGO | null>(), deferred<typeof LOGO | null>()] as const;
+  let opened = 0;
+  shell.answer('choose_file', () => picked[opened++]?.promise);
+  shell.replies(SET_PICTURE, { kind: 'waits' });
+  await presses('Upload picture');
+  await act(async () => picked[0].resolve(null));
+  expect(uploadsOf(shell)).toEqual([]);
+  expect(fault()).toBeNull();
+  expectWorking(button('Upload picture'), false);
+  await presses('Upload picture');
+  await act(() => shell.frame(workspaceUpdated(ACME.id)));
+  await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(2));
+  await settled();
+
+  await act(async () => picked[1].resolve(LOGO));
+
+  await waitFor(() => expect(uploadsOf(shell)).toHaveLength(1));
+  expect(uploadsOf(shell)[0]?.request).toMatchObject({ if_match: '"2"' });
+});
+
 test('workspaces_033_an_upload_goes_on_while_the_person_looks_at_another_page', async () => {
   const shell = await uploads([{ kind: 'waits' }]);
 
@@ -147,7 +169,7 @@ test('workspaces_034_a_file_that_the_shell_cant_read_as_it_is_chosen_has_its_lin
 });
 
 test('workspaces_035_remove_asks_against_the_version_and_the_first_letter_shows_with_the_focus_on_the_upload', async () => {
-  const shell = await settingsShown({ reads: [WITH_PICTURE, versionOf(2)] });
+  const shell = await settingsShown({ reads: [WITH_PICTURE, { kind: 'waits' }] });
   shell.replies(REMOVE_PICTURE, { kind: 'waits' });
 
   await presses('Remove');

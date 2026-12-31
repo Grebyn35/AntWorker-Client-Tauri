@@ -8,6 +8,7 @@ import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { changeTheSearch, SECOND } from '../../tests/window/list';
 import { ADAM, memberFrame, membersAsked, OLIVIA, roleChanged } from '../../tests/window/members';
 import { expectInOrder, expectStillBars, toastOf } from '../../tests/window/page';
+import { AVATAR_PATH, pictureShownIn } from '../../tests/window/pictures';
 import {
   answersEnded,
   BY_ID,
@@ -15,6 +16,7 @@ import {
   dialog,
   dialogs,
   ENDED,
+  expectToGoWithTheSession,
   isGone,
   leavesThePage,
   nameField,
@@ -39,7 +41,8 @@ const FAILED = "Couldn't transfer ownership";
 const transferButton = (): HTMLElement => dialogs(TITLE, 'Transfer ownership');
 
 /** The dialog's search field. */
-const field = (): HTMLElement => within(dialog(TITLE)).getByRole('searchbox', { name: 'Search members' });
+const field = (): HTMLInputElement =>
+  within(dialog(TITLE)).getByRole<HTMLInputElement>('searchbox', { name: 'Search members' });
 
 /** The rows of the dialog's list, by what a screen reader hears of each. */
 const rows = (): (string | null)[] =>
@@ -76,6 +79,7 @@ test('workspaces_041_the_button_opens_the_dialog_on_its_search_with_nobody_chose
   const words = 'Choose the member who will own this workspace. You become an admin.';
   expect(within(dialog(TITLE)).getByText(words)).toBeDefined();
   expect(document.activeElement).toBe(field());
+  expect(field().placeholder).toBe('Search members');
   await userEvent.click(row('Adam Admin'));
   await userEvent.click(document.querySelector('.modal__backdrop') as Element);
   expect(dialog(TITLE)).toBeDefined();
@@ -101,26 +105,48 @@ test('workspaces_041_the_button_opens_the_dialog_on_its_search_with_nobody_chose
   expect(within(section('Ownership')).getByText(line)).toBeDefined();
 });
 
+test('workspaces_041_an_opening_after_a_failure_shows_none', async () => {
+  await transfers(INTERNAL_ERROR);
+  await within(dialog(TITLE)).findByRole('alert');
+  await userEvent.click(dialogs(TITLE, 'Cancel'));
+  await isGone(TITLE);
+
+  await presses('Transfer ownership');
+
+  await screen.findByRole('dialog', { name: TITLE });
+  expect(within(dialog(TITLE)).queryByRole('alert')).toBeNull();
+});
+
 test('workspaces_042_the_list_holds_each_member_but_the_owner_with_their_address_and_role', async () => {
   const shell = await opensTheDialog({ kind: 'waits' });
   expectStillBars(dialog(TITLE).querySelector('.overflow-y-auto') as Element);
   expect(shell.requestsOf(MEMBERS)).toEqual([membersAsked()]);
 
-  await act(async () => shell.answerWaiting(MEMBERS, membersRead(MIA, ADAM, OLIVIA)));
+  await act(async () =>
+    shell.answerWaiting(MEMBERS, membersRead({ ...MIA, avatar_url: AVATAR_PATH }, ADAM, OLIVIA)),
+  );
 
   expect(within(dialog(TITLE)).getByRole('listbox', { name: 'Members' })).toBeDefined();
-  expect(rows()).toEqual(['MMMia Membermember@example.comMember', 'AAAdam Adminadmin@example.comAdmin']);
+  await waitFor(() => expect(pictureShownIn(row('Mia Member'))).toMatch(/^blob:/));
+  expect(rows()).toEqual(['Mia Membermember@example.comMember', 'AAAdam Adminadmin@example.comAdmin']);
 });
 
 test('workspaces_042_the_list_takes_its_next_page_and_searches_through_the_api', async () => {
-  const shell = await opensTheDialog(membersPage(SECOND, MIA), membersRead(ADAM), membersRead());
+  const shell = await opensTheDialog(
+    membersPage(SECOND, MIA),
+    membersRead(ADAM, { ...OLIVIA, role: 'member' }),
+    { kind: 'waits' },
+  );
   await userEvent.click(within(dialog(TITLE)).getByRole('button', { name: 'Load more' }));
-  await waitFor(() => expect(rows()).toHaveLength(2));
+  await waitFor(() => expect(rows()).toHaveLength(3));
   expect(document.activeElement).toBe(row('Adam Admin'));
   field().focus();
 
-  await changeTheSearch((person) => person.paste('zoe'));
+  await changeTheSearch((person) => person.keyboard('zoe'));
 
+  expect(field().value).toBe('zoe');
+  expect(within(dialog(TITLE)).getByText('Searching')).toBeDefined();
+  await act(async () => shell.answerWaiting(MEMBERS, membersRead()));
   const none = await within(dialog(TITLE)).findByText('No members match “zoe”.');
   expect(none.getAttribute('role')).toBe('status');
   expect(shell.requestsOf(MEMBERS)).toEqual([
@@ -139,7 +165,17 @@ test('workspaces_042_a_list_that_fails_and_one_of_the_owner_alone_say_so', async
 
   const nobody = 'Nobody else is a member of this workspace.';
   expect(await within(dialog(TITLE)).findByText(nobody)).toBeDefined();
+  expect(document.activeElement).toBe(field());
   expectDisabled(transferButton(), true);
+});
+
+test('workspaces_042_a_page_of_the_owner_alone_with_a_next_one_offers_that', async () => {
+  await opensTheDialog(membersPage(SECOND, { ...MIA, role: 'owner' }), membersRead(ADAM));
+  expect(within(dialog(TITLE)).queryByText(/^Nobody else/)).toBeNull();
+
+  await userEvent.click(dialogs(TITLE, 'Load more'));
+
+  await waitFor(() => expect(rows()).toHaveLength(1));
 });
 
 test('workspaces_042_a_frame_of_the_workspaces_members_has_the_list_read_again_and_no_other', async () => {
@@ -244,6 +280,12 @@ test('workspaces_044_the_workspace_is_handed_over_and_the_page_shows_what_an_adm
   }
 });
 
+test('workspaces_044_the_toast_goes_as_the_session_ends', async () => {
+  const shell = await transfers(ENDED);
+
+  await expectToGoWithTheSession(shell, 'Adam Admin now owns Acme');
+});
+
 test('workspaces_044_the_dialog_waits_for_the_read_of_the_workspace_and_closes_also_where_it_fails', async () => {
   const shell = await transfers({ kind: 'waits' });
   shell.replies(BY_ID, { kind: 'waits' });
@@ -285,6 +327,7 @@ test('workspaces_045_any_other_failure_stands_above_the_buttons_and_the_dialog_s
     const noConnection = screen.queryAllByRole('alertdialog', { name: 'No connection', hidden: true });
     expect(noConnection).toHaveLength(failure.kind === 'no_answer' ? 1 : 0);
     expect(row('Adam Admin').getAttribute('aria-selected')).toBe('true');
+    expect(shell.requestsOf(MEMBERS)).toHaveLength(1);
     await userEvent.click(transferButton());
     expect(within(dialog(TITLE)).queryByRole('alert')).toBeNull();
     expect(shell.requestsOf(TRANSFER)).toHaveLength(2);

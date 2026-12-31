@@ -26,6 +26,7 @@ import {
   expectNothingReadWhereTheReadFails,
   expectSideProjectReadAgainOnceItOpens,
   FAILURES,
+  firstReadUnderWay,
   kept,
   LIST,
   LIST_READ,
@@ -327,6 +328,26 @@ test('workspaces_017_membership_created_after_one_went_while_the_persons_workspa
 
   expect(await screen.findByText('open: Side Project')).toBeDefined();
   expect(shell.requestsOf(LIST)).toEqual([LIST_READ, LIST_READ, LIST_READ]);
+});
+
+test('workspaces_017_a_frame_that_comes_during_one_read_of_the_persons_workspaces_asks_for_nothing_after_the_next', async () => {
+  for (const [frame, ...again] of [
+    [opened(true), workspaceRead(ACME), GONE],
+    [membershipCreated(ACME.id), GONE],
+  ] as const) {
+    const shell = await firstReadUnderWay(...again);
+    await act(() => shell.frame(frame));
+    await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME)));
+    await settled();
+    shell.replies(LIST, workspacesRead());
+
+    await act(() => shell.frame(workspaceUpdated(ACME.id)));
+
+    await screen.findByRole('heading', { name: "You're not in a workspace" });
+    await settled();
+    expect(shell.requestsOf(LIST)).toHaveLength(2);
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('workspaces_017_a_frame_after_one_went_while_the_persons_workspaces_are_read_reads_nothing_where_that_read_fails', async () => {

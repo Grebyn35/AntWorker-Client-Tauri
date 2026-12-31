@@ -28,8 +28,8 @@ interface EntriesPageProps {
   readonly icon: IconName;
   /** What the area says of each action that its log may hold, which are those that `useEntries` was given. */
   readonly actions: LoggedActions;
-  /** The names of the actions that the filter offers, of those: all where this is not given. */
-  readonly offers?: (action: string) => boolean;
+  /** Whether the filter offers an action of those, by its name. */
+  readonly offers: (action: string) => boolean;
   readonly sentenceOf: (entry: LoggedEntry) => string | null;
   /** The column of who did it, with the filter of them, where the log has one. */
   readonly who?: WhoColumn & { readonly filter: ReactNode };
@@ -68,9 +68,7 @@ export function EntriesPage(props: EntriesPageProps) {
       </>
     );
   }
-  const offered = Object.fromEntries(
-    Object.entries(actions).filter(([name]) => offers === undefined || offers(name)),
-  );
+  const offered = Object.fromEntries(Object.entries(actions).filter(([name]) => offers(name)));
   return (
     <>
       <Title>{words.title}</Title>
@@ -91,7 +89,7 @@ export function EntriesPage(props: EntriesPageProps) {
           focus={focus}
           onClear={() => {
             clear();
-            // The button that clears goes with what it stood in, so focus goes to the list's first control.
+            // At once, and not once the button goes with what it stands in, which the read decides.
             first.current?.focus();
           }}
         />

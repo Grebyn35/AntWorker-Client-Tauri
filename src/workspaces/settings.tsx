@@ -34,7 +34,7 @@ const SET_PICTURE = 'PUT /v1/workspaces/{workspace_id}/picture';
 const REMOVE_PICTURE = 'DELETE /v1/workspaces/{workspace_id}/picture';
 
 /** Finds the page's controls, of which the first takes the focus of one that has gone. */
-const CONTROLS = 'input:not(:disabled), button:not(:disabled)';
+const CONTROLS = 'input, button';
 
 /**
  * Whether an answer of `workspace` by its ID gave the version that a change of it names, which this has read

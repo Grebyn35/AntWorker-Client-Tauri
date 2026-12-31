@@ -1,9 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
-import { act } from 'react';
+import { act, useState } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { expectDisabled, focusComesBackTo } from '../../tests/window/controls';
-import { settled } from '../../tests/window/draw';
+import { draw, settled } from '../../tests/window/draw';
 import {
   answers,
   asked,
@@ -23,6 +23,7 @@ import { SECOND } from '../../tests/window/list';
 import { expectInOrder } from '../../tests/window/page';
 import type { StandInShell } from '../../tests/window/shell';
 import { followRegion } from '../components';
+import { Choice } from '.';
 
 /** The log with two entries, whose reads after the first wait. */
 const shown = (hasWho = false): Promise<StandInShell> =>
@@ -35,7 +36,7 @@ const boxes = (): [string | null, boolean][] =>
     .map((box) => [box.closest('label')?.textContent ?? null, box.checked]);
 
 /** The search field of the actions. */
-const search = (): HTMLElement => screen.getByRole('searchbox', { name: 'Search actions' });
+const search = (): HTMLInputElement => screen.getByRole('searchbox', { name: 'Search actions' });
 
 /** The date field named `name`, by the innermost of its elements. */
 const fieldOf = (name: 'From' | 'To'): HTMLElement =>
@@ -55,6 +56,19 @@ async function types(field: 'From' | 'To', digits: string): Promise<void> {
 
 /** The moment that starts the day `month`/`day` of 2026 in the device's time zone, as the API takes it. */
 const startOf = (month: number, day: number): string => new Date(2026, month - 1, day).toISOString();
+
+/** The IDs of 52 choices of a filter. */
+const MANY = Array.from({ length: 52 }, (_, at) => `the ${at + 1}th`);
+
+/** The boxes of {@link MANY}, of which the first 49 are chosen. */
+function ManyChoices() {
+  const [chosen, choose] = useState<ReadonlySet<string>>(new Set(MANY.slice(0, 49)));
+  return MANY.map((id) => (
+    <Choice key={id} id={id} chosen={chosen} onChoose={choose}>
+      {id}
+    </Choice>
+  ));
+}
 
 afterEach(() => {
   vi.useRealTimers();
@@ -128,6 +142,8 @@ test('entry_list_006_the_popover_lists_each_action_that_the_area_offers_under_a_
   await opens('All actions', 'Actions');
 
   expect(document.activeElement).toBe(search());
+  expect(search().placeholder).toBe('Search actions');
+  expect(screen.getByRole('group', { name: 'Actions' })).toBeDefined();
   expect(boxes()).toEqual([
     ['Signed insession.created', false],
     ['A wrong passwordsign_in.failed', false],
@@ -144,6 +160,7 @@ test('entry_list_006_the_popover_lists_each_action_that_the_area_offers_under_a_
     await userEvent.clear(search());
     await userEvent.type(search(), words);
     expect(boxes().map(([box]) => box)).toEqual(found);
+    expect(screen.queryByText(/^No actions match/)).toBeNull();
   }
   await userEvent.clear(search());
   await userEvent.type(search(), 'zoe');
@@ -175,15 +192,35 @@ test('entry_list_007_the_button_and_the_foot_say_how_many_are_chosen_and_clear_c
   expect(filter('2 actions')).toBeDefined();
   await chooses('Signed in');
 
-  expect(boxes().map(([, isChosen]) => isChosen)).toEqual([false, true, false]);
   expect(asked(shell).at(-1)).toEqual({ limit: 50, action: ['sign_in.failed'] });
+  await userEvent.type(search(), 'terms');
+  expect(screen.getByText('1 chosen')).toBeDefined();
+  await userEvent.clear(search());
+  await closes();
+  await opens('1 action', 'Actions');
+  expect(boxes().map(([, isChosen]) => isChosen)).toEqual([false, true, false]);
   await userEvent.click(clear());
+  expect(boxes().every(([, isChosen]) => !isChosen)).toBe(true);
   expect(document.activeElement).toBe(search());
   expect(filter('All actions')).toBeDefined();
   expect(asked(shell).at(-1)).toEqual({ limit: 50 });
-  await closes();
-  await opens('All actions', 'Actions');
-  expect(boxes().every(([, isChosen]) => !isChosen)).toBe(true);
+});
+
+test('entry_list_007_once_50_are_chosen_the_other_boxes_are_disabled_until_one_is_taken_away', async () => {
+  draw(<ManyChoices />);
+  const box = (name: string): HTMLInputElement => screen.getByRole('checkbox', { name });
+  expect(box('the 51th').disabled).toBe(false);
+
+  await userEvent.click(box('the 50th'));
+
+  expect(['the 1th', 'the 50th', 'the 51th', 'the 52th'].map((name) => box(name).disabled)).toEqual([
+    false,
+    false,
+    true,
+    true,
+  ]);
+  await userEvent.click(box('the 1th'));
+  expect(['the 1th', 'the 51th'].map((name) => box(name).disabled)).toEqual([false, false]);
 });
 
 test('entry_list_008_each_ready_span_asks_from_the_first_moment_of_its_first_day', async () => {
@@ -213,6 +250,23 @@ test('entry_list_008_each_ready_span_asks_from_the_first_moment_of_its_first_day
   expect(asked(shell).at(-1)).toEqual({ limit: 50 });
 });
 
+test('entry_list_008_a_day_is_one_of_the_devices_time_zone', async () => {
+  const zone = process.env.TZ;
+  process.env.TZ = 'Asia/Tokyo';
+  try {
+    const shell = await shown();
+    // In Tokyo, the next day began seven hours ago.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-02T22:00:00Z') });
+    await opens('Any time', 'When');
+
+    await chooses('Today', 'radio');
+
+    expect(asked(shell).at(-1)).toEqual({ limit: 50, from: '2026-12-02T15:00:00.000Z' });
+  } finally {
+    process.env.TZ = zone;
+  }
+});
+
 test('entry_list_008_the_span_that_is_chosen_has_the_focus_as_the_popover_opens_and_the_arrows_choose', async () => {
   const shell = await shown();
   await opens('Any time', 'When');
@@ -223,9 +277,9 @@ test('entry_list_008_the_span_that_is_chosen_has_the_focus_as_the_popover_opens_
 
   await opens('Last 7 days', 'When');
 
-  await waitFor(() =>
-    expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Last 7 days' })),
-  );
+  const radio = screen.getByRole<HTMLInputElement>('radio', { name: 'Last 7 days' });
+  expect(radio.checked).toBe(true);
+  await waitFor(() => expect(document.activeElement).toBe(radio));
 });
 
 test('entry_list_003_a_next_page_goes_on_from_the_moment_of_the_first_past_midnight', async () => {
@@ -272,6 +326,7 @@ test('entry_list_009_the_days_stay_as_another_span_is_chosen_and_as_the_popover_
   await chooses('Between two days', 'radio');
   // In the order of the region: the year, the month and the day.
   await types('From', '20261101');
+  await types('To', '20261130');
   await chooses('Any time', 'radio');
   expect(asked(shell).at(-1)).toEqual({ limit: 50 });
   await closes();
@@ -279,13 +334,26 @@ test('entry_list_009_the_days_stay_as_another_span_is_chosen_and_as_the_popover_
   await opens('Any time', 'When');
   await chooses('Between two days', 'radio');
 
-  expect(filter('From 1 Nov 2026')).toBeDefined();
-  expect(segment('From', 'year').textContent).toBe('2026');
-  expect(asked(shell).at(-1)).toEqual({ limit: 50, from: startOf(11, 1) });
+  expect(filter('1 Nov 2026 – 30 Nov 2026')).toBeDefined();
+  expect(segment('From', 'day').textContent).toBe('01');
+  expect(segment('To', 'day').textContent).toBe('30');
+  expect(asked(shell).at(-1)).toEqual({ limit: 50, from: startOf(11, 1), to: startOf(12, 1) });
+});
+
+test('entry_list_009_a_year_is_whole_from_its_fourth_digit_on', async () => {
+  followRegion('US');
+  const shell = await shown();
+  await opens('Any time', 'When');
+  await chooses('Between two days', 'radio');
+
+  await types('From', '01011000');
+
+  expect(filter('From Jan 1, 1000')).toBeDefined();
+  expect(asked(shell)).toHaveLength(2);
 });
 
 test('entry_list_010_filters_that_nothing_matches_say_so_and_clear_filters_takes_each_away', async () => {
-  const shell = await logShown([logRead(entry(0)), logRead(), logRead(), logRead(), logRead(entry(0))], true);
+  const shell = await logShown([logRead(entry(0)), logRead(), logRead(), logRead(), { kind: 'waits' }], true);
   await opens('All actions', 'Actions');
   await chooses('Signed in');
   await closes();
@@ -308,17 +376,33 @@ test('entry_list_010_filters_that_nothing_matches_say_so_and_clear_filters_takes
   expect(filter('Any time')).toBeDefined();
   expect(asked(shell)).toHaveLength(5);
   expect(asked(shell).at(-1)).toEqual({ limit: 50 });
+  await answers(shell, entry(0));
+  expect(rows()).toHaveLength(1);
+});
+
+test('entry_list_010_a_filter_that_an_entry_matches_shows_it', async () => {
+  await logShown([logRead(entry(0), entry(1)), logRead(entry(1))]);
+  await opens('All actions', 'Actions');
+
+  await chooses('Signed in');
+  await closes();
+
   await waitFor(() => expect(rows()).toHaveLength(1));
+  expect(screen.queryByText('Nothing matches these filters')).toBeNull();
 });
 
 test('entry_list_010_a_log_that_holds_nothing_without_a_filter_and_one_with_a_next_page_show_the_table', async () => {
-  await logShown([logRead(), logPage(SECOND, entry(1, { action: 'export.requested' })), { kind: 'waits' }]);
+  const shell = await logShown([logRead(), { kind: 'waits' }]);
   expect(rows()).toEqual([]);
   expect(screen.queryByText('Nothing matches these filters')).toBeNull();
   await opens('All actions', 'Actions');
 
   await chooses('Signed in');
   await closes();
+  // Until the answer comes, what shows is the log without the filter.
+  expect(screen.queryByText('Nothing matches these filters')).toBeNull();
+  const passedOver = entry(1, { action: 'export.requested' });
+  await act(async () => shell.answerWaiting(LOG, logPage(SECOND, passedOver)));
 
   expect(await screen.findByRole('button', { name: 'Load more' })).toBeDefined();
   expect(rows()).toEqual([]);

@@ -111,14 +111,12 @@ export const ACTIONS = {
   },
 } as const satisfies LoggedActions & Partial<Record<Action, unknown>>;
 
-/** The words of `role`, a role that an entry's details hold, or the text as the API gave it where it is no role that the contract lists. */
-function roleOf(role: unknown): string {
-  return role === 'owner' || role === 'admin' || role === 'member' ? say[role] : String(role);
-}
+/** The words of each role, and those with their article. */
+const ROLES = { owner: say.owner, admin: say.admin, member: say.member };
+const AS_ROLES = { owner: say.anOwner, admin: say.anAdmin, member: say.aMember };
 
-/** The words of `role` with their article, as {@link roleOf} gives them without. */
-function asRole(role: unknown): string {
-  const words = { owner: say.anOwner, admin: say.anAdmin, member: say.aMember };
+/** The words among `words` of `role`, a role that an entry's details hold, or the text as the API gave it where it is no role that the contract lists. */
+function roleOf(role: unknown, words = ROLES): string {
   return role === 'owner' || role === 'admin' || role === 'member' ? words[role] : String(role);
 }
 
@@ -144,9 +142,9 @@ export function sentenceOf(
       }
       return target === null ? say.transferred : say.transferredTo(target);
     case 'invitation.created':
-      return say.invitedAs(asRole(details.role));
+      return say.invitedAs(roleOf(details.role, AS_ROLES));
     case 'invitation.updated':
-      return say.renewedAs(asRole(details.role));
+      return say.renewedAs(roleOf(details.role, AS_ROLES));
     case 'invitation.role_changed':
       return say.invitationChangedTo(roleOf(details.from), roleOf(details.to));
     case 'member.left':

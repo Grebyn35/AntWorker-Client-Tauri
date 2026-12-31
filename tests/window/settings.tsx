@@ -6,7 +6,7 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act, useState } from 'react';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import type { Capabilities, Role, Workspace, WorkspaceItem } from '../../src/contract';
 import { HeldPictures, HeldTransfers, Toasts } from '../../src/shell';
 import { ConfirmItsYou } from '../../src/sign_in';
@@ -19,7 +19,9 @@ import {
   WorkspaceControl,
 } from '../../src/workspaces';
 import { ENDED } from './answers';
+import { moveClock, personWithClock } from './clock';
 import { settled } from './draw';
+import { toastOf } from './page';
 import { picturesOfPaths } from './pictures';
 import type { Reply, StandInShell } from './shell';
 import { labeledInput, refusal } from './sign_in';
@@ -242,6 +244,17 @@ export async function isGone(name: string): Promise<void> {
 export async function expectNoToast(): Promise<void> {
   await settled();
   expect(screen.queryByRole('alertdialog')).toBeNull();
+}
+
+/** Waits until the toast `title` shows, ends the session of `shell`, and fails unless the toast goes then. */
+export async function expectToGoWithTheSession(shell: StandInShell, title: string): Promise<void> {
+  await waitFor(() => expect(toastOf(title)).toBeDefined());
+  const person = personWithClock();
+  await person.unhover(document.body);
+  await act(async () => shell.send('session_ended', null));
+  moveClock(500);
+  expect(screen.queryByText(title)).toBeNull();
+  vi.useRealTimers();
 }
 
 /** Has the API on `shell` answer 204 to the request of `operation` that waits. */

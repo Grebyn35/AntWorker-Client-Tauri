@@ -2,7 +2,7 @@
 // composition file gives the window's frame (NAVIGATION-003, WORKSPACES-002), and which opens the
 // switcher (WORKSPACES-004), from whose foot a person creates a workspace (WORKSPACES-046).
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Popover, Sidebar, Tooltip } from '../components';
 import { useOpened, usePicture } from '../shell';
 import { useCapabilities } from '../startup';
@@ -40,7 +40,6 @@ export function focusControl(): void {
 export function WorkspaceControl({ open, folded, onOpen }: WorkspaceControlProps) {
   const [opened, setOpened] = useState(false);
   const { features } = useCapabilities();
-  const control = useRef<HTMLDivElement>(null);
   const creation = useOpened(focusControl);
   const shows = open?.name ?? say.noWorkspace;
   const picture = usePicture(open?.picture_url);
@@ -48,7 +47,6 @@ export function WorkspaceControl({ open, folded, onOpen }: WorkspaceControlProps
     <Popover isOpen={opened} onOpenChange={setOpened}>
       <Tooltip isDisabled={!folded}>
         <Popover.Trigger
-          ref={control}
           className="sidebar__workspace"
           aria-label={open === null ? say.noWorkspace : say.switchWorkspace(open.name)}
           aria-haspopup="dialog"
@@ -72,7 +70,7 @@ export function WorkspaceControl({ open, folded, onOpen }: WorkspaceControlProps
               features.workspace_creation
                 ? () => {
                     setOpened(false);
-                    creation.open(control.current);
+                    creation.open(null);
                   }
                 : null
             }
