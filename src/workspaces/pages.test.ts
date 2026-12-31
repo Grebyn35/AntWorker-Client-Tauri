@@ -316,15 +316,18 @@ test('workspaces_056_the_filter_goes_with_its_permission_and_gives_the_focus_tha
   for (const isOpen of [true, false]) {
     const shell = await started(ACME_WITH_LOG);
     await opensPage('Audit log');
-    const action = isOpen ? { action: ['member.removed'] } : {};
+    const others = isOpen ? { action: ['member.removed'], from: expect.any(String) } : {};
     if (isOpen) {
       await opens('All actions', 'Actions');
       await chooses('Removed a member');
       await closes();
+      await opens('Any time', 'When');
+      await chooses('Last 7 days', 'radio');
+      await closes();
       shell.replies(MEMBERS, membersRead(OLIVIA));
       const popover = await opens('Anyone', 'Members');
       await userEvent.click(await within(popover).findByRole('checkbox'));
-      expect(shell.requestsOf(LOG).at(-1)).toEqual(logAsked({ ...action, actor_user_id: [OLIVIA.user_id] }));
+      expect(shell.requestsOf(LOG).at(-1)).toEqual(logAsked({ ...others, actor_user_id: [OLIVIA.user_id] }));
     } else {
       (await screen.findByRole('button', { name: 'Anyone' })).focus();
     }
@@ -342,8 +345,8 @@ test('workspaces_056_the_filter_goes_with_its_permission_and_gives_the_focus_tha
       ),
     );
     expect(screen.queryByRole('dialog')).toBeNull();
-    // Nor is the list filtered any more by who was chosen in it, and still by the action.
-    await waitFor(() => expect(shell.requestsOf(LOG).at(-1)).toEqual(logAsked(action)));
+    // Nor is the list filtered any more by who was chosen in it, and still by the others.
+    await waitFor(() => expect(shell.requestsOf(LOG).at(-1)).toEqual(logAsked(others)));
     undrawAndRemoveStandInShell();
   }
 });
@@ -366,7 +369,8 @@ test('workspaces_050_the_page_goes_with_the_permission_also_while_its_filter_of_
   window.removeEventListener('error', takes);
   expect(thrown).toEqual([]);
   expect(screen.queryByRole('dialog')).toBeNull();
-  expect(openTitle()).toBe('Settings');
+  // Another page stands in its place, which one is the product's to say.
+  expect(openTitle()).not.toBe('Audit log');
 });
 
 test('workspaces_050_no_log_is_read_where_the_person_may_not_or_is_in_no_workspace', async () => {

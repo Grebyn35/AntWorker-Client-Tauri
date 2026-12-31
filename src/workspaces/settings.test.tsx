@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
-import { failuresOfEachKind, GONE } from '../../tests/window/answers';
+import { failuresOfEachKind, GONE, INTERNAL_ERROR } from '../../tests/window/answers';
 import { aFrameDrawn, expectTheNextTryAgainToTakeFocus } from '../../tests/window/controls';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { barsOf, expectInOrder, expectNoBars, expectStillBars, toastOf } from '../../tests/window/page';
@@ -195,6 +195,17 @@ test('workspaces_027_what_waits_for_the_read_that_a_changes_answer_overtook_wait
   expect(went).toBeNull();
   await act(async () => shell.answerWaiting(BY_ID, versionOf(2, 'admin', { name: 'Acme Ltd' })));
   expect(went).toBe(true);
+});
+
+test('workspaces_027_what_waits_for_a_read_that_a_changes_answer_overtook_has_its_answer_as_that_read_fails', async () => {
+  const shell = await settingsShown({ reads: [versionOf(1), { kind: 'waits' }, { kind: 'waits' }] });
+  const went = readPermissionsAgain(ACME.id, 'workspace.transfer');
+  await becomesAcmeLtd(shell);
+
+  await act(async () => shell.answerWaiting(BY_ID, INTERNAL_ERROR));
+
+  expect(await went).toBe(false);
+  await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(3));
 });
 
 test('workspaces_027_a_read_that_a_changes_answer_overtook_and_that_finds_the_workspace_gone_opens_the_next', async () => {

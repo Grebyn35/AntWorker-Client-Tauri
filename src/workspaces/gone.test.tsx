@@ -35,6 +35,7 @@ import {
 import { NORTHWIND } from '../../tests/window/workspaces';
 import type { Frame } from '../contract';
 import { holdKeptWorkspace } from './kept';
+import { readWorkspaceAgain } from './open';
 
 /** The title of the toast that says that Acme went. */
 const ACME_WENT = 'You no longer have access to Acme';
@@ -219,6 +220,19 @@ test('workspaces_016_where_none_opens_no_workspace_says_which_went_above_its_hea
   const heading = screen.getByRole('heading', { name: "You're not in a workspace" });
   expectInOrder(sentence, heading);
   expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+test('workspaces_018_who_asked_of_the_workspace_that_went_learns_it_once_no_workspace_says_which_went', async () => {
+  const shell = await acmeWent();
+  let said: boolean | null = null;
+  const learns = readWorkspaceAgain(ACME.id).then(() => {
+    said = screen.queryByText('You no longer have access to Acme.') !== null;
+  });
+
+  shell.answerWaiting(LIST, workspacesRead());
+  await act(() => learns);
+
+  expect(said).toBe(true);
 });
 
 test('workspaces_016_where_the_workspace_that_went_opens_again_nothing_is_said', async () => {

@@ -69,12 +69,20 @@ async function northwindGoesToo(): Promise<StandInShell> {
   return shell;
 }
 
-/** Has the person leave Acme while a read of it by its ID is under way, so that Side Project opens. */
-async function leftDuringRead(): Promise<StandInShell> {
+/** Has the person leave Acme while a read of it by its ID is under way, for the first of `frames` frames, during which the others come. */
+async function leavesDuringRead(frames = 1): Promise<StandInShell> {
   const shell = await asked(LEAVING);
-  await act(() => shell.frame(streamClosed('access_changed')));
+  for (let sent = 0; sent < frames; sent += 1) {
+    await act(() => shell.frame(streamClosed('access_changed')));
+  }
   await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(2));
   await confirms(shell, LEAVING, ENDED);
+  return shell;
+}
+
+/** As {@link leavesDuringRead}, and has Side Project open then. */
+async function leftDuringRead(frames = 1): Promise<StandInShell> {
+  const shell = await leavesDuringRead(frames);
   await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
   await screen.findByText('first page of Side Project');
   return shell;
@@ -109,22 +117,54 @@ test('workspaces_012_a_read_of_the_workspace_that_the_person_left_changes_nothin
   expect(screen.getByText('first page of Northwind')).toBeDefined();
 });
 
-test('workspaces_018_what_waited_for_a_read_of_the_workspace_as_the_person_left_it_learns_that_it_went_once_the_next_shows', async () => {
-  const shell = await asked(LEAVING);
-  let shown: boolean | null = null;
-  const learns = readWorkspaceAgain(ACME.id).then((went) => {
-    shown = went && screen.queryByText('first page of Side Project') !== null;
-  });
-  await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(2));
-  await confirms(shell, LEAVING, ENDED);
+test('workspaces_012_a_read_of_the_workspace_that_the_person_left_changes_nothing_of_it_where_it_opens_anew', async () => {
+  const shell = await leavesDuringRead();
+  const anew = { ...acmeAs('member'), name: 'Acme anew' };
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(anew)));
+  await waitFor(() => expect(control().textContent).toContain('Acme anew'));
 
-  await act(async () => shell.answerWaiting(BY_ID, GONE));
+  await act(async () => shell.answerWaiting(BY_ID, versionOf(2, 'admin', { name: 'Acme of old' })));
 
   await settled();
-  expect(shown).toBeNull();
-  shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT));
-  await act(() => learns);
-  expect(shown).toBe(true);
+  expect(control().textContent).toContain('Acme anew');
+});
+
+test('workspaces_013_a_frame_that_came_before_the_person_left_the_workspace_has_the_next_read_no_more', async () => {
+  const shell = await leftDuringRead(2);
+
+  await act(async () => shell.answerWaiting(BY_ID, INTERNAL_ERROR));
+
+  await settled();
+  expect(shell.requestsOf(BY_ID)).toHaveLength(2);
+  expect(screen.getByText('first page of Side Project')).toBeDefined();
+});
+
+test('workspaces_018_what_waited_for_a_read_of_the_workspace_as_the_person_left_it_learns_that_it_went_once_the_next_shows', async () => {
+  // What waits for the read under way, and what waits for the one after it, which then never begins.
+  for (const isOfTheNext of [false, true]) {
+    const shell = await asked(LEAVING);
+    if (isOfTheNext) {
+      await act(() => shell.frame(streamClosed('access_changed')));
+    }
+    let shown: boolean | null = null;
+    const learns = readWorkspaceAgain(ACME.id).then((went) => {
+      shown = went && screen.queryByText('first page of Side Project') !== null;
+    });
+    await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(2));
+    await confirms(shell, LEAVING, ENDED);
+
+    if (!isOfTheNext) {
+      await act(async () => shell.answerWaiting(BY_ID, GONE));
+    }
+
+    await settled();
+    expect(shown).toBeNull();
+    shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT));
+    await act(() => learns);
+    expect(shown).toBe(true);
+    expect(shell.requestsOf(BY_ID)).toHaveLength(2);
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('workspaces_016_no_workspace_says_no_more_which_went_once_the_person_left_one_since', async () => {
