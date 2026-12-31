@@ -67,7 +67,11 @@ export async function closedFading(close: () => Promise<unknown>): Promise<() =>
   return () => act(async () => fade.resolve());
 }
 
-/** Does `does` with no frame drawn meanwhile, as where answers come faster than the webview draws, and then draws the frames that were asked for. */
+/**
+ * Does `does` with no frame drawn that is asked for meanwhile, as where answers come faster than the webview draws,
+ * and then draws those. One that was asked for before is drawn when it is due, also during `does`: a test whose
+ * arrangement asks for one, as React Aria does where the focus moves in a dialog, waits for it first ({@link aFrameDrawn}).
+ */
 export async function withNoFrameDrawn(does: () => Promise<unknown>): Promise<void> {
   const asked: FrameRequestCallback[] = [];
   const frames = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) => asked.push(frame));
