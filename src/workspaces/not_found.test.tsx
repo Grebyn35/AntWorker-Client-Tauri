@@ -12,6 +12,7 @@ import {
   expectAnAskAboutAnotherWorkspaceToWaitForNoReadOfThePersonsWorkspaces,
   expectAnAskAboutTheWorkspaceThatWentOnceTheReadAfterItFailedToComeBackAtOnce,
   expectAnAskAboutTheWorkspaceThatWentToWaitForTheRead,
+  expectAnAskAboutTheWorkspaceThatWentToWaitForTheReadThatOpensNothing,
   expectTheOpenWorkspaceToBeTheOneThatTheRequestNamesWhateverTheCaseOfTheIdsLetters,
   expectTheRefusalBackAtOnceOnceTheAreaStoppedBeingDrawnAfterAcmeWent,
   expectTheRefusalBackAtOnceWhileTheFirstReadIsUnderWay,
@@ -79,6 +80,10 @@ test('workspaces_020_an_ask_while_a_read_is_under_way_waits_for_the_read_that_be
 
 test('workspaces_018_an_ask_of_not_found_about_the_workspace_that_went_while_the_persons_workspaces_are_read_waits_for_that_read', async () => {
   await expectAnAskAboutTheWorkspaceThatWentToWaitForTheRead(GONE);
+});
+
+test('workspaces_018_an_ask_of_not_found_about_the_workspace_that_went_waits_for_that_read_also_once_the_switcher_opened_another', async () => {
+  await expectAnAskAboutTheWorkspaceThatWentToWaitForTheReadThatOpensNothing(GONE);
 });
 
 test('workspaces_018_the_workspace_that_went_is_the_one_that_an_ask_of_not_found_names_whatever_the_case_of_the_ids_letters', async () => {

@@ -52,7 +52,9 @@ impl Module {
     fn of_files_named(tokens: &[Token]) -> Self {
         let mut module = Self::default();
         for (at, specifier) in taken_whole(tokens) {
-            match taken_later(&tokens[..at]) {
+            // What is called on the import, as its `then`, may read any name of the file.
+            let ends = !tokens.get(at + 4).is_some_and(|after| after.is_punct('.'));
+            match taken_later(&tokens[..at]).filter(|_| ends) {
                 Some(names) => module.takes.extend(
                     names
                         .into_iter()
@@ -163,8 +165,8 @@ fn led_to(path: &str, specifier: &str, paths: &HashSet<&str>) -> Option<String> 
 ///   names of [`BEFORE_A_KIND`] stand between, and each of an `export { ... }`, with `from` after
 ///   it or not, by the name after its `as` where it has one;
 /// - a name that it takes: each of an `import { ... } from` or an `export { ... } from`, by the
-///   name before its `as`, also after `type`, and each of a `{ ... } = await import(`, by the name before its `:`
-///   ([`taken_later`]), and each that the file exports of an `import * as` and of another `import(`.
+///   name before its `as`, also after `type`, and each of a `{ ... } = await import(` on which nothing is called,
+///   by the name before its `:` ([`taken_later`]), and each that the file exports of an `import * as` and of another `import(`.
 ///
 /// It reads the `export` and the `import` that start a line outside each pair of brackets: a member
 /// may be named so. Adds a failure for each `export` of another form, such as `export *` or `export default`, and for

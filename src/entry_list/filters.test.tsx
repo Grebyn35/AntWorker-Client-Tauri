@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act, useState } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { expectDisabled, focusComesBackTo } from '../../tests/window/controls';
-import { draw, settled } from '../../tests/window/draw';
+import { draw, settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   answers,
   asked,
@@ -174,6 +174,7 @@ test('entry_list_006_the_popover_lists_each_action_that_the_area_offers_under_a_
   ]);
   for (const [words, found] of [
     ['WRONG', ['A wrong passwordsign_in.failed']],
+    ['signed', ['Signed insession.created']],
     [' session ', ['Signed insession.created']],
     [
       'ed',
@@ -390,18 +391,29 @@ test('entry_list_009_a_year_is_whole_from_its_fourth_digit_on', async () => {
   expect(asked(shell)).toHaveLength(2);
 });
 
-test('entry_list_009_the_last_day_that_a_field_takes_asks_for_no_moment_after_it', async () => {
-  const shell = await betweenDays('US');
+test('entry_list_009_a_day_whose_end_is_past_the_year_9999_in_utc_asks_for_no_moment_after_it', async () => {
+  const zone = process.env.TZ;
+  try {
+    for (const [device, before, last] of [
+      ['UTC', { to: '9999-12-31T00:00:00.000Z' }, {}],
+      ['Europe/Stockholm', { to: '9999-12-30T23:00:00.000Z' }, { to: '9999-12-31T23:00:00.000Z' }],
+      ['America/New_York', { to: '9999-12-31T05:00:00.000Z' }, {}],
+    ] as const) {
+      process.env.TZ = device;
+      const shell = await betweenDays('US');
+      await types('To', '12309999');
+      expect(asked(shell).at(-1)).toEqual({ limit: 50, ...before });
 
-  await types('To', '12309999');
-  expect(asked(shell).at(-1)).toEqual({ limit: 50, to: '9999-12-31T00:00:00.000Z' });
+      act(() => segment('To', 'day').focus());
+      await userEvent.keyboard('31');
 
-  act(() => segment('To', 'day').focus());
-  await userEvent.keyboard('31');
-
-  // The day after it is of the year 10000, for which the contract's moments have no text.
-  expect(filter('Until Dec 31, 9999')).toBeDefined();
-  expect(asked(shell).at(-1)).toEqual({ limit: 50 });
+      expect(filter('Until Dec 31, 9999')).toBeDefined();
+      expect(asked(shell).at(-1)).toEqual({ limit: 50, ...last });
+      undrawAndRemoveStandInShell();
+    }
+  } finally {
+    process.env.TZ = zone;
+  }
 });
 
 test('entry_list_010_filters_that_nothing_matches_say_so_and_clear_filters_takes_each_away', async () => {

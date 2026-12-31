@@ -60,7 +60,7 @@ export function EntriesPage(props: EntriesPageProps) {
       <>
         <Title>{words.title}</Title>
         <div className="flex flex-wrap gap-2">
-          {['w-24', 'w-20', 'w-20'].slice(who === undefined ? 1 : 0).map((width, at) => (
+          {['w-24', 'w-20', 'w-20'].slice(who?.filter ? 0 : 1).map((width, at) => (
             <Skeleton key={String(at)} animationType="none" className={`h-8 rounded-pill ${width}`} />
           ))}
         </div>

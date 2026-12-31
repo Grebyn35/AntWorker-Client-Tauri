@@ -179,6 +179,27 @@ export async function expectAnAskAboutAnotherWorkspaceToWaitForNoReadOfThePerson
 }
 
 /**
+ * Fails unless the area's answer to `refusal` of a request of Acme, asked once Acme went and the switcher opened
+ * Side Project, waits for the read of the person's workspaces after Acme went, though it opens nothing any more,
+ * and ends the request as answered then (WORKSPACES-018, ADR-0080).
+ */
+export async function expectAnAskAboutTheWorkspaceThatWentToWaitForTheReadThatOpensNothing(
+  refusal: AskingRefusal,
+) {
+  const shell = await acmeWent();
+  await userEvent.click(screen.getByRole('button', { name: 'Open Side Project' }));
+  const { end, ending } = askAbout(shell, refusal);
+  await waitFor(() => expect(shell.requestsOf(MEMBERS)).toHaveLength(1));
+  await expectNotEndedYet(end);
+
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME)));
+  await act(() => ending);
+
+  expect(end.ended).toEqual(answeredOf(refusal));
+  expect(screen.getByText('open: Side Project')).toBeDefined();
+}
+
+/**
  * Fails unless the area's answer to `refusal` of a request of Acme, which names Acme's ID as
  * `named`, as the area holds it where none is given, asked while the person's workspaces are read
  * after Acme went, waits for that read, and ends the request as answered once it has ended, as the

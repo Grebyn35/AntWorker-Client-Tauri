@@ -27,6 +27,9 @@ const SYSTEMS: readonly (readonly [RegExp, string])[] = [
   [/\bLinux\b/, 'Linux'],
 ];
 
+/** What stands in the `User-Agent` of this app, and of each other that says so, before the name of its system. */
+const OF_AN_APP = ' (Desktop; ';
+
 /** The name that the first pattern of `known` that `agent` matches has, or `null` where it matches none. */
 function named(known: readonly (readonly [RegExp, string])[], agent: string): string | null {
   return known.find(([pattern]) => pattern.test(agent))?.[1] ?? null;
@@ -39,7 +42,8 @@ function named(known: readonly (readonly [RegExp, string])[], agent: string): st
  */
 export function clientOf({ ip, user_agent: agent }: EntryClient): string {
   const program = agent === null ? null : named(PROGRAMS, agent);
-  const system = agent === null ? null : named(SYSTEMS, agent);
+  // An app's stands in its comment alone: its product's name may hold the word of another.
+  const system = agent === null ? null : named(SYSTEMS, agent.slice(Math.max(agent.indexOf(OF_AN_APP), 0)));
   if (program !== null && system !== null) {
     return say.beside(ip, say.onSystem(program, system));
   }

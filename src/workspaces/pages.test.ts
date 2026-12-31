@@ -86,7 +86,10 @@ const entries = (): (string | null)[] => {
 };
 
 /** The words of the first entry of the sidebar. */
-const firstEntry = (): string | null | undefined => document.querySelector('nav button')?.textContent;
+const firstEntry = (): string | null | undefined => {
+  const [first] = screen.getAllByRole('navigation');
+  return first && within(first).getAllByRole('button')[0]?.textContent;
+};
 
 /** Opens the page of the entry `name`. */
 async function opensPage(name: string): Promise<void> {

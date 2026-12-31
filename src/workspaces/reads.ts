@@ -3,8 +3,8 @@
 // (WORKSPACES-001), after the open one went (WORKSPACES-015), and while the person is in none
 // (WORKSPACES-017), and the reads of the open workspace again by its ID, where a frame says that it
 // changed, a refusal of a permission or of the workspace asks, or the page Settings does (WORKSPACES-012 to
-// WORKSPACES-014, WORKSPACES-020, WORKSPACES-026), one of each at a time, with what each answer that waits
-// for them is told (WORKSPACES-018, WORKSPACES-023, ADR-0054 to ADR-0056). What the person's own changes of
+// WORKSPACES-014, WORKSPACES-020, WORKSPACES-026), one of each that counts at a time, with what each answer that waits
+// for them is told (WORKSPACES-018, WORKSPACES-023, ADR-0054 to ADR-0056, ADR-0080). What the person's own changes of
 // the open workspace do to it, and their leaving or deleting it, is held here too (WORKSPACES-027,
 // WORKSPACES-039).
 
@@ -40,8 +40,8 @@ interface Draws {
 
 /** A read of the person's workspaces that is under way. */
 interface Listing {
-  /** The workspace that went before it, after which it opens the next, or `null` where none did. */
-  readonly went: OpenWorkspace | null;
+  /** The ID of the workspace that went before it, after which it opens the next, or `null` where none did. */
+  readonly after: string | null;
   /** The answers that wait until it has ended. */
   readonly going: Waiting[];
 }
@@ -116,6 +116,8 @@ export class Reads {
       return;
     }
     this.listing = null;
+    // Nothing is held of the one that went before another opened (ARCH-13).
+    this.went = null;
     this.openings += 1;
     keep(workspace.id);
     this.hold(opens(workspace), false);
@@ -225,7 +227,7 @@ export class Reads {
     const open = this.openOne();
     if (open !== null && sameWorkspace(open.id, id)) {
       // What waits for a read of it that is under way learns that it went too, whatever that read answers.
-      const { answering } = this;
+      const answering = ofWorkspace(this.answering, id);
       this.answering = [];
       this.goes(open, answering);
     }
@@ -250,7 +252,7 @@ export class Reads {
 
   /** The last of the reads of the person's workspaces under way that was sent after the workspace `id` went, where one was. */
   private listingAfter(id: string): Listing | undefined {
-    return [...this.listings].reverse().find(({ went }) => went !== null && sameWorkspace(went.id, id));
+    return [...this.listings].reverse().find(({ after }) => after !== null && sameWorkspace(after, id));
   }
 
   /** The open workspace, where the area is drawn, holds one, and reads no workspaces of the person's to open one in its place. */
@@ -266,7 +268,7 @@ export class Reads {
 
   /**
    * Reads the open workspace again where it is the one of the ID `id`, which a frame may have
-   * changed, or holds the ID until the read of the person's workspaces that opens one ends.
+   * changed, or holds the ID until a workspace opens (ADR-0080).
    */
   private workspaceChanged(id: string): void {
     if (this.listing !== null) {
@@ -281,8 +283,8 @@ export class Reads {
 
   /**
    * Reads the open workspace again, or the person's workspaces where they are in none, where a
-   * frame says that the replay was cut short or that their access changed, or holds the frame until
-   * the read of the person's workspaces ends.
+   * frame says that the replay was cut short or that their access changed, or holds the frame until the read of
+   * the person's workspaces ends, or the switcher opens a workspace before then.
    */
   private accessChanged(): void {
     if (this.listing !== null) {
@@ -296,7 +298,7 @@ export class Reads {
     }
   }
 
-  /** Reads the person's workspaces where they are in none, as a frame `membership.created` asks, or holds it until their read ends. */
+  /** Reads the person's workspaces where they are in none, as a frame `membership.created` asks, or holds it as {@link accessChanged} does. */
   private joinedOne(): void {
     if (this.listing !== null) {
       this.joined = true;
@@ -332,7 +334,7 @@ export class Reads {
    * (WORKSPACES-001, WORKSPACES-015, WORKSPACES-017), for which the answers `going` wait.
    */
   private readWorkspaces(waits: boolean, going: Waiting[] = []): void {
-    const listing: Listing = { went: this.went, going };
+    const listing: Listing = { after: this.went?.id ?? null, going };
     this.listing = listing;
     this.listings.add(listing);
     if (waits) {

@@ -44,6 +44,7 @@ fn code_13_each_name_of_a_file_that_another_takes_whole_passes() {
         "test('a', async () => {\n  const { one, Two: other } = await import('./a');\n});\n",
         "test('a', async () => {\n  const { one = {}, Two: { three } } = await import('./a');\n});\n",
         "test('a', async () => {\n  const { one, ...others } = await import('./a');\n});\n",
+        "test('a', async () => {\n  const { sum } = await import('./a').then((a) => ({ sum: a.one }));\n});\n",
     ] {
         let tree = Tree::empty();
         tree.write(

@@ -46,6 +46,7 @@ import {
   MIA,
   membersPage,
   membersRead,
+  NORTHWIND,
   SIDE_PROJECT,
   workspacesRead,
 } from '../../tests/window/workspaces';
@@ -124,7 +125,7 @@ test('workspaces_039_the_next_workspace_opens_with_one_toast_that_says_what_was_
     ]);
     expect(shell.requestsOf(LIST)).toEqual([LIST_READ, LIST_READ]);
     expectWorking(dialogs(ending.asks, ending.name), true);
-    expect(control().textContent).toContain('Acme');
+    expect(screen.queryByText('first page of Side Project')).toBeNull();
     await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
     expect(await screen.findByText('first page of Side Project')).toBeDefined();
     expect(toastOf(ending.done)).toBeDefined();
@@ -202,6 +203,18 @@ test('workspaces_039_another_workspace_that_opened_meanwhile_stays_open', async 
   expect(toastOf('You left Acme')).toBeDefined();
   expect(screen.getByText('first page of Side Project')).toBeDefined();
   expect(shell.requestsOf(LIST)).toHaveLength(1);
+});
+
+test('workspaces_039_a_workspace_that_the_switcher_opens_before_the_next_does_stays_and_the_toast_shows_then', async () => {
+  const shell = await asked(LEAVING);
+  await confirms(shell, LEAVING, ENDED);
+  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
+  await opensAnother();
+
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(NORTHWIND)));
+
+  expect(toastOf(LEAVING.done)).toBeDefined();
+  expect(screen.getByText('first page of Side Project')).toBeDefined();
 });
 
 test('workspaces_039_the_toast_goes_as_the_session_ends', async () => {

@@ -1,7 +1,8 @@
 //! What the app tests share (TEST-07): the built app and where it keeps its log, the processes that
 //! run a program, the app as `just dev` runs it, the driver that reads and presses in its window,
-//! Sign in, a provider that a person signs in through with their browser, the window's frame and the pages Files, Profile, Security, Devices and Your files in that window, the app in each theme
-//! that its device store can keep, the display that it opens the window on, and the desktop whose setting of
+//! Sign in, a provider that a person signs in through with their browser, the window's frame and the
+//! pages Files, Settings and Audit log of a workspace, Profile, Security, Devices and Your
+//! files in that window, the app in each theme that its device store can keep, the display that it opens the window on, and the desktop whose setting of
 //! light or dark it reads.
 
 mod app;

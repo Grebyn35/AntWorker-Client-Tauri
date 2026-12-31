@@ -101,7 +101,8 @@ test('workspaces_033_the_file_that_the_person_chose_is_uploaded_against_the_vers
 });
 
 test('workspaces_033_the_upload_names_the_version_that_the_area_holds_once_the_file_is_chosen_or_none_was', async () => {
-  const shell = await settingsShown({ reads: [versionOf(1), versionOf(2)] });
+  // The newer version has another name than the one of the press.
+  const shell = await settingsShown({ reads: [versionOf(1), versionOf(2, 'owner', { name: 'Acme Ltd' })] });
   const picked = [deferred<typeof LOGO | null>(), deferred<typeof LOGO | null>()] as const;
   let opened = 0;
   shell.answer('choose_file', () => picked[opened++]?.promise);
@@ -130,6 +131,27 @@ test('workspaces_033_an_upload_goes_on_while_the_person_looks_at_another_page', 
   expectWorking(button('Upload picture'), true);
   await act(async () => shell.answerWaiting(SET_PICTURE, versionOf(2)));
   expectWorking(button('Upload picture'), false);
+});
+
+test('workspaces_033_the_choice_of_a_file_and_a_removal_go_on_while_the_person_looks_at_another_page', async () => {
+  const shell = await settingsShown({ reads: [WITH_PICTURE] });
+  const picked = deferred<typeof LOGO | null>();
+  shell.answer('choose_file', () => picked.promise);
+  shell.replies(REMOVE_PICTURE, { kind: 'waits' });
+  for (const [name, other, ends] of [
+    ['Upload picture', 'Remove', async () => act(async () => picked.resolve(null))],
+    ['Remove', 'Upload picture', () => answersEnded(shell, REMOVE_PICTURE)],
+  ] as const) {
+    await presses(name);
+
+    await leavesThePage(true);
+
+    expectWorking(button(name), true);
+    expectDisabled(button(other), true);
+    await ends();
+    expectWorking(button('Upload picture'), false);
+    expectDisabled(button('Upload picture'), false);
+  }
 });
 
 test('workspaces_034_a_file_at_fault_has_its_line_until_the_next_press_also_past_another_page', async () => {

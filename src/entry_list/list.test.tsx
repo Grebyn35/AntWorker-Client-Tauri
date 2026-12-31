@@ -106,6 +106,7 @@ test('entry_list_002_the_client_reads_as_its_address_and_the_program_and_the_sys
     ['Acme-Notes/1.4.2 (Desktop; Windows)', ' · Desktop app, Windows'],
     ['Acme/1.4.2 (Desktop; macOS)', ' · Desktop app, macOS'],
     ['Acme/1.4.2 (Desktop; Linux)', ' · Desktop app, Linux'],
+    ['Windows-Planner/1.4.2 (Desktop; macOS)', ' · Desktop app, macOS'],
     ['Acme/1.4.2 (Windows)', ' · Windows'],
     ['Desktop/1.4.2 (Linux)', ' · Linux'],
     ['Firefox/133.0', ' · Firefox'],

@@ -136,7 +136,8 @@ test('entry_list_012_a_field_that_is_a_number_or_a_truth_shows_as_the_api_gave_i
 });
 
 test('entry_list_012_an_entry_shows_no_line_of_what_it_lacks', async () => {
-  // The copy of the contract documents a provider that is a text: neither `null` nor an object.
+  // The copy of the contract documents a provider that is a text, neither `null` nor an object, and no version
+  // of this action.
   for (const details of [{}, { provider: null }, { provider: { key: 'github' } }, { version: '1' }]) {
     await opened(entry(0, { details, client: null, trace_id: null }));
 

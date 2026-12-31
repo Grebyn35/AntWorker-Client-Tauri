@@ -137,6 +137,25 @@ test('workspaces_052_a_person_who_may_not_read_the_members_sees_no_name_and_no_f
   expect(filter('All actions')).toBeDefined();
 });
 
+test('entry_list_004_a_bar_stands_in_the_place_of_each_filter_that_comes_and_of_none_that_the_person_may_not_use', async () => {
+  for (const [permissions, count] of [
+    [['workspace.read', 'audit.read'], 2],
+    [['workspace.read', 'audit.read', 'members.read'], 3],
+  ] as const) {
+    const shell = await logDrawnFor(
+      { workspace: { ...ACME, permissions: [...permissions] } },
+      { kind: 'waits' },
+    );
+
+    const bars = document.querySelectorAll('.h-8.skeleton').length;
+
+    await act(async () => shell.answerWaiting(LOG, logRead(entry(0))));
+    const filters = screen.getAllByRole('button').filter((button) => button.getAttribute('aria-haspopup'));
+    expect([bars, filters.length]).toEqual([count, count]);
+    undrawAndRemoveStandInShell();
+  }
+});
+
 test('workspaces_053_the_sentence_of_each_action_names_its_role_and_whom_it_was_done_to', async () => {
   const change = { from: 'member', to: 'admin' };
   const said: [Partial<LoggedEntry>, string][] = [

@@ -206,8 +206,9 @@ export async function presses(name: string): Promise<void> {
 /** The field of the workspace's name, on the page or in the dialog that creates one. */
 export const nameField = (): HTMLInputElement => labeledInput('Workspace name');
 
-/** The workspace's control of the workspace that is open, by its class, whatever its name. */
-export const control = (): HTMLElement => document.querySelector('.sidebar__workspace') as HTMLElement;
+/** The workspace's control, whichever workspace is open, or none, which React Aria hides from a screen reader while a dialog is open. */
+export const control = (): HTMLElement =>
+  screen.getByRole('button', { name: /, switch workspace$|^No workspace$/, hidden: true });
 
 /** Opens another page, also while a dialog stands over it, and, where `back` holds, the page Settings again. */
 export async function leavesThePage(back = false): Promise<void> {

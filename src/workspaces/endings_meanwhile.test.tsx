@@ -167,7 +167,7 @@ test('workspaces_040_a_failure_shows_in_the_confirmation_which_stays', async () 
     const line = await within(dialog(ending.asks)).findByRole('alert');
     expect(line.textContent?.startsWith(`${ending.failed}. Try again, or quote reference`)).toBe(true);
     expectWorking(dialogs(ending.asks, ending.name), false);
-    expect(control().textContent).toContain('Acme');
+    expect(shell.requestsOf(LIST)).toHaveLength(1);
     undrawAndRemoveStandInShell();
   }
 });
