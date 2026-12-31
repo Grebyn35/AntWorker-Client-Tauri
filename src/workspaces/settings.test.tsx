@@ -274,6 +274,18 @@ test('workspaces_028_a_section_goes_by_the_permission_that_it_takes_and_not_by_t
   expect(screen.queryByRole('textbox')).toBeNull();
 });
 
+test('workspaces_028_handing_over_and_deleting_each_take_a_permission_of_their_own', async () => {
+  for (const [permission, name] of [
+    ['workspace.transfer', 'Ownership'],
+    ['workspace.delete', 'Delete workspace'],
+  ] as const) {
+    await settingsShown({ reads: [versionOf(1, 'owner', { permissions: ['workspace.read', permission] })] });
+
+    expect(sections()).toEqual(['Name', name]);
+    undrawAndRemoveStandInShell();
+  }
+});
+
 test('workspaces_028_whoever_may_do_all_of_it_sees_each_section_in_its_order', async () => {
   // No role of the contract's gives both the leaving and the transfer, and the page reads the permissions alone.
   const permissions = [...acmeAs('owner').permissions, 'workspace.leave'];

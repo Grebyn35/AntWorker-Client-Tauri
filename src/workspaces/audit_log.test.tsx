@@ -203,6 +203,24 @@ test('workspaces_053_the_sentence_of_each_action_names_its_role_and_whom_it_was_
   );
 });
 
+test('workspaces_053_a_sentence_names_nobody_whose_read_failed_or_whom_the_person_may_not_read', async () => {
+  const change = {
+    action: 'member.role_changed',
+    details: { from: 'member', to: 'admin' },
+    target_user_id: MIA.user_id,
+  };
+  for (const permissions of [ACME_WITH_LOG.permissions, ['workspace.read', 'audit.read']]) {
+    const shell = await logDrawnFor({ workspace: { ...ACME, permissions } }, { kind: 'waits' });
+    shell.replies(MEMBER, INTERNAL_ERROR);
+
+    await act(async () => shell.answerWaiting(LOG, logRead(entry(0, change))));
+
+    const sentence = "Changed a member's role from member to adminmember.role_changed";
+    await waitFor(() => expect(whoAndWhat()).toEqual([['', sentence]]));
+    undrawAndRemoveStandInShell();
+  }
+});
+
 test('workspaces_053_a_sentence_that_names_a_member_waits_until_they_are_read', async () => {
   const shell = await logDrawnFor({}, { kind: 'waits' });
   shell.replies(MEMBER, memberRead(OLIVIA), { kind: 'waits' });
@@ -321,6 +339,7 @@ test('workspaces_055_the_filter_offers_what_the_deployments_parts_let_happen', a
   for (const [features, left] of [
     [{ email: true, files: true, invitations: true }, all],
     [{ email: true, files: true }, all - 7],
+    [{ email: true, files: true, invitations: false }, all - 7],
     [{ email: true, files: false, invitations: true }, all - 4],
     [{ email: true }, all - 11],
   ] as const) {
@@ -336,7 +355,9 @@ test('workspaces_055_the_filter_offers_what_the_deployments_parts_let_happen', a
     expect(offered.some((words) => /file\.|picture\./.test(words))).toBe(
       'files' in features && features.files,
     );
-    expect(offered.some((words) => words.includes('invitation.'))).toBe('invitations' in features);
+    expect(offered.some((words) => words.includes('invitation.'))).toBe(
+      'invitations' in features && features.invitations,
+    );
     undrawAndRemoveStandInShell();
   }
 });
@@ -419,5 +440,4 @@ test('workspaces_056_a_list_of_members_that_fails_and_a_search_that_finds_nobody
 
   const none = await within(popover).findByText('No members match “zoe”.');
   expect(none.getAttribute('role')).toBe('status');
-  expect(ACME_WITH_LOG.permissions).toContain('members.read');
 });

@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
 import { failuresOfEachKind, TOO_MANY } from '../../tests/window/answers';
@@ -22,7 +23,7 @@ import {
   versionOf,
 } from '../../tests/window/settings';
 import type { Reply, StandInShell } from '../../tests/window/shell';
-import { NOTHING_CHANGED, refusal } from '../../tests/window/sign_in';
+import { refusal } from '../../tests/window/sign_in';
 import { expectToastOf } from '../../tests/window/toasts';
 import { picks, uploadsOf } from '../../tests/window/uploads';
 import { workspaceUpdated } from '../../tests/window/window_frame_reads';
@@ -154,6 +155,24 @@ test('workspaces_033_the_choice_of_a_file_and_a_removal_go_on_while_the_person_l
   }
 });
 
+test('workspaces_027_a_new_picture_and_a_removal_show_where_the_person_looks_at_another_page_by_then', async () => {
+  const shell = await uploads([{ kind: 'waits' }], [versionOf(1), { kind: 'waits' }]);
+  shell.replies(REMOVE_PICTURE, { kind: 'waits' });
+  await leavesThePage();
+
+  await act(async () =>
+    shell.answerWaiting(SET_PICTURE, versionOf(2, 'owner', { picture_url: picturePath(2) })),
+  );
+
+  await waitFor(() => expect(pictureShownIn(control())).toMatch(/^blob:/));
+  expect(shell.requestsOf(BY_ID)).toHaveLength(2);
+  await userEvent.click(screen.getByText('Back to Settings'));
+  await presses('Remove');
+  await leavesThePage();
+  await answersEnded(shell, REMOVE_PICTURE);
+  expect(control().querySelector('img')).toBeNull();
+});
+
 test('workspaces_034_a_file_at_fault_has_its_line_until_the_next_press_also_past_another_page', async () => {
   for (const [refused, says] of [
     [refusal(413, 'request.payload_too_large'), 'That image is larger than 1 MiB. Choose a smaller one.'],
@@ -271,9 +290,10 @@ test('workspaces_036_too_many_tries_have_the_button_wait_with_a_line_and_say_so_
   await presses('Remove');
   await leavesThePage();
 
-  await act(async () => shell.answerWaiting(REMOVE_PICTURE, refusal(500, 'request.internal_error')));
+  await act(async () => shell.answerWaiting(REMOVE_PICTURE, TOO_MANY));
 
-  expect(within(toastOf(COULDNT_REMOVE)).getByText(NOTHING_CHANGED)).toBeDefined();
+  const says = 'Too many tries. You can try again in 12 minutes.';
+  expect(within(toastOf(COULDNT_REMOVE)).getByText(says)).toBeDefined();
 });
 
 test('workspaces_033_an_upload_that_ends_once_another_workspace_is_open_changes_nothing_of_that_one', async () => {

@@ -107,6 +107,12 @@ test('entry_list_002_the_client_reads_as_its_address_and_the_program_and_the_sys
     ['Acme/1.4.2 (Desktop; macOS)', ' · Desktop app, macOS'],
     ['Acme/1.4.2 (Desktop; Linux)', ' · Desktop app, Linux'],
     ['Windows-Planner/1.4.2 (Desktop; macOS)', ' · Desktop app, macOS'],
+    ['Acme-Edge/1.4.2 (Desktop; macOS)', ' · Desktop app, macOS'],
+    [`${windows} Chrome/64.0.3282.140 Safari/537.36 Edge/18.19045`, ' · Edge, Windows'],
+    [
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1',
+      ' · Safari, iOS',
+    ],
     ['Acme/1.4.2 (Windows)', ' · Windows'],
     ['Desktop/1.4.2 (Linux)', ' · Linux'],
     ['Firefox/133.0', ' · Firefox'],
@@ -117,7 +123,7 @@ test('entry_list_002_the_client_reads_as_its_address_and_the_program_and_the_sys
     entry(at, { client: { ip: '203.0.113.7', user_agent: userAgent } }),
   );
 
-  await logShown([logRead(...entries, entry(20, { client: null }))]);
+  await logShown([logRead(...entries, entry(clients.length, { client: null }))]);
 
   const shown = wordsOfRows().map((row) => row[2]);
   expect(shown).toEqual([...clients.map(([, client]) => `203.0.113.7${client}`), '']);

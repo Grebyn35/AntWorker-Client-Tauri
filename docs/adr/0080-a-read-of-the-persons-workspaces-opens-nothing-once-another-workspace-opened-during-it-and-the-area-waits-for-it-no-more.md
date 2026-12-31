@@ -19,7 +19,7 @@ The other designs:
 
 ## Consequences
 
-- WORKSPACES-013, WORKSPACES-015, WORKSPACES-017 and WORKSPACES-018 state it. `Reads`, in `src/workspaces/reads.ts`, holds of each read of the person's workspaces which workspace went before it, and what waits for it.
+- WORKSPACES-013, WORKSPACES-015, WORKSPACES-017 and WORKSPACES-018 state it, and ARCH-13 has it beside the read again of a list. `Reads`, in `src/workspaces/reads.ts`, holds of each read of the person's workspaces which workspace went before it, and what waits for it.
 - Two reads of the person's workspaces can be under way, and the API answers both.
 
 ## Status

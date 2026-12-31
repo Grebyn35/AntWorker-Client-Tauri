@@ -28,6 +28,7 @@ import {
   isGone,
   LEAVE,
   leavesThePage,
+  nameField,
   opensAnother,
   presses,
   readOf,
@@ -281,6 +282,34 @@ test('workspaces_040_where_the_window_waits_for_try_again_as_the_request_fails_t
   const toast = toastOf("Couldn't leave the workspace");
   expect(within(toast).getByText(NOTHING_CHANGED)).toBeDefined();
   expect(screen.queryByText(WENT)).toBeNull();
+});
+
+test('workspaces_040_where_the_read_after_it_failed_first_what_try_again_opens_says_it', async () => {
+  for (const [next, says] of [
+    [workspacesRead(SIDE_PROJECT), WENT],
+    [workspacesRead(), `${WENT}.`],
+  ] as const) {
+    const shell = await goesMeanwhile({ kind: 'no_answer' }, next);
+    await screen.findByText('failed');
+
+    await act(async () => shell.answerWaiting(LEAVE, { kind: 'answered', code: 'request.not_found' }));
+
+    await expectNoToast();
+    await presses('Read again');
+    expect(await screen.findByText(says)).toBeDefined();
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('workspaces_039_where_the_workspace_that_the_person_left_opens_again_the_pages_first_control_has_the_focus', async () => {
+  const shell = await asked(LEAVING, workspacesRead(acmeAs('admin'), SIDE_PROJECT));
+
+  await confirms(shell, LEAVING, ENDED);
+
+  await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(2));
+  expect(toastOf(LEAVING.done)).toBeDefined();
+  await act(async () => shell.answerWaiting(BY_ID, versionOf(2, 'admin')));
+  await waitFor(() => expect(document.activeElement).toBe(nameField()));
 });
 
 test('workspaces_040_nothing_is_said_of_a_workspace_that_is_open_again_as_the_request_ends_nor_where_none_is', async () => {

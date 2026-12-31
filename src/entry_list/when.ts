@@ -41,10 +41,7 @@ export interface Moments {
 
 /** The first moment of the day that is `days` after the day `month` `day` of `year`, in the device's time zone. */
 function startOf(year: number, month: number, day: number, days: number): Date {
-  // Set by its parts, since the constructor reads a year under 100 as one of the 20th century.
-  const at = new Date(2000, 0, 1);
-  at.setFullYear(year, month - 1, day + days);
-  return at;
+  return new Date(year, month - 1, day + days);
 }
 
 /**

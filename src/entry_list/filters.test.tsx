@@ -356,7 +356,8 @@ test('entry_list_009_two_days_ask_from_the_first_moment_of_the_one_to_that_of_th
   expect(asked(shell).slice(1)).toEqual([{ limit: 50, from: startOf(11, 1) }]);
   expect(filter('From Nov 1, 2026')).toBeDefined();
   await types('To', '11302026');
-  expect(asked(shell).at(-1)).toEqual({ limit: 50, from: startOf(11, 1), to: startOf(12, 1) });
+  // Nor did those of the second day.
+  expect(asked(shell).slice(2)).toEqual([{ limit: 50, from: startOf(11, 1), to: startOf(12, 1) }]);
   expect(filter('Nov 1, 2026 – Nov 30, 2026')).toBeDefined();
   act(() => segment('From', 'year').focus());
   await userEvent.keyboard('{Backspace}{Backspace}{Backspace}{Backspace}');

@@ -92,6 +92,25 @@ test('entry_list_011_the_lines_fold_up_before_they_go_and_a_press_meanwhile_open
   vi.useRealTimers();
 });
 
+test('entry_list_011_the_lines_of_two_entries_that_fold_up_at_once_each_go', async () => {
+  const person = personWithClock();
+  await logShown([logRead(entry(0), entry(1))]);
+  const press = (at: number): Promise<void> => person.click(arrows()[at] as HTMLElement);
+  await press(0);
+  await press(1);
+
+  await press(0);
+  moveClock(100);
+  await press(1);
+
+  expect(held()).toHaveLength(2);
+  moveClock(160);
+  expect(held()).toHaveLength(1);
+  moveClock(100);
+  expect(held()).toHaveLength(0);
+  vi.useRealTimers();
+});
+
 test('entry_list_011_the_tooltip_says_what_a_press_does', async () => {
   await logShown([logRead(entry(0))]);
 

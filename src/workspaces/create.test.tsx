@@ -6,7 +6,7 @@ import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
 import { expectDisabled, expectWaiting, expectWorking, waitLine } from '../../tests/window/controls';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { SECOND } from '../../tests/window/list';
-import { expectInOrder, expectRightUnder } from '../../tests/window/page';
+import { expectInOrder, expectRightUnder, toastOf } from '../../tests/window/page';
 import {
   acmeLeft,
   BY_ID,
@@ -21,7 +21,7 @@ import {
   WITH_ALL,
 } from '../../tests/window/settings';
 import type { Reply, StandInShell } from '../../tests/window/shell';
-import { fieldErrors, labeledInput } from '../../tests/window/sign_in';
+import { fieldErrors, labeledInput, NOTHING_CHANGED } from '../../tests/window/sign_in';
 import { capabilitiesReadAgain, read } from '../../tests/window/start';
 import { membershipCreated, workspaceRead } from '../../tests/window/window_frame_reads';
 import { kept, LIST } from '../../tests/window/workspace_again';
@@ -128,6 +128,22 @@ test('workspaces_046_the_dialog_goes_where_the_deployment_lets_nobody_create_one
     expect(shell.requestsOf(CREATE)).toEqual([]);
     undrawAndRemoveStandInShell();
   }
+});
+
+test('workspaces_049_a_failure_that_comes_once_the_dialog_went_with_what_the_deployment_offers_shows_a_toast', async () => {
+  const shell = await opensTheDialog(true, 'Northwind', { kind: 'waits' });
+  await userEvent.keyboard('{Enter}');
+  shell.replies(
+    'GET /v1/capabilities',
+    read({ ...WITH_ALL, features: { ...WITH_ALL.features, workspace_creation: false } }),
+  );
+  await capabilitiesReadAgain(shell);
+  await isGone(TITLE);
+
+  await act(async () => shell.answerWaiting(CREATE, INTERNAL_ERROR));
+
+  const toast = toastOf("Couldn't create the workspace");
+  expect(within(toast).getByText(NOTHING_CHANGED)).toBeDefined();
 });
 
 test('workspaces_047_the_dialog_starts_anew_and_gives_the_focus_back_to_what_opened_it', async () => {

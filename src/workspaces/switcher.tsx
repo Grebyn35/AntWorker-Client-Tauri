@@ -68,7 +68,7 @@ function mayChange(frame: Frame, id: string): boolean {
   return !('workspace_id' in frame.data) || sameWorkspace(frame.data.workspace_id, id);
 }
 
-/** What the switcher takes: the open workspace, or `null`, what opens another, and what closes it. */
+/** What the switcher takes: the open workspace, or `null`, what opens another, what closes it, and what creates one, where the deployment lets the person. */
 interface SwitcherProps {
   readonly open: OpenWorkspace | null;
   /**
@@ -146,8 +146,8 @@ function Rows({ rows, added, addedRow, open, onOpen, close }: RowsProps) {
 
 /**
  * What the switcher's dialog holds: the search field, whose focus it starts with, the label
- * `Workspaces`, with `Searching` while the list searches, and the list's place, with its
- * foot. It reads the list's first page as it is drawn, each time the switcher opens
+ * `Workspaces`, with `Searching` while the list searches, the list's place, with its foot, and, where
+ * `onCreate` is given, the button that creates a workspace (WORKSPACES-046). It reads the list's first page as it is drawn, each time the switcher opens
  * (WORKSPACES-004), and again where a frame may have changed the person's workspaces
  * (WORKSPACES-019).
  */
