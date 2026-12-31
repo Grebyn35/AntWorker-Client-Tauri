@@ -65,6 +65,10 @@
   .search-field__input::-webkit-search-decoration {
     -webkit-appearance: none;
   }
+  /* WebKitGTK draws the first of the two as an icon of its own whatever its appearance is. */
+  .search-field__input::-webkit-search-cancel-button {
+    display: none;
+  }
   .search-field__clear-button {
     margin-right: 4px;
     width: 24px;

@@ -71,6 +71,7 @@ ID 027 is retired.
 | COMPONENTS-052 | While a dialog, a confirmation, a menu or a popover that has closed still fades out, none of its controls takes a press, by the pointer, by Enter or by Space, and no form in it is sent, also by Enter in a field. Every other key does in it what it does while it is open, and a control outside it takes a press | UI-05, UI-10 | `components_052_` |
 | COMPONENTS-053 | A dialog of several steps shows one at a time. Where it moves to another, the one before stays for 140 milliseconds, in which it takes no press, as COMPONENTS-052 says of what fades out, and then the other takes its place, drawn anew. While the system's setting that reduces motion is on, the other takes its place at once | UI-05, UI-09 | `components_053_` |
 | COMPONENTS-054 | A text field's box says, by its attribute `autocomplete`, what of the person's own the screen says that the field takes: `name`, `email`, `current-password`, `new-password` or `one-time-code`, and has no such attribute where the screen says that it takes none | UI-14 | `components_054_` |
+| COMPONENTS-055 | A checkbox that is checked, and a radio that is chosen, keep the color that says so, the token `accent`, while the pointer is over them | UI-02, UI-11 | `components_055_` |
 
 ### The switch
 

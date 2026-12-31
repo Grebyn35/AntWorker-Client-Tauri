@@ -100,8 +100,13 @@
       background-color 140ms ease-out,
       transform 140ms var(--bui-ease);
   }
-  .checkbox:hover .checkbox__control,
-  .checkbox:has([data-slot="checkbox-content"][data-hovered="true"]) .checkbox__control {
+  /* The kit's rule, but for a box that is checked, whose color says that it is, and which the kit's draws as
+     one that isn't while the pointer is over it. */
+  .checkbox:where(:not([data-selected="true"], [data-indeterminate="true"])):hover .checkbox__control,
+  .checkbox:where(:not([data-selected="true"], [data-indeterminate="true"])):has(
+      [data-slot="checkbox-content"][data-hovered="true"]
+    )
+    .checkbox__control {
     border-color: oklch(0.773 0.016 251.194);
     background: oklch(0.966 0.003 228.784);
   }

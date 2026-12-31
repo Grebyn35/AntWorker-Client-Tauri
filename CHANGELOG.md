@@ -79,6 +79,7 @@ A prerelease has no section: what it holds stays under Unreleased until the fina
 - A page opens at its top, where it kept how far the page before was scrolled down.
 - A wait whose `Retry-After` leads past the last date that a clock holds shows a time, where its line said `in NaN days`.
 - With a page of the product's own, a person in no workspace sees No workspace.
+- A checkbox that is checked, and a radio that is chosen, keep their color while the pointer is over them, where they looked like ones that aren't. On Linux, a search field shows one button that clears it, where it showed two.
 - On Windows, the webview keeps what a person types into a field no more. It kept a name, an email address and an email's code in a file of the app's directory, and offered the first two to whoever opened the app next.
 
 ### Upgrade notes
