@@ -90,6 +90,8 @@ A window test draws the window's code on a stand-in for the shell, which answers
 | Reading that still bars show, that one part stands under or beside another, or that a state in the middle of a test passes the accessibility check | `page.ts` |
 | Time that passes | `clock.ts` |
 
+A test of the whole window picks the entries that it means among those of the sidebar's section, and doesn't say by a page's name which one stands first: a product has pages of its own beside them, as the copy of `just check-rename` has.
+
 As a test ends, the support takes away what the test drew, and fails it where the page breaks the accessibility check (UI-11). A behavior that takes the built app, such as what the webview does with a key, has an app test in `tests/app/app/project_notes/` (TEST-02).
 
 ## A part of the shell

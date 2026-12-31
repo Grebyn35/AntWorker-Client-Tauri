@@ -25,6 +25,8 @@ The caller states the scope. Without one, ask the owner.
      - what stands until something happens, such as a line, a mark or a wait, goes sooner, as at the first letter that the person types, or stays longer, as past its dialog or its page;
      - an answer is held, or a failure said, only while the page or the dialog that sent the request shows, or while no other page was looked at since;
      - what the page or the dialog says of an answer itself, in a line, by a wait or in a step that follows, is said by nothing where the answer comes once it has gone;
+     - an answer comes once the area holds nothing that it could change, as after a sign-out, or once the person is in no workspace;
+     - what is under way of one thing, such as a workspace, or was said of it, shows on the page of another that opened meanwhile, or keeps from being said what became of that one;
      - of two sources, the other is read, such as the first of two answers in the place of the last, or what is drawn in the place of what the area holds;
      - what the person typed is checked, or changed, before it goes;
      - a line stands above what the statement has it under, and a toast that leaves by itself stays, or the other way round;
