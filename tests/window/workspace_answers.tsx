@@ -156,23 +156,26 @@ export async function expectAnAnswerOnceWhatOpenedShowsWhereTheReadFindsThatAcme
 
 /**
  * Fails unless `refusal` of a request of Side Project, asked while the person's workspaces are read
- * after Acme went, comes back at once, with no read of a workspace by its ID after the ask, both
- * while the window still shows Acme and once the switcher opened Side Project (WORKSPACES-018).
+ * after Acme went, comes back at once, with no read of a workspace by its ID after the ask, while the
+ * window still shows Acme (WORKSPACES-018), and has Side Project read once the switcher opened it, though
+ * that read of the person's workspaces is still under way, and ends as answered where it went too.
  */
-export async function expectAnAskAboutAnotherWorkspaceThanTheOneThatWentToComeBackAtOnce(
+export async function expectAnAskAboutAnotherWorkspaceToWaitForNoReadOfThePersonsWorkspaces(
   refusal: AskingRefusal,
 ) {
   const shell = await acmeWent();
+  await expectTheRefusalBackAtOnce(shell, refusal, SIDE_PROJECT.id);
+  expect(shell.requestsOf(BY_ID)).toHaveLength(1);
+  shell.replies(BY_ID, GONE);
+  shell.replies(LIST, workspacesRead(ACME));
+  await userEvent.click(screen.getByRole('button', { name: 'Open Side Project' }));
 
-  for (const open of ['Acme', 'Side Project']) {
-    if (open === 'Side Project') {
-      await userEvent.click(screen.getByRole('button', { name: 'Open Side Project' }));
-    }
-    expect(screen.getByText(`open: ${open}`)).toBeDefined();
+  const { end, ending } = askAbout(shell, refusal, undefined, SIDE_PROJECT.id);
+  await act(() => ending);
 
-    await expectTheRefusalBackAtOnce(shell, refusal, SIDE_PROJECT.id);
-    expect(shell.requestsOf(BY_ID)).toHaveLength(1);
-  }
+  expect(end.ended).toEqual(answeredOf(refusal));
+  expect(shell.requestsOf(BY_ID)).toEqual([readOf(ACME.id), readOf(SIDE_PROJECT.id)]);
+  expect(screen.getByText('open: Acme')).toBeDefined();
 }
 
 /**

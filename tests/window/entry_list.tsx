@@ -100,8 +100,8 @@ function TheLog({ hasWho }: { readonly hasWho: boolean }) {
             who: {
               title: 'Who',
               cell: ({ actor_user_id: by }) => (by === null ? 'Nobody' : 'Somebody'),
-              filter: (
-                <Filter words={`${people.size} of them`} name="People">
+              filter: (going) => (
+                <Filter words={`${people.size} of them`} name="People" going={going}>
                   {Object.entries(PEOPLE).map(([name, id]) => (
                     <Choice key={id} id={id} chosen={people} onChoose={choose}>
                       {name}

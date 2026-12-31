@@ -1,5 +1,5 @@
-// A section of a page that is made of sections, as `Acct-01-Profile.dc.html` and
-// `Acct-03-Security.dc.html` draw each: its heading under a line.
+// A section of a page that is made of sections, as `Acct-01-Profile.dc.html`,
+// `Acct-03-Security.dc.html` and `App-09-Settings.dc.html` draw each: its heading under a line.
 
 import { type ReactNode, useId } from 'react';
 

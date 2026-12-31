@@ -2,7 +2,7 @@
 // their role lets them do (`App-09-Settings.dc.html`, `App-10-Settings-states.dc.html`, WORKSPACES-025 to
 // WORKSPACES-040).
 
-import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { Skeleton } from '../components';
 import type { Page } from '../navigation';
 import {
@@ -15,6 +15,7 @@ import {
   Section,
   type SendFailure,
   send,
+  useDrawn,
   useLosesFocus,
   useLostFocus,
 } from '../shell';
@@ -23,7 +24,7 @@ import { focusControl } from './control';
 import { Delete } from './delete';
 import { type OpenWorkspace, withAnswer, withoutPicture } from './held';
 import { sameWorkspace } from './kept';
-import { Leave } from './leave';
+import { type EndingProps, Leave } from './leave';
 import { useMaySend, useOpenWorkspace } from './open';
 import { refusedName } from './refused_name';
 import { Tile } from './tile';
@@ -167,26 +168,16 @@ function Picture({ workspace: { id, name, picture_url } }: { readonly workspace:
   );
 }
 
+/** What the page's sections take. */
+interface SectionsProps extends EndingProps {
+  /** What holds the focus of a control that goes with its section, or with all of them, as where the workspace opens anew. */
+  readonly focus: LostFocus;
+}
+
 /** The page's sections, once the version of `workspace` is held: those that the person's role gives them. */
-function Sections({
-  workspace,
-  page,
-}: {
-  readonly workspace: OpenWorkspace;
-  readonly page: RefObject<HTMLDivElement | null>;
-}) {
+function Sections({ workspace, giveFocus, focus }: SectionsProps) {
   const maySend = useMaySend();
   const { features } = useCapabilities();
-  // Where the page has gone with the workspace, the control at the top of the sidebar takes the focus.
-  const giveFocus = useCallback(() => {
-    const first = page.current?.querySelector<HTMLElement>(CONTROLS);
-    if (first) {
-      first.focus();
-    } else {
-      focusControl();
-    }
-  }, [page]);
-  const focus = useLostFocus(giveFocus);
   const ending = { workspace, giveFocus };
   return (
     <>
@@ -228,18 +219,28 @@ function Settings({ workspace }: { readonly workspace: OpenWorkspace }) {
   const [isHeld, failure, readAgain] = useVersion(workspace);
   const [fades] = useState(!isHeld);
   const page = useRef<HTMLDivElement>(null);
-  const noteFocus = useLostFocus(() => page.current?.querySelector<HTMLElement>(CONTROLS)?.focus());
+  const drawn = useDrawn();
+  // Given once a control shows, also after the bars.
+  const focus = useLostFocus(() => page.current?.querySelector<HTMLElement>(CONTROLS)?.focus());
+  const giveFocus = (): void => {
+    if (drawn.current) {
+      focus.lose(null);
+    } else {
+      // The page has gone with the workspace.
+      focusControl();
+    }
+  };
   let content = <Bars />;
   if (isHeld) {
     content = (
       <div ref={page} className={`-mt-1 flex flex-col ${fades ? 'motion-fade-in' : ''}`}>
-        <Sections workspace={workspace} page={page} />
+        <Sections workspace={workspace} giveFocus={giveFocus} focus={focus} />
       </div>
     );
   } else if (failure !== null) {
     content = (
       <div className="flex justify-center py-4">
-        <FailureNote title={say.couldntLoadPage} failure={failure} onTryAgain={readAgain} focus={noteFocus} />
+        <FailureNote title={say.couldntLoadPage} failure={failure} onTryAgain={readAgain} focus={focus} />
       </div>
     );
   }

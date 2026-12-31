@@ -7,7 +7,7 @@ import { type IconName, Skeleton, Table } from '../components';
 import type { LoggedEntry } from '../contract';
 import { FailureNote, ListCard, ListFoot, ListSearching, NothingFound, useListFocus } from '../shell';
 import type { Entries, LoggedAction, LoggedActions } from './entries';
-import { ActionFilter, WhenFilter } from './filters';
+import { ActionFilter, type Going, WhenFilter } from './filters';
 import { Bars, type DetailLine, Rows, type WhoColumn } from './table';
 import { say } from './words';
 
@@ -32,7 +32,7 @@ interface EntriesPageProps {
   readonly offers: (action: string) => boolean;
   readonly sentenceOf: (entry: LoggedEntry) => string | null;
   /** The column of who did it, with the filter of them, where the log has one. */
-  readonly who?: WhoColumn & { readonly filter: ReactNode };
+  readonly who?: WhoColumn & { readonly filter: ((going: Going) => ReactNode) | null };
   readonly linesOf?: (entry: LoggedEntry) => readonly DetailLine[];
 }
 
@@ -80,7 +80,7 @@ export function EntriesPage(props: EntriesPageProps) {
             onChoose={(actions) => choose({ actions })}
             button={first}
           />
-          {who?.filter}
+          {who?.filter?.({ focus: focus.note, giveFocus: () => first.current?.focus() })}
           <WhenFilter when={filters.when} onChoose={(when) => choose({ when })} />
           <ListSearching searching={list.searching} />
         </div>

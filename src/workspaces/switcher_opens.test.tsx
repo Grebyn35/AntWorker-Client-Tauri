@@ -154,7 +154,7 @@ test('workspaces_005_a_workspace_that_a_frame_named_before_the_switcher_opened_o
   await expectSideProjectOpenedWithNoRead(shell);
 });
 
-test('workspaces_005_a_workspace_that_a_frame_may_have_changed_and_that_opens_while_the_persons_workspaces_are_read_is_read_again_once_that_read_ends', async () => {
+test('workspaces_005_a_workspace_that_a_frame_may_have_changed_is_read_again_as_it_opens_also_while_the_persons_workspaces_are_read', async () => {
   const shell = await acmeWent();
   shell.replies(LIST, both());
   const before = shell.requestsOf(BY_ID);
@@ -163,14 +163,13 @@ test('workspaces_005_a_workspace_that_a_frame_may_have_changed_and_that_opens_wh
   // This frame has the area read the person's workspaces where they are in none alone.
   await takes(shell, [membershipCreated(SIDE_PROJECT.id)]);
   shell.replies(BY_ID, RENAMED);
-  await userEvent.click(row);
-  await screen.findByText('open: Side Project');
-  await settled();
-  expect(shell.requestsOf(BY_ID)).toEqual(before);
 
-  await act(async () => shell.answerWaiting(LIST, both()));
+  await userEvent.click(row);
 
   await screen.findByText('open: Moonshot');
+  await act(async () => shell.answerWaiting(LIST, both()));
+  await settled();
+  expect(screen.getByText('open: Moonshot')).toBeDefined();
   expect(shell.requestsOf(BY_ID)).toEqual([...before, readOf(SIDE_PROJECT.id)]);
 });
 

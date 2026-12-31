@@ -38,19 +38,29 @@ interface Draws {
   readonly drawNow: (state: OpenState) => void;
 }
 
+/** A read of the person's workspaces that is under way. */
+interface Listing {
+  /** The workspace that went before it, after which it opens the next, or `null` where none did. */
+  readonly went: OpenWorkspace | null;
+  /** The answers that wait until it has ended. */
+  readonly going: Waiting[];
+}
+
 /** The reads of the workspace that is open, and what the area holds of them, which `draws` draws. */
 export class Reads {
   private held: OpenState = { state: 'reading' };
   /** Whether the area is drawn, so that a read that ends once it is gone holds nothing. */
   private drawn = false;
-  /** Whether a read of the person's workspaces is under way. */
-  private listing = false;
+  /** The read of the person's workspaces that opens what it finds, or `null` where none is under way, or none but such as another workspace opened during. */
+  private listing: Listing | null = null;
+  /** Each read of the person's workspaces that is under way, from the oldest on, those that open nothing any more among them. */
+  private readonly listings = new Set<Listing>();
   /**
-   * How many workspaces opened, by a read of the person's workspaces, by the switcher or as the person created
-   * one, so that a read, of the person's workspaces or of the open one, that ends after another opened holds nothing.
+   * How many times what is open came to be another workspace, the same one anew, or none, so that a read of the
+   * open one that was sent before holds nothing once it ends.
    */
   private openings = 0;
-  /** The workspace that went, whose message waits for the read of the person's workspaces that follows (WORKSPACES-016). */
+  /** The workspace that went, whose message waits for the read of the person's workspaces that follows, also for the one after a failure (WORKSPACES-016). */
   private went: OpenWorkspace | null = null;
   /** The IDs, in small letters, of the workspaces that `workspaceChanged` took while a read of the person's workspaces was under way. */
   private readonly named = new Set<string>();
@@ -66,8 +76,6 @@ export class Reads {
   private waiting: Waiting[] = [];
   /** The answers that the read again under way gives how it ended. */
   private answering: Waiting[] = [];
-  /** The answers that wait for the read of the person's workspaces after the open one went. */
-  private going: Waiting[] = [];
   /** How many answers to a change of the open workspace were held: a read that began before one may answer what held before it. */
   private changes = 0;
   /** What is said of a workspace that went (WORKSPACES-016). */
@@ -87,6 +95,7 @@ export class Reads {
    */
   stop(): void {
     this.drawn = false;
+    this.listing = null;
     this.held = { state: 'reading' };
     this.went = null;
     this.news.goes();
@@ -97,16 +106,23 @@ export class Reads {
 
   /**
    * Holds `workspace`, which the switcher opened, or which the person created, as the open one
-   * (WORKSPACES-005, WORKSPACES-048), which the device keeps (WORKSPACES-011), and reads it again, as where a frame names it, where a frame that
-   * may have changed it came since the switcher opened, as `changed` says.
+   * (WORKSPACES-005, WORKSPACES-048), which the device keeps (WORKSPACES-011), and reads it again where a frame
+   * that may have changed it came since the switcher opened, as `changed` says, or during a read of the person's
+   * workspaces that is under way, which opens nothing from then on (WORKSPACES-015). Does nothing once the area
+   * isn't drawn, as where the answer to the person's creating it comes after a sign-out.
    */
   readonly choose = (workspace: OpenWorkspace, changed: boolean): void => {
+    if (!this.drawn) {
+      return;
+    }
+    this.listing = null;
     this.openings += 1;
     keep(workspace.id);
     this.hold(opens(workspace), false);
     if (changed) {
-      this.workspaceChanged(workspace.id);
+      this.named.add(workspace.id.toLowerCase());
     }
+    this.readFramesHeld();
   };
 
   /**
@@ -116,7 +132,7 @@ export class Reads {
    * `access_changed`, which have it read the open workspace again, or the person's workspaces where
    * they are in none, and `membership.created`, which has it read the person's workspaces where they
    * are in none (WORKSPACES-017). A frame that comes while a read of the person's workspaces is
-   * under way is held until it ends (WORKSPACES-013), and one that comes before the first read is
+   * under way is held until it ends, or until the switcher opens a workspace (WORKSPACES-013), and one that comes before the first read is
    * sent, as the area is drawn, is read by nothing: that read answers what it changed.
    */
   readonly frame = (frame: Frame): void => {
@@ -164,11 +180,9 @@ export class Reads {
 
   /**
    * Reads the open workspace again, where it is the one of the ID `id`, and gives how the first read of it that
-   * begins after this is called ended ({@link ask}), after which the area holds what that read answered. Where
-   * it opened while the person's workspaces are read, as the switcher or the person's creating it opens one, that
-   * read of it begins once they are, as after a frame that names it (WORKSPACES-013, WORKSPACES-026).
+   * begins after this is called ended ({@link ask}), after which the area holds what that read answered.
    */
-  readonly readOne = (id: string): Promise<Ended> => this.ask(id, true);
+  readonly readOne = (id: string): Promise<Ended> => this.ask(id);
 
   /**
    * Holds what `how` makes of what the area holds while the workspace `id` is open, as the answer to a change
@@ -215,10 +229,11 @@ export class Reads {
       this.answering = [];
       this.goes(open, answering);
     }
-    if (!this.isGoing(id)) {
+    const after = this.listingAfter(id);
+    if (after === undefined) {
       return Promise.resolve();
     }
-    return new Promise((told) => this.going.push({ workspace: id, answer: () => told() }));
+    return new Promise((told) => after.going.push({ workspace: id, answer: () => told() }));
   }
 
   /**
@@ -227,20 +242,20 @@ export class Reads {
    */
   private goes(open: OpenWorkspace, answering: readonly Waiting[]): void {
     this.went = open;
-    this.going.push(...answering, ...ofWorkspace(this.waiting, open.id));
+    const going = [...answering, ...ofWorkspace(this.waiting, open.id)];
     this.waiting = [];
     this.more = false;
-    this.readWorkspaces(false);
+    this.readWorkspaces(false, going);
   }
 
-  /** Whether the workspace `id` went, and the person's workspaces are read after it. */
-  private isGoing(id: string): boolean {
-    return this.listing && this.went !== null && sameWorkspace(this.went.id, id);
+  /** The last of the reads of the person's workspaces under way that was sent after the workspace `id` went, where one was. */
+  private listingAfter(id: string): Listing | undefined {
+    return [...this.listings].reverse().find(({ went }) => went !== null && sameWorkspace(went.id, id));
   }
 
-  /** The open workspace, where the area is drawn, holds one, and reads none of the person's workspaces. */
+  /** The open workspace, where the area is drawn, holds one, and reads no workspaces of the person's to open one in its place. */
   private openOne(): OpenWorkspace | null {
-    return this.drawn && !this.listing && this.held.state === 'read' ? this.held.open : null;
+    return this.drawn && this.listing === null && this.held.state === 'read' ? this.held.open : null;
   }
 
   /** Holds `state`, and has the window draw it, at once where `now` is true. */
@@ -251,10 +266,10 @@ export class Reads {
 
   /**
    * Reads the open workspace again where it is the one of the ID `id`, which a frame may have
-   * changed, or holds the ID until the read of the person's workspaces under way ends.
+   * changed, or holds the ID until the read of the person's workspaces that opens one ends.
    */
   private workspaceChanged(id: string): void {
-    if (this.listing) {
+    if (this.listing !== null) {
       this.named.add(id.toLowerCase());
       return;
     }
@@ -270,7 +285,7 @@ export class Reads {
    * the read of the person's workspaces ends.
    */
   private accessChanged(): void {
-    if (this.listing) {
+    if (this.listing !== null) {
       this.changed = true;
     } else if (this.held.state === 'read') {
       if (this.held.open === null) {
@@ -283,7 +298,7 @@ export class Reads {
 
   /** Reads the person's workspaces where they are in none, as a frame `membership.created` asks, or holds it until their read ends. */
   private joinedOne(): void {
-    if (this.listing) {
+    if (this.listing !== null) {
       this.joined = true;
     } else if (this.held.state === 'read' && this.held.open === null) {
       this.readWorkspaces(false);
@@ -291,107 +306,105 @@ export class Reads {
   }
 
   /**
-   * How the read that answers an ask of the workspace `workspace` ended. Where the area isn't
-   * drawn, there is none, of which the ask learns at once. Where `workspace` went and the person's
-   * workspaces are read after it, that read answers. Where `workspace` is the open one, the first
+   * How the read that answers an ask of the workspace `workspace` ended. Where `workspace` is the open one, the first
    * read of it again that begins after the ask answers, or the read of the person's workspaces where
-   * the read again under way finds that it went (`readEnded`). So it does where `waits` holds and `workspace`
-   * opened while the person's workspaces are read, once they are. Otherwise there is none.
+   * the read again under way finds that it went (`readEnded`). Where it went and the person's workspaces are
+   * read after it, that read answers. Otherwise there is none, of which the ask learns at once.
    */
-  private ask(workspace: string, waits = false): Promise<Ended> {
-    if (!this.drawn) {
-      return Promise.resolve(UNREAD);
-    }
-    if (this.isGoing(workspace)) {
-      return new Promise((answer) => this.going.push({ workspace, answer }));
-    }
-    const { held } = this;
-    if (waits && this.listing && held.state === 'read' && held.open?.id === workspace) {
-      this.workspaceChanged(workspace);
-      return new Promise((answer) => this.waiting.push({ workspace, answer }));
-    }
+  private ask(workspace: string): Promise<Ended> {
     const open = this.openOne();
-    if (open === null || !sameWorkspace(open.id, workspace)) {
+    if (open !== null && sameWorkspace(open.id, workspace)) {
+      return new Promise((answer) => {
+        this.waiting.push({ workspace, answer });
+        this.readAgain();
+      });
+    }
+    const after = this.listingAfter(workspace);
+    if (after === undefined) {
       return Promise.resolve(UNREAD);
     }
-    return new Promise((answer) => {
-      this.waiting.push({ workspace, answer });
-      this.readAgain();
-    });
+    return new Promise((answer) => after.going.push({ workspace, answer }));
   }
 
   /**
    * Reads the person's workspaces, `GET /v1/workspaces` with `limit` 100, with the window waiting
    * where `waits` is true, and otherwise showing what the area holds while the read is under way
-   * (WORKSPACES-001, WORKSPACES-015, WORKSPACES-017).
+   * (WORKSPACES-001, WORKSPACES-015, WORKSPACES-017), for which the answers `going` wait.
    */
-  private readWorkspaces(waits: boolean): void {
-    this.listing = true;
-    const { openings } = this;
+  private readWorkspaces(waits: boolean, going: Waiting[] = []): void {
+    const listing: Listing = { went: this.went, going };
+    this.listing = listing;
+    this.listings.add(listing);
     if (waits) {
       this.hold({ state: 'reading' }, false);
     }
     send({ operation: 'GET /v1/workspaces', query: { limit: LIMIT } }).then(
-      (answer) => this.listed(openings, answer.body.items),
-      () => this.listed(openings, null),
+      (answer) => this.listed(listing, answer.body.items),
+      () => this.listed(listing, null),
     );
   }
 
   /**
-   * Holds what the read of the person's workspaces sent where `openings` workspaces had opened
-   * answered, `items`, or `null` where it failed, where the area is still drawn and none opened
-   * since: the workspace that the device keeps, else the first, else none, and
-   * the failure where the window waited for the read or the open workspace went before it
-   * (WORKSPACES-015). Says which workspace went, where one went before it and another opens or
-   * none does (WORKSPACES-016), gives the answers that waited for it, which learn that no read of
-   * theirs ended where the area isn't drawn (WORKSPACES-023), and reads what the frames that came
-   * during it ask for.
+   * Holds what the read of the person's workspaces `listing` answered, `items`, or `null` where it failed, where
+   * the area is still drawn and none opened since ({@link opensFrom}), gives the answers that waited for it,
+   * which learn that no read of theirs ended where the area isn't drawn (WORKSPACES-023), and reads what the
+   * frames that came during it ask for.
    */
-  private listed(openings: number, items: readonly WorkspaceItem[] | null): void {
-    this.listing = false;
-    const went = this.went;
-    if (this.drawn && openings === this.openings) {
-      if (items === null) {
-        if (went !== null || this.held.state !== 'read') {
-          this.hold({ state: 'failed' }, true);
-        }
-      } else {
-        this.went = null;
-        this.openings += 1;
-        const open = items.find((item) => isKept(item.id)) ?? items[0] ?? null;
-        if (open !== null) {
-          keep(open.id);
-        }
-        const before = this.held.state === 'read' ? this.held.went : null;
-        this.hold(opens(open, open === null ? before : null), true);
-        if (went !== null) {
-          this.tellWhichWent(went, open);
-        }
-      }
-    } else {
-      this.went = null;
+  private listed(listing: Listing, items: readonly WorkspaceItem[] | null): void {
+    this.listings.delete(listing);
+    const opensOne = this.listing === listing;
+    if (opensOne) {
+      this.listing = null;
+      this.opensFrom(items);
     }
-    const going = this.going;
-    this.going = [];
-    give(going, this.drawn ? { kind: 'gone' } : UNREAD);
-    this.readFramesHeld();
+    give(listing.going, this.drawn ? { kind: 'gone' } : UNREAD);
+    if (opensOne) {
+      this.readFramesHeld();
+    }
   }
 
   /**
-   * Says that the workspace `went` went, where the workspace `open` opened after it, or none where it is
-   * `null`: on No workspace, or by a toast that names the workspace that is open as it shows, where one is,
-   * and nothing where that is the one that went (WORKSPACES-016). The two may be other ones by the time that a
-   * request of the person's own, for which this waits, has ended (WORKSPACES-040).
+   * Opens one of `items`, the person's workspaces as a read of them answered: the one that the device keeps, else
+   * the first, else none, and says which went, where one went before that read (WORKSPACES-016). Where that read
+   * failed, for which `items` is `null`, holds the failure where the window waited for it or the open workspace
+   * went before it (WORKSPACES-015).
    */
-  private tellWhichWent(went: OpenWorkspace, open: OpenWorkspace | null): void {
+  private opensFrom(items: readonly WorkspaceItem[] | null): void {
+    const { went } = this;
+    if (items === null) {
+      if (went !== null || this.held.state !== 'read') {
+        this.hold({ state: 'failed' }, true);
+      }
+      return;
+    }
+    this.went = null;
+    this.openings += 1;
+    const open = items.find((item) => isKept(item.id)) ?? items[0] ?? null;
+    if (open !== null) {
+      keep(open.id);
+    }
+    const before = this.held.state === 'read' ? this.held.went : null;
+    this.hold(opens(open, open === null ? before : null), true);
+    if (went !== null) {
+      this.tellWhichWent(went);
+    }
+  }
+
+  /**
+   * Says that the workspace `went` went, as it did now, or once a request of the person's own, for which this
+   * waits, has ended (WORKSPACES-016, WORKSPACES-040): by a toast that names the workspace that shows then, and
+   * nothing where that is the one that went, or on No workspace, where it says it of no other already.
+   */
+  private tellWhichWent(went: OpenWorkspace): void {
     this.news.tells(went.id, () => {
-      const now = this.openOne();
-      if (open === null) {
-        if (this.held.state === 'read' && this.held.open === null) {
-          this.hold(opens(null, went.name), true);
-        }
-      } else if (now !== null && !sameWorkspace(now.id, went.id)) {
-        this.news.toast(went.name, now.name);
+      const { held } = this;
+      if (held.state !== 'read') {
+        return;
+      }
+      if (held.open === null) {
+        this.hold(opens(null, held.went ?? went.name), true);
+      } else if (!sameWorkspace(held.open.id, went.id)) {
+        this.news.toast(went.name, held.open.name);
       }
     });
   }

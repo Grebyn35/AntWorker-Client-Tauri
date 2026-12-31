@@ -35,6 +35,7 @@ test('entry_list_001_a_row_of_each_entry_says_when_what_and_from_where_in_the_an
   expect(title.textContent).toBe('Activity');
   expectInOrder(title, filter('All actions'), table());
   expect(columnsOf(table())).toEqual(['When', 'What', 'From', 'Details']);
+  expect(within(table()).getByText('Details').className).toBe('sr-only');
   expect(wordsOfRows()).toEqual([
     ['3 Dec 2026, 13:02', 'It says sessionsession.created', '203.0.113.7', ''],
     ['3 Dec 2026, 14:02', 'It says sign_insign_in.failed', '203.0.113.7', ''],
@@ -56,6 +57,7 @@ test('entry_list_001_an_entry_whose_sentence_waits_shows_a_bar_over_the_name_of_
 
   expect(within(first).getByRole('rowheader').textContent).toBe('session.created');
   expect(first.querySelectorAll('.skeleton')).toHaveLength(1);
+  expectInOrder(first.querySelector('.skeleton') as Element, within(first).getByText('session.created'));
   // No typed letter finds it by the name of its action.
   act(() => second.focus());
   await userEvent.keyboard('se');
@@ -142,6 +144,17 @@ test('entry_list_003_the_next_page_comes_under_the_rows_with_the_focus_on_its_fi
   expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
 });
 
+test('entry_list_003_where_the_last_page_leaves_no_row_the_focus_of_the_foot_goes_to_the_first_filter', async () => {
+  const passedOver = (number: number) => entry(number, { action: 'export.requested' });
+  await logShown([logPage(SECOND, passedOver(0)), logRead(passedOver(1))]);
+
+  await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull());
+  expect(rows()).toEqual([]);
+  expect(document.activeElement).toBe(filter('All actions'));
+});
+
 test('entry_list_004_still_bars_stand_in_the_place_of_the_filters_and_of_the_rows_while_the_log_is_read', async () => {
   for (const hasWho of [false, true]) {
     const shell = logDrawn([{ kind: 'waits' }], hasWho);
@@ -152,7 +165,10 @@ test('entry_list_004_still_bars_stand_in_the_place_of_the_filters_and_of_the_row
     const heard = within(loading).getAllByRole('rowheader');
     expect(heard.map(({ textContent }) => textContent)).toEqual(['Loading', 'Loading', 'Loading']);
     expect(screen.queryAllByRole('button')).toEqual([]);
-    expect(document.querySelectorAll('.h-8.skeleton')).toHaveLength(hasWho ? 3 : 2);
+    const ofFilters = [...document.querySelectorAll('.h-8.skeleton')];
+    expect(ofFilters).toHaveLength(hasWho ? 3 : 2);
+    expect(ofFilters.every((bar) => bar.classList.contains('skeleton--none'))).toBe(true);
+    expectInOrder(screen.getByRole('heading', { level: 1 }), ...ofFilters, loading);
 
     await answers(shell, entry(0));
 

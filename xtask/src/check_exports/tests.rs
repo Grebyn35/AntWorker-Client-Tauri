@@ -42,6 +42,8 @@ fn code_13_each_name_of_a_file_that_another_takes_whole_passes() {
         "import type * as a from './a';\n",
         "test('a', async () => {\n  const a = await import('./a');\n});\n",
         "test('a', async () => {\n  const { one, Two: other } = await import('./a');\n});\n",
+        "test('a', async () => {\n  const { one = {}, Two: { three } } = await import('./a');\n});\n",
+        "test('a', async () => {\n  const { one, ...others } = await import('./a');\n});\n",
     ] {
         let tree = Tree::empty();
         tree.write(
@@ -63,6 +65,10 @@ fn code_13_a_name_that_a_later_import_leaves_out_fails() {
     .write(
         "src/members/a.test.ts",
         "test('a', async () => {\n  const { one: first } = await import('./a');\n});\n",
+    )
+    .write(
+        "src/members/b.test.ts",
+        "test('b', async () => {\n  const { one: { two } } = await import('./a');\n});\n",
     );
     assert_failures(
         &check(tree.root()),

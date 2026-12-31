@@ -19,10 +19,12 @@ import {
 import { SECOND } from '../../tests/window/list';
 import { ADAM, OLIVIA } from '../../tests/window/members';
 import { toastOf } from '../../tests/window/page';
+import { PROVE, PROVED, proveWith } from '../../tests/window/proof';
 import {
   answersEnded,
   button,
   control,
+  DELETE,
   dialog,
   dialogs,
   ENDED,
@@ -230,10 +232,16 @@ test('workspaces_039_the_toast_leaves_by_itself', async () => {
 
 test('workspaces_039_a_deletion_that_asks_for_a_proof_is_sent_again_once_it_passes', async () => {
   const shell = await asked(DELETION, workspacesRead(SIDE_PROJECT));
-  shell.replies('POST /v1/users/me/sessions/current/reauthenticate', { kind: 'waits' });
+  shell.replies(PROVE, { kind: 'waits' });
 
   await confirms(shell, DELETION, PROOF, ENDED);
-
-  expect(await screen.findByRole('dialog', { name: "Confirm it's you" })).toBeDefined();
+  await screen.findByRole('dialog', { name: "Confirm it's you" });
   expect(screen.queryByText('Acme deleted')).toBeNull();
+
+  await proveWith();
+  await act(async () => shell.answerWaiting(PROVE, PROVED));
+
+  await waitFor(() => expect(toastOf('Acme deleted')).toBeDefined());
+  expect(shell.requestsOf(DELETE)).toHaveLength(2);
+  await waitFor(() => expect(document.activeElement).toBe(control()));
 });

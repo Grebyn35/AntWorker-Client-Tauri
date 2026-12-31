@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
 import { failuresOfEachKind, GONE } from '../../tests/window/answers';
-import { expectTheNextTryAgainToTakeFocus } from '../../tests/window/controls';
+import { aFrameDrawn, expectTheNextTryAgainToTakeFocus } from '../../tests/window/controls';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectNoBars, expectStillBars, toastOf } from '../../tests/window/page';
 import { WORKSPACE_PICTURE_PATH } from '../../tests/window/pictures';
@@ -118,6 +118,29 @@ test('workspaces_026_a_workspace_that_went_before_its_version_came_and_opens_ane
   expectStillBars(main());
   await act(async () => shell.answerWaiting(BY_ID, versionOf(1)));
   expect(sections()).toContain('Name');
+});
+
+test('workspaces_028_where_the_workspace_went_and_opens_anew_the_focus_of_a_control_goes_to_the_pages_first', async () => {
+  for (const holds of [
+    async () => button('Delete workspace').focus(),
+    async () => {
+      await presses('Transfer ownership');
+      await screen.findByRole('dialog', { name: 'Transfer ownership of Acme' });
+    },
+  ]) {
+    const shell = await settingsShown({ reads: [versionOf(1), GONE, { kind: 'waits' }] });
+    shell.replies(LIST, workspacesRead(acmeAs('owner')));
+    await holds();
+    await act(() => shell.frame(workspaceTransferred(ACME.id)));
+    await waitFor(() => expect(sections()).toEqual([]));
+    await aFrameDrawn();
+
+    await act(async () => shell.answerWaiting(BY_ID, versionOf(1)));
+
+    expect(sections()).toContain('Name');
+    await waitFor(() => expect(document.activeElement).toBe(nameField()));
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('workspaces_027_what_the_answer_of_a_change_says_shows_at_once_and_the_workspace_is_read_again', async () => {

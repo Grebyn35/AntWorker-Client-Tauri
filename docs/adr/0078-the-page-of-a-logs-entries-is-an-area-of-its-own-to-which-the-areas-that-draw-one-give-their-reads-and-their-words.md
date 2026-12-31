@@ -7,7 +7,7 @@ Two areas show a person the entries of an audit log: `workspaces`, those of a wo
 What the copy of the contract and the boards give the two:
 
 - **Alike:** `GET /v1/workspaces/{workspace_id}/audit-entries` and `GET /v1/users/me/audit-entries` take the same query, and answer the same `LoggedEntry`. The boards draw the same table, with the columns of when, of what happened and of the client, the same row that opens on everything that the entry holds, the same filters of what happened and of when, and the same words where the filters match nothing.
-- **Apart:** a workspace's log has a column and a filter of who did it, for whom the area reads the workspace's members. Each log holds actions of its own, 18 of the contract's 65 in a workspace's and 50 in a person's, of which 3 are recorded in both, and says each in its own words: `Changed Mia Member's role from member to admin` in the one, and `Your role in Side Project was changed from member to admin` in the other.
+- **Apart:** a workspace's log has a column and a filter of who did it, for whom the area reads the workspace's members. Each log holds actions of its own, 18 of the contract's 65 in a workspace's and 50 in a person's, of which 3 are recorded in both, and says what happened in words of its own: `Changed Mia Member's role from member to admin` in the one, beside who did it, and `Changed the password` in the other, of the person alone.
 
 No frame of the contract says that an entry was recorded, so neither page follows the stream.
 
@@ -15,7 +15,7 @@ No frame of the contract says that an entry was recorded, so neither page follow
 
 - **The page of a log's entries is an area of its own, `entry_list`,** with its directory, its words and its spec. It may use `shell`, `startup` and `components`, as `file_list` may, and `workspaces` and `your_data` may use it.
 - **It holds the page:** the title, the filters of what happened and of when, the table with the row that opens, the foot, and what stands in the list's place where the filters match nothing.
-- **An area gives it what differs:** the function that reads a page of its log, its words of each action that its log holds, the sentence of an entry, the column and the filter of who did it, where it has them, and the lines that it adds to what an entry holds. So `entry_list` names no operation, no action and no permission. It passes over an entry of an action that the area has no words for (ARCH-07).
+- **An area gives it what differs:** the function that reads a page of its log, the page's title and icon with the words of its loading and its failure, its words of each action that its log holds, which of them the filter offers, the sentence of an entry, the column and the filter of who did it, where it has them, and the lines that it adds to what an entry holds. So `entry_list` names no operation, no action and no permission. It passes over an entry of an action that the area has no words for (ARCH-07).
 - **It gives the parts of a filter of choices,** the button with its popover, the search field, the box and the foot, with which `workspaces` draws the filter of who did it, so that the filters look and work alike.
 - **Its spec states what the page does, once,** and its window tests prove it on a page of their own, which reads the person's own log. The spec of each area whose log it is states its read, its words, and who did what, and cites it.
 - **It holds no operation and no frame, and has no issue of its own in the plan's seventh step.** It is built and reviewed with `workspaces`.

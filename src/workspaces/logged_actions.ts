@@ -1,85 +1,23 @@
 // What the area says of each action that a workspace's audit log holds, by the name that the contract gives it:
 // the words of the filter, the sentence of an entry, and what the action means, in the contract's own words
-// (UI-03). The words are those of `App-07-Audit-log.dc.html`, `App-08-Audit-log-states.dc.html` and
+// (UI-03), which `words.ts` holds. The words are those of `App-07-Audit-log.dc.html`, `App-08-Audit-log-states.dc.html` and
 // `Dlg-10-Filters.dc.html`, and those of the actions that the boards don't name, as the spec's Design says.
 
-import { words } from '../components';
 import type { AuditEntry, LoggedEntry } from '../contract';
 import type { LoggedActions } from '../entry_list';
+import { sayOfLog as say } from './words';
 
 /** An action that the contract lists of an audit log. */
 type Action = AuditEntry['action'];
 
-/** The words of the fields of an entry's details. */
-const FIELDS = words({
-  en: { from: 'from', to: 'to', role: 'role', permission: 'permission', access: 'access' },
-});
-
 /** The words of the fields of a change of a role, in their order. */
-const CHANGED = { from: FIELDS.from, to: FIELDS.to };
+const CHANGED = { from: say.from, to: say.to };
 
 /** The words of the field of a role that an invitation offers. */
-const OFFERED = { role: FIELDS.role };
+const OFFERED = { role: say.role };
 
 /** The words of the field that says that a superadmin acted. */
-const ACCESS = { access: FIELDS.access };
-
-/** What the filter calls each action, and what the action means. */
-const say = words({
-  en: {
-    roleChanged: "Changed a member's role",
-    meansRoleChanged: 'A member changed the role of another.',
-    removed: 'Removed a member',
-    meansRemoved: 'A member removed another from the workspace.',
-    left: 'A member left',
-    meansLeft: 'A member left the workspace, themselves or as their account was deleted.',
-    invited: 'Invited someone',
-    meansInvited: 'A member invited an address to join the workspace.',
-    renewed: 'Renewed an invitation',
-    meansRenewed:
-      'A member invited again an address that an invitation of the workspace awaited, which renewed that invitation.',
-    invitationChanged: "Changed an invitation's role",
-    meansInvitationChanged: 'A member changed the role that an invitation offers.',
-    resent: 'Sent an invitation again',
-    meansResent: "A member sent an invitation's email again.",
-    cancelled: 'Cancelled an invitation',
-    meansCancelled: 'A member cancelled an invitation.',
-    accepted: 'Accepted an invitation',
-    meansAccepted: 'The invitee accepted an invitation, and joined the workspace.',
-    declined: 'Declined an invitation',
-    meansDeclined: 'The invitee declined an invitation.',
-    uploaded: 'Uploaded a file',
-    meansUploaded: 'A member uploaded a file to the workspace.',
-    deleted: 'Deleted a file',
-    meansDeleted: 'A member deleted a file of the workspace.',
-    created: 'Created the workspace',
-    meansCreated: 'A workspace was created.',
-    renamed: 'Renamed the workspace',
-    meansRenamed: 'A member renamed the workspace.',
-    pictureSet: 'Changed the picture',
-    meansPictureSet: "A member set the workspace's picture.",
-    pictureRemoved: 'Removed the picture',
-    meansPictureRemoved: "A member removed the workspace's picture.",
-    transferred: 'Transferred ownership',
-    meansTransferred: 'Another member of the workspace became its owner, and the owner before an admin.',
-    denied: 'Asked for something they may not do',
-    meansDenied: 'A request was refused, since the caller may not do what it asks.',
-    leftIt: 'Left the workspace',
-    roleChangedOf: (member: string, from: string, to: string) =>
-      `Changed ${member}'s role from ${from} to ${to}`,
-    someRoleChanged: (from: string, to: string) => `Changed a member's role from ${from} to ${to}`,
-    invitedAs: (role: string) => `Invited someone, as ${role}`,
-    renewedAs: (role: string) => `Renewed an invitation, as ${role}`,
-    invitationChangedTo: (from: string, to: string) => `Changed an invitation's role from ${from} to ${to}`,
-    transferredTo: (member: string) => `Transferred ownership to ${member}`,
-    owner: 'owner',
-    admin: 'admin',
-    member: 'member',
-    anOwner: 'an owner',
-    anAdmin: 'an admin',
-    aMember: 'a member',
-  },
-});
+const ACCESS = { access: say.access };
 
 /** The actions of a workspace's log, in the order in which the filter offers them. */
 export const ACTIONS = {
@@ -107,7 +45,7 @@ export const ACTIONS = {
   'access.denied': {
     filter: say.denied,
     means: say.meansDenied,
-    details: { permission: FIELDS.permission, access: FIELDS.access },
+    details: { permission: say.permission, access: say.access },
   },
 } as const satisfies LoggedActions & Partial<Record<Action, unknown>>;
 

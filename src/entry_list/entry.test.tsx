@@ -7,6 +7,7 @@ import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { entry, logPage, logRead, logShown, rows } from '../../tests/window/entry_list';
 import { SECOND } from '../../tests/window/list';
 import { expectInOrder, toastOf, tooltip } from '../../tests/window/page';
+import { expectIcon } from '../../tests/window/sidebar';
 import { reduceMotion } from '../../tests/window/system';
 import { followRegion } from '../components';
 import type { LoggedEntry } from '../contract';
@@ -40,6 +41,9 @@ test('entry_list_011_each_rows_button_shows_what_its_entry_holds_under_it_beside
   await logShown([logPage(SECOND, entry(0), entry(1)), logRead(entry(2))]);
   reduceMotion();
   expect(areOpen()).toEqual(['false', 'false']);
+  for (const arrow of arrows()) {
+    expectIcon(arrow, 'NavArrowDown');
+  }
 
   await userEvent.click(arrows()[0] as HTMLElement);
   await userEvent.click(arrows()[1] as HTMLElement);
@@ -102,6 +106,7 @@ test('entry_list_011_the_tooltip_says_what_a_press_does', async () => {
 
 test('entry_list_012_an_entry_shows_each_thing_that_it_holds_in_its_order', async () => {
   followRegion('SE');
+  // Of these details, the copy of the contract documents the version alone.
   await opened(
     entry(0, {
       action: 'terms.accepted',

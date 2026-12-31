@@ -9,6 +9,7 @@ import { expectRightBeside, expectRightUnder, holderOf, toastOf } from '../../te
 import {
   BY_ID,
   button,
+  control,
   GONE,
   leavesThePage,
   nameField,
@@ -25,7 +26,7 @@ import { fieldErrors, NOTHING_CHANGED } from '../../tests/window/sign_in';
 import { expectToastOf } from '../../tests/window/toasts';
 import { workspaceUpdated } from '../../tests/window/window_frame_reads';
 import { LIST } from '../../tests/window/workspace_again';
-import { ACME, SIDE_PROJECT } from '../../tests/window/workspaces';
+import { ACME, SIDE_PROJECT, workspacesRead } from '../../tests/window/workspaces';
 
 const TITLE = "Couldn't rename the workspace";
 const MEANWHILE = 'Someone renamed this workspace while you were typing. The latest name is shown.';
@@ -240,6 +241,24 @@ test('workspaces_032_a_failure_that_comes_while_the_persons_workspaces_are_read_
   await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
 
   await act(async () => shell.answerWaiting(RENAME, OUTDATED));
+
+  await waitFor(() => expect(toastOf(TITLE)).toBeDefined());
+});
+
+test('workspaces_032_a_failure_whose_workspace_opened_again_and_was_left_during_that_read_is_said_too', async () => {
+  const shell = await saves([{ kind: 'waits' }]);
+  await opensAnother();
+  shell.replies(BY_ID, GONE);
+  shell.replies(LIST, { kind: 'waits' }, workspacesRead(ACME, SIDE_PROJECT));
+  await act(() => shell.frame(workspaceUpdated(SIDE_PROJECT.id)));
+  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
+  shell.replies(BY_ID, { kind: 'waits' });
+  await userEvent.click(control());
+  await userEvent.click(await screen.findByRole('option', { name: 'Acme' }));
+  await act(async () => shell.answerWaiting(RENAME, OUTDATED));
+  await opensAnother();
+
+  await act(async () => shell.answerWaiting(BY_ID, versionOf(2)));
 
   await waitFor(() => expect(toastOf(TITLE)).toBeDefined());
 });

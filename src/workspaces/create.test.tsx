@@ -201,6 +201,18 @@ test('workspaces_048_the_frame_that_says_so_before_the_answer_changes_nothing_of
   expect(shell.requestsOf(BY_ID).length).toBeLessThan(3);
 });
 
+test('workspaces_011_a_workspace_whose_creation_is_answered_after_a_sign_out_is_kept_nowhere', async () => {
+  const shell = await opensTheDialog(false, 'Northwind', { kind: 'waits' });
+  await userEvent.keyboard('{Enter}');
+  await act(async () => screen.getByText('Sign out').click());
+  const before = kept(shell);
+
+  await act(async () => shell.answerWaiting(CREATE, CREATED));
+
+  await settled();
+  expect(kept(shell)).toEqual(before);
+});
+
 test('workspaces_049_a_refused_name_is_said_under_the_field_and_any_other_failure_above_the_buttons', async () => {
   const enter = () => userEvent.keyboard('{Enter}');
   const press = () => userEvent.click(dialogs(TITLE, 'Create workspace'));

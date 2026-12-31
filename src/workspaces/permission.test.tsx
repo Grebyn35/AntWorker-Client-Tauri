@@ -21,7 +21,7 @@ import {
   expectAnAnswerOnceWhatOpenedShowsWhereTheReadFindsThatAcmeWent,
   expectAnAnswerWhereTheReadUnderWayAsItAsksFindsThatAcmeWent,
   expectAnAnswerWithNothingReadWhereAcmesReadEndsOnceAnotherOpened,
-  expectAnAskAboutAnotherWorkspaceThanTheOneThatWentToComeBackAtOnce,
+  expectAnAskAboutAnotherWorkspaceToWaitForNoReadOfThePersonsWorkspaces,
   expectAnAskAboutTheWorkspaceThatWentOnceTheReadAfterItFailedToComeBackAtOnce,
   expectAnAskAboutTheWorkspaceThatWentToWaitForTheRead,
   expectTheOpenWorkspaceToBeTheOneThatTheRequestNamesWhateverTheCaseOfTheIdsLetters,
@@ -160,8 +160,8 @@ test('workspaces_018_the_workspace_that_went_is_the_one_that_an_ask_names_whatev
   await expectAnAskAboutTheWorkspaceThatWentToWaitForTheRead(DENIED, ACME.id.toUpperCase());
 });
 
-test('workspaces_018_an_ask_about_another_workspace_while_the_persons_workspaces_are_read_after_one_went_comes_back_at_once_also_once_the_switcher_opened_that_one', async () => {
-  await expectAnAskAboutAnotherWorkspaceThanTheOneThatWentToComeBackAtOnce(DENIED);
+test('workspaces_018_an_ask_about_another_workspace_while_the_persons_workspaces_are_read_after_one_went_comes_back_at_once_and_has_it_read_once_the_switcher_opened_it', async () => {
+  await expectAnAskAboutAnotherWorkspaceToWaitForNoReadOfThePersonsWorkspaces(DENIED);
 });
 
 test('workspaces_014_an_ask_about_the_workspace_that_went_once_the_read_of_the_persons_workspaces_after_it_failed_comes_back_at_once', async () => {

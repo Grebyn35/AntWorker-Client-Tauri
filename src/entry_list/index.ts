@@ -5,5 +5,5 @@
 // This is the area's index file (ARCH-10).
 
 export { type LoggedActions, useEntries } from './entries';
-export { Choice, ChosenFoot, Filter, SearchChoices } from './filters';
+export { Choice, ChosenFoot, Filter, type Going, SearchChoices } from './filters';
 export { EntriesPage } from './page';

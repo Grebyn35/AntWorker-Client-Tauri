@@ -257,6 +257,15 @@ test('workspaces_043_a_press_a_key_and_enter_each_choose_one_member_who_shows_th
   }
 });
 
+test('components_016_a_typed_letter_in_the_list_moves_to_the_member_whose_name_starts_with_it', async () => {
+  await opensTheDialog();
+  act(() => row('Adam Admin').focus());
+
+  await userEvent.keyboard('m');
+
+  expect(document.activeElement).toBe(row('Mia Member'));
+});
+
 test('workspaces_043_the_button_waits_for_a_choice_that_shows_and_enter_in_the_search_sends_nothing', async () => {
   const shell = await opensTheDialog(
     membersRead(MIA, ADAM, OLIVIA),

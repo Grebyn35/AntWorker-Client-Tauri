@@ -283,19 +283,12 @@ test('workspaces_016_the_sentence_stays_while_the_person_is_in_none_and_goes_onc
 /**
  * Fails unless `frame`, sent while the person's workspaces are read after Acme went, reads nothing
  * while that read is under way, and has the area read Side Project again once that read answered
- * Side Project, which it opens, or which the switcher opened meanwhile, after the frame, where
- * `switcherOpens` is true (WORKSPACES-013, WORKSPACES-017).
+ * Side Project, which it opens (WORKSPACES-013, WORKSPACES-017).
  */
-async function expectSideProjectReadAgainOnceItOpenedAfterAcmeWent(
-  frame: Frame,
-  switcherOpens = false,
-): Promise<void> {
+async function expectSideProjectReadAgainOnceItOpenedAfterAcmeWent(frame: Frame): Promise<void> {
   const shell = await acmeWent();
 
   await act(() => shell.frame(frame));
-  if (switcherOpens) {
-    await userEvent.click(screen.getByRole('button', { name: 'Open Side Project' }));
-  }
   await expectSideProjectReadAgainOnceItOpens(shell, [readOf(ACME.id)]);
 }
 
@@ -311,12 +304,31 @@ test('workspaces_017_access_changed_after_one_went_while_the_persons_workspaces_
   await expectSideProjectReadAgainOnceItOpenedAfterAcmeWent(streamClosed('access_changed'));
 });
 
-test('workspaces_013_a_frame_that_names_the_workspace_that_the_switcher_opens_after_it_while_the_persons_workspaces_are_read_has_it_read_again_once_that_read_ends', async () => {
-  await expectSideProjectReadAgainOnceItOpenedAfterAcmeWent(workspaceUpdated(SIDE_PROJECT.id), true);
-});
+test('workspaces_013_a_frame_during_the_read_of_the_persons_workspaces_has_the_one_that_the_switcher_opens_read_again_as_it_opens', async () => {
+  for (const [frame, names] of [
+    [workspaceUpdated(SIDE_PROJECT.id), true],
+    [streamClosed('access_changed'), true],
+    [opened(true), true],
+    [workspaceUpdated(ACME.id), false],
+    [membershipCreated(SIDE_PROJECT.id), false],
+  ] as const) {
+    const shell = await acmeWent();
+    shell.replies(BY_ID, workspaceRead(SIDE_PROJECT, { name: 'Side Project Ltd' }));
+    await act(() => shell.frame(frame));
+    await settled();
+    expect(shell.requestsOf(BY_ID)).toEqual([readOf(ACME.id)]);
 
-test('workspaces_017_access_changed_before_the_switcher_opens_another_while_the_persons_workspaces_are_read_has_that_one_read_again_once_that_read_ends', async () => {
-  await expectSideProjectReadAgainOnceItOpenedAfterAcmeWent(streamClosed('access_changed'), true);
+    await userEvent.click(screen.getByRole('button', { name: 'Open Side Project' }));
+
+    const reads = [readOf(ACME.id), ...(names ? [readOf(SIDE_PROJECT.id)] : [])];
+    expect(await screen.findByText(names ? 'open: Side Project Ltd' : 'open: Side Project')).toBeDefined();
+    expect(shell.requestsOf(BY_ID)).toEqual(reads);
+    await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME)));
+    await settled();
+    expect(shell.requestsOf(BY_ID)).toEqual(reads);
+    undrawAndRemoveStandInShell();
+    holdKeptWorkspace(null);
+  }
 });
 
 test('workspaces_017_membership_created_after_one_went_while_the_persons_workspaces_are_read_has_them_read_again_where_that_read_answers_none', async () => {

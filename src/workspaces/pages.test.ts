@@ -36,6 +36,7 @@ import {
   versionOf,
 } from '../../tests/window/settings';
 import type { StandInShell } from '../../tests/window/shell';
+import { expectIcon } from '../../tests/window/sidebar';
 import { refusal } from '../../tests/window/sign_in';
 import { read, signedIn } from '../../tests/window/start';
 import { chooseInTheSwitcher } from '../../tests/window/switcher';
@@ -47,7 +48,7 @@ import {
   workspaceRead,
   workspaceUpdated,
 } from '../../tests/window/window_frame_reads';
-import { BY_ID, readOf } from '../../tests/window/workspace_again';
+import { BY_ID } from '../../tests/window/workspace_again';
 import {
   ACME,
   LIST,
@@ -151,23 +152,46 @@ test('workspaces_025_another_workspaces_page_shows_nothing_of_what_is_under_way_
   expectDisabled(button('Upload picture'), false);
 });
 
-test('workspaces_026_a_page_that_opens_while_the_persons_workspaces_are_read_is_read_once_they_are', async () => {
-  const shell = await started(acmeAs('owner'), { ...acmeAs('owner'), ...idOf(SIDE_PROJECT) });
+/** Acme and Side Project of an owner, of whom Acme went, whose read of the person's workspaces after it waits. */
+async function acmeWent(): Promise<StandInShell> {
+  const other = { ...acmeAs('owner'), ...idOf(SIDE_PROJECT) };
+  const shell = await started(acmeAs('owner'), other);
   shell.replies(BY_ID, GONE);
-  shell.replies(LIST, { kind: 'waits' }, workspacesRead({ ...acmeAs('owner'), ...idOf(SIDE_PROJECT) }));
+  shell.replies(LIST, { kind: 'waits' }, workspacesRead(acmeAs('owner'), other));
   await act(() => shell.frame(workspaceUpdated(ACME.id)));
   await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
-  shell.replies(BY_ID, versionOf(1, 'owner', idOf(SIDE_PROJECT)));
+  return shell;
+}
+
+test('workspaces_026_the_page_of_a_workspace_that_the_switcher_opened_while_the_persons_workspaces_are_read_is_read_at_once', async () => {
+  for (const names of [[SIDE_PROJECT.name], [SIDE_PROJECT.name, ACME.name]]) {
+    const shell = await acmeWent();
+    let from: string = ACME.name;
+    for (const name of names) {
+      await chooseInTheSwitcher(name, from);
+      from = name;
+    }
+    shell.replies(BY_ID, versionOf(1, 'owner', from === ACME.name ? {} : idOf(SIDE_PROJECT)));
+
+    await opensPage('Settings');
+
+    const field = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Workspace name' });
+    expect(field.value).toBe(from);
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('workspaces_027_a_change_of_a_workspace_that_opened_while_the_persons_workspaces_are_read_shows_at_once', async () => {
+  const shell = await acmeWent();
   await chooseInTheSwitcher(SIDE_PROJECT.name);
+  const renamed = { ...idOf(SIDE_PROJECT), name: 'Moonshot' };
+  shell.replies(BY_ID, versionOf(1, 'owner', idOf(SIDE_PROJECT)), { kind: 'waits' });
+  shell.replies(RENAME, versionOf(2, 'owner', renamed));
   await opensPage('Settings');
-  await settled();
-  expect(shell.requestsOf(BY_ID)).toHaveLength(1);
 
-  await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
+  await userEvent.click(await screen.findByRole('button', { name: 'Save' }));
 
-  const field = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Workspace name' });
-  expect(field.value).toBe('Side Project');
-  expect(shell.requestsOf(BY_ID).at(-1)).toEqual(readOf(SIDE_PROJECT.id));
+  expect(await screen.findByRole('button', { name: 'Moonshot, switch workspace' })).toBeDefined();
 });
 
 test('workspaces_033_a_picture_that_is_chosen_once_another_workspace_or_none_is_open_names_no_version', async () => {
@@ -279,6 +303,36 @@ test('workspaces_050_the_page_audit_log_goes_with_the_permission_and_comes_back_
   await waitFor(() => expect(entries()).toEqual(['Members', 'Audit log', 'Settings']));
 });
 
+test('workspaces_056_the_filter_goes_with_its_permission_and_gives_the_focus_that_it_holds_to_the_first', async () => {
+  for (const isOpen of [true, false]) {
+    const shell = await started(ACME_WITH_LOG);
+    await opensPage('Audit log');
+    if (isOpen) {
+      shell.replies(MEMBERS, membersRead(OLIVIA));
+      const popover = await opens('Anyone', 'Members');
+      await userEvent.click(await within(popover).findByRole('checkbox'));
+      expect(shell.requestsOf(LOG).at(-1)).toEqual(logAsked({ actor_user_id: [OLIVIA.user_id] }));
+    } else {
+      (await screen.findByRole('button', { name: 'Anyone' })).focus();
+    }
+    const permissions = ACME_WITH_LOG.permissions.filter((name) => name !== 'members.read');
+    shell.replies(BY_ID, versionOf(1, 'admin', { permissions }));
+
+    await act(() => shell.frame(workspaceUpdated(ACME.id)));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /^(Anyone|1 person)$/, hidden: true })).toBeNull(),
+    );
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'All actions' })),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // Nor is the list filtered any more by who was chosen in it.
+    await waitFor(() => expect(shell.requestsOf(LOG).at(-1)).toEqual(logAsked()));
+    undrawAndRemoveStandInShell();
+  }
+});
+
 test('workspaces_050_no_log_is_read_where_the_person_may_not_or_is_in_no_workspace', async () => {
   for (const workspaces of [[acmeAs('member')], []]) {
     const shell = await started(...workspaces);
@@ -290,6 +344,8 @@ test('workspaces_050_no_log_is_read_where_the_person_may_not_or_is_in_no_workspa
 
 test('workspaces_050_another_workspaces_page_reads_its_own_log_with_no_filter_and_its_own_pictures', async () => {
   const shell = await started(ACME_WITH_LOG, { ...ACME_WITH_LOG, ...idOf(SIDE_PROJECT) });
+  // The icon that stands over the words where nothing matches, too (WORKSPACES-051).
+  expectIcon(await screen.findByRole('button', { name: 'Audit log' }), 'ClipboardCheck');
   await opensPage('Audit log');
   const table = await screen.findByRole('grid', { name: 'Audit log' });
   await waitFor(() => expect(pictureShownIn(table)).toMatch(/^blob:/));

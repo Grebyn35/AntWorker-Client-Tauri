@@ -2,10 +2,18 @@
 // (`App-07-Audit-log.dc.html`, `App-08-Audit-log-states.dc.html`), with who did it, and the filter of them
 // (`Dlg-10-Filters.dc.html`).
 
-import { type RefObject, useRef, useState } from 'react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 import { EmptyState, Skeleton } from '../components';
 import type { LoggedEntry } from '../contract';
-import { Choice, ChosenFoot, EntriesPage, Filter, SearchChoices, useEntries } from '../entry_list';
+import {
+  Choice,
+  ChosenFoot,
+  EntriesPage,
+  Filter,
+  type Going,
+  SearchChoices,
+  useEntries,
+} from '../entry_list';
 import type { Page } from '../navigation';
 import {
   CellBar,
@@ -72,10 +80,10 @@ interface WhoFilterProps {
 }
 
 /** The filter of who did it: the workspace's members, of whom the person may choose several. */
-function WhoFilter({ workspace, chosen, onChoose }: WhoFilterProps) {
+function WhoFilter({ workspace, chosen, onChoose, going }: WhoFilterProps & { readonly going: Going }) {
   const words = chosen.size === 0 ? say.anyone : say.somePeople(chosen.size);
   return (
-    <Filter words={words} name={say.members}>
+    <Filter words={words} name={say.members} going={going}>
       <Members workspace={workspace} chosen={chosen} onChoose={onChoose} />
     </Filter>
   );
@@ -173,6 +181,14 @@ function AuditLog({ id }: { readonly id: string }) {
   const { features } = useCapabilities();
   const maySend = useMaySend();
   const entries = useEntries((query) => send({ operation: LOG, path: { workspace_id: id }, query }), ACTIONS);
+  const { filters, choose } = entries;
+  const mayFilter = maySend(MEMBERS);
+  // Who was chosen goes with the filter, which nothing on the page would say otherwise.
+  useEffect(() => {
+    if (!mayFilter && filters.people.size > 0) {
+      choose({ people: new Set() });
+    }
+  }, [mayFilter, filters, choose]);
   const personOf = usePeople(id, entries.rows, namedBy);
   const someoneOf = (named: string | null) => (named === null ? null : personOf(named));
   /** The name of who an entry was done to, `null` where they can't be named, and `undefined` while they are read. */
@@ -199,13 +215,16 @@ function AuditLog({ id }: { readonly id: string }) {
         title: say.who,
         cell: ({ actor_user_id: by }) => <Who someone={someoneOf(by)} />,
         // The filter lists the members, whom a role that reads the log may not read.
-        filter: maySend(MEMBERS) ? (
-          <WhoFilter
-            workspace={id}
-            chosen={entries.filters.people}
-            onChoose={(people) => entries.choose({ people })}
-          />
-        ) : null,
+        filter: mayFilter
+          ? (going) => (
+              <WhoFilter
+                workspace={id}
+                chosen={filters.people}
+                onChoose={(people) => choose({ people })}
+                going={going}
+              />
+            )
+          : null,
       }}
       linesOf={({ actor_user_id: by, target_user_id: to }) => {
         const lines = [

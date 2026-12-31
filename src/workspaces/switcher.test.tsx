@@ -75,6 +75,15 @@ test('workspaces_004_each_row_shows_its_names_first_letter_in_capitals_and_the_o
   ).toEqual([false, true, false, false]);
 });
 
+test('components_016_a_typed_letter_in_the_list_moves_to_the_workspace_whose_name_starts_with_it', async () => {
+  const { switcher } = await switcherOf([NORTHWIND, ACME, SIDE_PROJECT, ACME_LABS]);
+  act(() => within(switcher).getByRole('option', { name: ACME.name }).focus());
+
+  await userEvent.keyboard('s');
+
+  expect(document.activeElement).toBe(within(switcher).getByRole('option', { name: SIDE_PROJECT.name }));
+});
+
 test('workspaces_004_where_another_workspace_opens_while_the_switcher_is_open_its_row_is_chosen', async () => {
   const { switcher } = await switcherOfTwo();
   const chosen = () =>

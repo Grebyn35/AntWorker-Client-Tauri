@@ -53,9 +53,11 @@ impl Module {
         let mut module = Self::default();
         for (at, specifier) in taken_whole(tokens) {
             match taken_later(&tokens[..at]) {
-                Some(names) => module
-                    .takes
-                    .extend(names.map(|name| (name.to_owned(), specifier.clone()))),
+                Some(names) => module.takes.extend(
+                    names
+                        .into_iter()
+                        .map(|name| (name.to_owned(), specifier.clone())),
+                ),
                 None => module.takes_all.push(specifier),
             }
         }
@@ -245,20 +247,42 @@ fn module(path: &str, tokens: &[Token], failures: &mut Vec<Failure>) -> Module {
 }
 
 /// The names that `tokens`, those before an `import(`, take of what it gives, where they end with
-/// `{ ... } = await`: the first of each part between the commas. `None` where they end otherwise.
-fn taken_later(tokens: &[Token]) -> Option<impl Iterator<Item = &str>> {
+/// `{ ... } = await`: the one that starts each part between the commas of those braces, and not one of
+/// braces or brackets inside them. `None` where they end otherwise, and where a part starts with
+/// something else than a name, such as `...`, by which it may take each name.
+fn taken_later(tokens: &[Token]) -> Option<Vec<&str>> {
     let [held @ .., close, equals, awaits] = tokens else {
         return None;
     };
     if !(close.is_punct('}') && equals.is_punct('=') && awaits.is_ident("await")) {
         return None;
     }
-    let open = held.iter().rposition(|token| token.is_punct('{'))?;
-    let names = held[open + 1..].split(|token| token.is_punct(','));
-    Some(names.filter_map(|part| match &part.first()?.kind {
-        Kind::Ident(name) => Some(name.as_str()),
-        _ => None,
-    }))
+    let mut starts = vec![None];
+    let mut depth = 0_usize;
+    for token in held.iter().rev() {
+        match token.kind {
+            Kind::Punct('}' | ']' | ')') => depth += 1,
+            Kind::Punct('{') if depth == 0 => {
+                let named = starts.into_iter().flatten();
+                return named
+                    .map(|start: &Token| match &start.kind {
+                        Kind::Ident(name) => Some(name.as_str()),
+                        _ => None,
+                    })
+                    .collect();
+            }
+            Kind::Punct('{' | '[' | '(') => depth -= 1,
+            Kind::Punct(',') if depth == 0 => {
+                starts.push(None);
+                continue;
+            }
+            _ => {}
+        }
+        if let Some(start) = starts.last_mut() {
+            *start = Some(token);
+        }
+    }
+    None
 }
 
 /// The specifier of each `import * as <name> from`, also after `type`, and of each `import(` of a text

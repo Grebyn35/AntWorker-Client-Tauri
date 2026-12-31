@@ -18,6 +18,7 @@ The components that the screens are built from (UI-02), with the kit's tokens, a
 | `Dlg-01-In-the-window.dc.html` | COMPONENTS-019: what a screen reader reaches of an open dialog. That a dialog opens inside the window, over a backdrop, is in Design |
 | `App-06-Files-states.dc.html` | COMPONENTS-046 and COMPONENTS-050: the size of a file, and how much of it went. COMPONENTS-051: the line between two rows of a menu |
 | `Dlg-08-Upload.dc.html` | COMPONENTS-046: the size of the file that was chosen |
+| `App-08-Audit-log-states.dc.html`, `Acct-12-Activity-states.dc.html` | COMPONENTS-003: a time with its seconds, in what an entry holds |
 | `Dlg-10-Filters.dc.html` | COMPONENTS-012: the date fields, in the order of the device's region |
 | `Motion-01-Rules.dc.html` | None: the motion classes are in Design, and how each component moves is its stylesheet's or its code's, with the design system's settings, which the board uses as they are (UI-09) |
 | `Motion-02-Moments.dc.html` | COMPONENTS-053: "A dialog moves to its next step", where the old content fades and, with reduced motion, "The content swaps at once". How the next rises in, and how the dialog's height follows, is in Design. Each other moment of a component, such as a dialog that opens or the sidebar that folds, is its stylesheet's, which UI-09 holds to the board |

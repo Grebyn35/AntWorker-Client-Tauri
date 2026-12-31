@@ -2,7 +2,7 @@
 // (`Dlg-10-Filters.dc.html`), with the button and the parts of a list of choices that an area draws a filter
 // of its own with, such as who did it.
 
-import { type ReactNode, type RefObject, useState } from 'react';
+import { type ReactNode, type RefObject, useRef, useState } from 'react';
 import {
   Button,
   buttonVariants,
@@ -15,9 +15,21 @@ import {
   RadioGroup,
   SearchField,
 } from '../components';
+import { type LostFocus, useGivesFocusOn, useLosesFocus } from '../shell';
 import { type LoggedActions, MOST } from './entries';
 import { type Day, SPANS, type Span, type When, wordsOf } from './when';
 import { say } from './words';
+
+/** What takes the focus of a filter that the page may lose, such as one of whom the person may read no more. */
+export interface Going {
+  /** What holds the focus that the filter's button takes with it as it goes. */
+  readonly focus: LostFocus;
+  /** Gives the focus on, as the filter goes while its popover is open. */
+  readonly giveFocus: () => void;
+}
+
+/** A filter that stays, as those of every log do. */
+const STAYS: Going = { focus: { lost: false, lose: () => undefined }, giveFocus: () => undefined };
 
 /** What the button of a filter takes. */
 interface FilterProps {
@@ -29,14 +41,30 @@ interface FilterProps {
   readonly children: ReactNode;
   /** Takes the button, to which the page gives focus. */
   readonly button?: RefObject<HTMLDivElement | null>;
+  /** What the page gives a filter that it may lose. */
+  readonly going?: Going;
 }
 
 /** The button of a filter, which opens its popover. */
-export function Filter({ words, name, children, button }: FilterProps) {
+export function Filter({ words, name, children, button, going = STAYS }: FilterProps) {
+  const [isOpen, setOpen] = useState(false);
+  const own = useLosesFocus<HTMLDivElement>(going.focus);
+  const trigger = button ?? own;
+  // Read at the press, and not as the popover closes, when React may be about to give the ref the button anew.
+  const opener = useRef<Element>(null);
+  useGivesFocusOn(isOpen, opener, going.giveFocus);
   return (
-    <Popover>
+    <Popover
+      isOpen={isOpen}
+      onOpenChange={(opens) => {
+        if (opens) {
+          opener.current = trigger.current;
+        }
+        setOpen(opens);
+      }}
+    >
       <Popover.Trigger
-        {...(button === undefined ? {} : { ref: button })}
+        ref={trigger}
         className={buttonVariants({ variant: 'secondary', size: 'sm' })}
         aria-haspopup="dialog"
       >

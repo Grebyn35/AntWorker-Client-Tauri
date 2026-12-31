@@ -93,8 +93,10 @@ test('entry_list_005_each_filter_opens_its_popover_and_gives_the_focus_back_as_i
     ['0 of them', 'People'],
     ['Any time', 'When'],
   ] as const) {
-    await opens(words, name);
+    const popover = await opens(words, name);
     expect(filter(words).getAttribute('aria-expanded')).toBe('true');
+    // Under it, as React Aria says of where it put the popover: the page of a window test lays nothing out.
+    expect(popover.closest('[data-placement]')?.getAttribute('data-placement')).toBe('bottom');
 
     await closes();
 
