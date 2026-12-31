@@ -53,7 +53,7 @@ async function opensTheDialog(
   return shell;
 }
 
-test('workspaces_046_the_switchers_last_row_and_no_workspace_offer_it_while_the_deployment_does', async () => {
+test('workspaces_046_the_switcher_and_no_workspace_offer_it_while_the_deployment_does', async () => {
   for (const [offered, count] of [
     [WITH_ALL, 1],
     [{ ...WITH_ALL, features: { email: true, workspace_creation: false } }, 0],
@@ -84,9 +84,8 @@ test('workspaces_046_no_workspace_offers_it_under_its_line_or_says_whom_to_ask',
 
     const offers = screen.queryAllByRole('button', { name: 'Create workspace' });
     expect(offers).toHaveLength(count);
-    if (offers[0] !== undefined) {
-      expectInOrder(line, offers[0]);
-    }
+    const heading = screen.getByRole('heading', { name: "You're not in a workspace" });
+    expectInOrder(heading, line, ...offers);
     undrawAndRemoveStandInShell();
   }
 });
@@ -236,6 +235,12 @@ test('workspaces_049_a_refused_name_is_said_under_the_field_and_any_other_failur
     ['   ', enter, fieldErrors('/name'), 'Enter a name.'],
     ['x', press, fieldErrors('/name'), 'Enter a name of 1 to 255 characters.'],
     ['x', enter, INTERNAL_ERROR, "Couldn't create the workspace. Try again, or quote reference 4bf92f."],
+    [
+      'x',
+      enter,
+      fieldErrors('/other'),
+      "Couldn't create the workspace. Try again, or quote reference 4bf92f.",
+    ],
   ] as const) {
     await opensTheDialog(true, name, refused, { kind: 'waits' });
 
@@ -244,7 +249,7 @@ test('workspaces_049_a_refused_name_is_said_under_the_field_and_any_other_failur
     const line = await within(dialog(TITLE)).findByRole('alert');
     expect(line.textContent).toBe(says);
     expect(nameField().value).toBe(name);
-    const isOfTheField = refused !== INTERNAL_ERROR;
+    const isOfTheField = says.startsWith('Enter');
     expect(nameField().getAttribute('aria-invalid') === 'true').toBe(isOfTheField);
     if (isOfTheField) {
       expectRightUnder(line, nameField());

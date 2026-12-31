@@ -105,7 +105,7 @@ function Column() {
   );
 }
 
-/** The window's frame, as far as the page needs it: the workspace's control, over the column, with a button that opens Side Project as the switcher does, and one that has it go, as at a sign-out. */
+/** The window's frame, as far as the page needs it: the workspace's control, over the column, with a button that opens Side Project as the switcher does. */
 function Frame() {
   const read = useOpenWorkspace();
   return (

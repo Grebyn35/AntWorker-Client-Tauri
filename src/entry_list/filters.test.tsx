@@ -173,9 +173,9 @@ test('entry_list_006_the_popover_lists_each_action_that_the_area_offers_under_a_
     ['Accepted the termsterms.accepted', false],
   ]);
   for (const [words, found] of [
-    ['WRONG', ['A wrong passwordsign_in.failed']],
+    [' WRONG ', ['A wrong passwordsign_in.failed']],
     ['signed', ['Signed insession.created']],
-    [' session ', ['Signed insession.created']],
+    [' SESSION ', ['Signed insession.created']],
     [
       'ed',
       ['Signed insession.created', 'A wrong passwordsign_in.failed', 'Accepted the termsterms.accepted'],
@@ -187,8 +187,9 @@ test('entry_list_006_the_popover_lists_each_action_that_the_area_offers_under_a_
     expect(screen.queryByText(/^No actions match/)).toBeNull();
   }
   await userEvent.clear(search());
-  await userEvent.type(search(), 'zoe');
-  const none = screen.getByText('No actions match “zoe”.');
+  await userEvent.type(search(), 'Zoe ');
+  // Of the words as they were typed, which the page's text keeps apart from those that it searched for.
+  const none = screen.getByText('No actions match “Zoe ”.', { normalizer: (words) => words });
   expect(none.getAttribute('role')).toBe('status');
   await settled();
   expect(asked(shell)).toHaveLength(1);
@@ -214,6 +215,7 @@ test('entry_list_007_the_button_and_the_foot_say_how_many_are_chosen_and_clear_c
   expect(screen.getByText('1 chosen')).toBeDefined();
   await chooses('A wrong');
   expect(filter('2 actions')).toBeDefined();
+  expect(asked(shell).at(-1)).toEqual({ limit: 50, action: ['session.created', 'sign_in.failed'] });
   await chooses('Signed in');
 
   expect(asked(shell).at(-1)).toEqual({ limit: 50, action: ['sign_in.failed'] });
@@ -307,6 +309,12 @@ test('entry_list_008_a_span_starts_with_its_first_day_where_a_day_since_had_25_h
     await chooses('Between two days', 'radio');
     await types('To', '20261025');
     expect(asked(shell).at(-1)).toEqual({ limit: 50, to: '2026-10-25T23:00:00.000Z' });
+    await types('From', '20261025');
+    expect(asked(shell).at(-1)).toEqual({
+      limit: 50,
+      from: '2026-10-24T22:00:00.000Z',
+      to: '2026-10-25T23:00:00.000Z',
+    });
   } finally {
     process.env.TZ = zone;
   }

@@ -310,11 +310,15 @@ test('workspaces_056_the_filter_goes_with_its_permission_and_gives_the_focus_tha
   for (const isOpen of [true, false]) {
     const shell = await started(ACME_WITH_LOG);
     await opensPage('Audit log');
+    const action = isOpen ? { action: ['member.removed'] } : {};
     if (isOpen) {
+      await opens('All actions', 'Actions');
+      await chooses('Removed a member');
+      await closes();
       shell.replies(MEMBERS, membersRead(OLIVIA));
       const popover = await opens('Anyone', 'Members');
       await userEvent.click(await within(popover).findByRole('checkbox'));
-      expect(shell.requestsOf(LOG).at(-1)).toEqual(logAsked({ actor_user_id: [OLIVIA.user_id] }));
+      expect(shell.requestsOf(LOG).at(-1)).toEqual(logAsked({ ...action, actor_user_id: [OLIVIA.user_id] }));
     } else {
       (await screen.findByRole('button', { name: 'Anyone' })).focus();
     }
@@ -327,11 +331,13 @@ test('workspaces_056_the_filter_goes_with_its_permission_and_gives_the_focus_tha
       expect(screen.queryByRole('button', { name: /^(Anyone|1 person)$/, hidden: true })).toBeNull(),
     );
     await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'All actions' })),
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: isOpen ? '1 action' : 'All actions' }),
+      ),
     );
     expect(screen.queryByRole('dialog')).toBeNull();
-    // Nor is the list filtered any more by who was chosen in it.
-    await waitFor(() => expect(shell.requestsOf(LOG).at(-1)).toEqual(logAsked()));
+    // Nor is the list filtered any more by who was chosen in it, and still by the action.
+    await waitFor(() => expect(shell.requestsOf(LOG).at(-1)).toEqual(logAsked(action)));
     undrawAndRemoveStandInShell();
   }
 });

@@ -69,14 +69,20 @@ async function northwindGoesToo(): Promise<StandInShell> {
   return shell;
 }
 
+/** Has the person leave Acme while a read of it by its ID is under way, so that Side Project opens. */
+async function leftDuringRead(): Promise<StandInShell> {
+  const shell = await asked(LEAVING);
+  await act(() => shell.frame(streamClosed('access_changed')));
+  await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(2));
+  await confirms(shell, LEAVING, ENDED);
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
+  await screen.findByText('first page of Side Project');
+  return shell;
+}
+
 test('workspaces_012_a_read_of_the_workspace_that_the_person_left_changes_nothing_of_the_next', async () => {
   for (const answer of [versionOf(2, 'admin'), GONE, INTERNAL_ERROR]) {
-    const shell = await asked(LEAVING);
-    await act(() => shell.frame(streamClosed('access_changed')));
-    await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(2));
-    await confirms(shell, LEAVING, ENDED);
-    await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
-    await screen.findByText('first page of Side Project');
+    const shell = await leftDuringRead();
 
     await act(async () => shell.answerWaiting(BY_ID, answer));
 
@@ -88,6 +94,19 @@ test('workspaces_012_a_read_of_the_workspace_that_the_person_left_changes_nothin
     await presses('Close');
     undrawAndRemoveStandInShell();
   }
+});
+
+test('workspaces_012_a_read_of_the_workspace_that_the_person_left_changes_nothing_of_one_that_opened_after_the_next', async () => {
+  const shell = await leftDuringRead();
+  shell.replies(LIST, workspacesRead(NORTHWIND, SIDE_PROJECT));
+  await userEvent.click(control());
+  await userEvent.click(await screen.findByRole('option', { name: 'Northwind' }));
+
+  await act(async () => shell.answerWaiting(BY_ID, versionOf(2, 'admin')));
+
+  await settled();
+  expect(control().textContent).toContain('Northwind');
+  expect(screen.getByText('first page of Northwind')).toBeDefined();
 });
 
 test('workspaces_018_what_waited_for_a_read_of_the_workspace_as_the_person_left_it_learns_that_it_went_once_the_next_shows', async () => {
@@ -281,6 +300,12 @@ test('workspaces_040_where_the_window_waits_for_try_again_as_the_request_fails_t
 
   const toast = toastOf("Couldn't leave the workspace");
   expect(within(toast).getByText(NOTHING_CHANGED)).toBeDefined();
+  expect(screen.queryByText(WENT)).toBeNull();
+  // Nor is it once `Try again` opened one, which says which went last.
+  shell.replies(LIST, workspacesRead(SIDE_PROJECT));
+  await presses('Read again');
+  expect(await screen.findByText('You no longer have access to Northwind')).toBeDefined();
+  await settled();
   expect(screen.queryByText(WENT)).toBeNull();
 });
 

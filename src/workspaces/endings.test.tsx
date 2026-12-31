@@ -87,6 +87,8 @@ test('workspaces_038_deleting_reads_how_many_members_there_are_and_says_it', asy
     const asks = await screen.findByRole('alertdialog', { name: DELETE_IT });
     const line = `The workspace and everything in it are deleted${says} This can't be undone.`;
     expect(within(asks).getByText(line)).toBeDefined();
+    // Of a read that failed, nothing is said.
+    expect(screen.queryAllByRole('alertdialog', { hidden: true })).toEqual([asks]);
     expect(dialogs(DELETE_IT, 'Delete workspace').className).toContain('bg-red');
     await userEvent.keyboard('{Escape}');
     await isGone(DELETE_IT);

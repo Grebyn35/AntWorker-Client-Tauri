@@ -5,12 +5,13 @@ import { expect, test } from 'vitest';
 import { failuresOfEachKind, GONE } from '../../tests/window/answers';
 import { aFrameDrawn, expectTheNextTryAgainToTakeFocus } from '../../tests/window/controls';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectNoBars, expectStillBars, toastOf } from '../../tests/window/page';
+import { barsOf, expectInOrder, expectNoBars, expectStillBars, toastOf } from '../../tests/window/page';
 import { WORKSPACE_PICTURE_PATH } from '../../tests/window/pictures';
 import {
   acmeAs,
   BY_ID,
   button,
+  control,
   leavesThePage,
   nameField,
   OUTDATED,
@@ -60,10 +61,11 @@ async function becomesAcmeLtd(shell: StandInShell): Promise<void> {
 test('workspaces_026_the_page_reads_the_workspace_by_its_id_as_it_shows_over_still_bars', async () => {
   const shell = settingsDrawn({ reads: [{ kind: 'waits' }] });
 
-  await screen.findByRole('heading', { name: 'Settings', level: 1 });
+  const title = await screen.findByRole('heading', { name: 'Settings', level: 1 });
 
   await waitFor(() => expect(shell.requestsOf(BY_ID)).toEqual([readOf(ACME.id)]));
   expectStillBars(main());
+  expectInOrder(title, barsOf(main()));
   expect(sections()).toEqual([]);
   expect(main().querySelectorAll('input, button')).toHaveLength(1);
   await act(async () => shell.answerWaiting(BY_ID, versionOf(1)));
@@ -97,6 +99,18 @@ test('workspaces_026_a_read_that_fails_shows_the_note_whose_try_again_reads_agai
     expect(shell.requestsOf(BY_ID)).toHaveLength(3);
     undrawAndRemoveStandInShell();
   }
+});
+
+test('workspaces_026_the_sections_that_come_after_try_again_leave_the_focus_where_the_person_took_it', async () => {
+  const shell = settingsDrawn({ reads: [{ kind: 'no_answer' }, { kind: 'waits' }] });
+  await screen.findByText(NOTE);
+  await presses('Try again');
+  act(() => control().focus());
+
+  await act(async () => shell.answerWaiting(BY_ID, versionOf(1)));
+
+  expect(sections()).toContain('Name');
+  expect(document.activeElement).toBe(control());
 });
 
 test('workspaces_026_a_read_for_a_frame_takes_the_place_of_the_note', async () => {
@@ -317,6 +331,17 @@ test('workspaces_028_where_a_section_goes_with_the_focus_the_pages_first_control
     expect(document.activeElement).toBe(first === null ? nameField() : button(first));
     undrawAndRemoveStandInShell();
   }
+});
+
+test('workspaces_028_a_section_that_goes_while_the_focus_is_elsewhere_leaves_it_there', async () => {
+  const shell = await settingsShown({ reads: [versionOf(1), versionOf(1, 'admin')] });
+  button('Upload picture').focus();
+
+  await act(() => shell.frame(workspaceTransferred(ACME.id)));
+
+  await waitFor(() => expect(sections()).toEqual(['Name', 'Picture', 'Leave workspace']));
+  await aFrameDrawn();
+  expect(document.activeElement).toBe(button('Upload picture'));
 });
 
 test('workspaces_028_where_the_section_goes_whose_dialog_is_open_the_first_control_takes_the_focus', async () => {
