@@ -10,6 +10,7 @@
 mod apart;
 mod app;
 mod command;
+mod context;
 mod device;
 mod device_store;
 mod downloads;

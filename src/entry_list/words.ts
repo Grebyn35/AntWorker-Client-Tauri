@@ -39,6 +39,7 @@ export const say = words({
     nothingMatches: 'Nothing matches these filters',
     tryFewer: 'Try fewer filters, or a longer time span.',
     clearFilters: 'Clear filters',
+    desktopApp: 'Desktop app',
     onSystem: (program: string, system: string) => `${program}, ${system}`,
     beside: (address: string, client: string) => `${address} · ${client}`,
   },

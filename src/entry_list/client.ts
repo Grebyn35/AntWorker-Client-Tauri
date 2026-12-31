@@ -6,9 +6,11 @@ import { say } from './words';
 
 /**
  * The programs that a `User-Agent` names by a word of theirs, each before those whose word it holds too: a
- * browser that is built from Chromium names Chrome, and each names Safari.
+ * browser that is built from Chromium names Chrome, and each names Safari. The first is this app, and each
+ * other that says so in the same place, whatever its product's name is (SHELL-153).
  */
 const PROGRAMS: readonly (readonly [RegExp, string])[] = [
+  [/ \(Desktop; /, say.desktopApp],
   [/\bEdg(?:e|A|iOS)?\//, 'Edge'],
   [/\bOPR\//, 'Opera'],
   [/\b(?:Firefox|FxiOS)\//, 'Firefox'],

@@ -35,7 +35,7 @@ The window knows the API as the operations of the copy of the contract, and the 
 - **What the copy of the contract doesn't hold** is passed over as ARCH-07 says.
 - **A picture that an answer names by its path,** such as a person's `avatar_url`, the window asks for by that path, through the command `picture`, which gives it the picture's bytes, and the window shows them at the address of a `Blob`, and keeps them, within a bound, while the window's frame is drawn (ADR-0057).
 - **A file that the person uploads or downloads** passes between the device and the API through the shell: the window names it, and the place where it is saved, by a number that the shell gave it, and hears by a message how far it is (ADR-0070).
-- **No code reads the headers `RateLimit`, `RateLimit-Policy`, `Cache-Control`, `Location` and `Content-Location`** that the contract documents on answers, and no request carries `If-None-Match`. A request carries a `traceparent` where SHELL-056 says (ADR-0036). The window holds what it read for as long as ARCH-13 says, and the app keeps on the device only what SEC-19 lists of what the API gave.
+- **No code reads the headers `RateLimit`, `RateLimit-Policy`, `Cache-Control`, `Location` and `Content-Location`** that the contract documents on answers, and no request carries `If-None-Match`. A request carries a `traceparent` where SHELL-056 says (ADR-0036), and each names the app, its version and its system in its `User-Agent` (SHELL-153, ADR-0079). The window holds what it read for as long as ARCH-13 says, and the app keeps on the device only what SEC-19 lists of what the API gave.
 
 Some general refusals are answered by the shell, or by one area, before the code that sent the request learns of them (UI-06).
 

@@ -67,7 +67,7 @@ pub use update::UPDATE_CHECK_EVERY;
 use device_store::DeviceStore;
 use log::Log;
 use saves::{Leaving, Saves};
-use sender::{Sender, Settings};
+use sender::{Sender, Settings, ThisApp};
 use telemetry::{Resource, Telemetry};
 
 /// Adds the area to the app that `builder` builds: its commands, its log, and the updater that
@@ -255,9 +255,11 @@ fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R, Settings> {
             zoom::zoom,
         ])
         .setup(move |app, api| {
+            let identifier = &app.config().identifier;
+            let version = app.package_info().version.to_string();
             let telemetry = Arc::new(Telemetry::new(Resource {
-                name: app.config().identifier.clone(),
-                version: app.package_info().version.to_string(),
+                name: identifier.clone(),
+                version: version.clone(),
             }));
             let log = Arc::new(Log::open(app, Arc::clone(&device), Arc::clone(&telemetry))?);
             log::record_panics(Arc::clone(&log));
@@ -265,7 +267,11 @@ fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R, Settings> {
             let device_store = Arc::new(DeviceStore::new(data_dir));
             let sender = Sender::new(
                 api.config().api.clone(),
-                app.config().identifier.clone(),
+                ThisApp {
+                    identifier: identifier.clone(),
+                    name: &app.package_info().name,
+                    version: &version,
+                },
                 Arc::clone(&device_store),
                 Arc::clone(&device),
                 Arc::clone(&log),

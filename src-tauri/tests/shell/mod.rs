@@ -50,5 +50,6 @@ mod unsent;
 mod update;
 mod upload_tries;
 mod uploads;
+mod user_agent;
 mod window_line;
 mod zoom;

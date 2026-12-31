@@ -130,6 +130,7 @@ pub fn five_entries(clients: bool) -> Vec<Value> {
     let browser = clients.then_some(
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
     );
+    let app = clients.then_some("Notes/1.4.2 (Desktop; macOS)");
     let nothing = json!({});
     vec![
         entry(
@@ -144,15 +145,9 @@ pub fn five_entries(clients: bool) -> Vec<Value> {
             "invitation.created",
             (Some(USER), None),
             &json!({ "role": "member" }),
-            browser,
+            app,
         ),
-        entry(
-            3,
-            "workspace.renamed",
-            (Some(USER), None),
-            &nothing,
-            browser,
-        ),
+        entry(3, "workspace.renamed", (Some(USER), None), &nothing, app),
         entry(
             4,
             "access.denied",

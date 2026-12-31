@@ -24,6 +24,7 @@ mod telemetry;
 mod tries;
 mod unanswered;
 mod upload;
+mod user_agent;
 
 use std::future::{Future, poll_fn};
 use std::pin::{Pin, pin};
@@ -57,6 +58,7 @@ pub use public_file::PublicFile;
 pub use session::{Ending, TimeLeft};
 pub use stream::{Next, Stream};
 pub use upload::UploadFile;
+pub use user_agent::ThisApp;
 
 pub(super) use address::is_loopback;
 use answer::{Success, Unread};
@@ -216,9 +218,9 @@ pub struct Sender {
 }
 
 impl Sender {
-    /// A sender of requests to the API at `address`, for the app `app`, by its identifier, on
-    /// `device`, whose store of secrets keeps the session's tokens and the device tokens, and
-    /// whose device store `device_store` keeps the installation's ID,
+    /// A sender of requests to the API at `address`, for the app `app`, which each request names
+    /// (SHELL-153), on `device`, whose store of secrets keeps the session's tokens and the device
+    /// tokens, and whose device store `device_store` keeps the installation's ID,
     /// which tells `telemetry` of the session's tokens and of the requests. Its connections check a
     /// server's certificate as the system does, with ring's cryptography (SEC-06, SEC-13), connect
     /// to a loopback address through no proxy, as the `shell` spec's Design says, and follow no
@@ -230,7 +232,7 @@ impl Sender {
     /// client can't be made, or the system starts no thread for the writer of the store.
     pub fn new(
         address: Url,
-        app: String,
+        app: ThisApp<'_>,
         device_store: Arc<DeviceStore>,
         device: Arc<dyn Device>,
         log: Arc<Log>,
@@ -249,13 +251,14 @@ impl Sender {
             .with_no_client_auth();
         let mut builder = reqwest::Client::builder()
             .tls_backend_preconfigured(tls)
+            .user_agent(app.user_agent())
             .redirect(Policy::none());
         if is_loopback(&address) {
             builder = builder.no_proxy();
         }
         let client = builder.build().map_err(|error| FailureKind::of(&error))?;
-        let store =
-            Store::start(app, device, log).map_err(|error| FailureKind::of(&error.kind()))?;
+        let store = Store::start(app.identifier, device, log)
+            .map_err(|error| FailureKind::of(&error.kind()))?;
         Ok(Self {
             client,
             address,

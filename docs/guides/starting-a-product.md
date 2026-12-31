@@ -20,7 +20,7 @@ just rename "Acme Notes" com.acme.notes acme/notes-client
 
 The task takes three things, and writes each into the build's settings (ARCH-14):
 
-- **The product's name,** which the window's title and the installers carry.
+- **The product's name,** which the window's title and the installers carry, and by which the app names itself to its API (SHELL-153).
 - **The identifier,** by which the systems know the installed app. The place of the app's log file is named by it, for one ([the `shell` spec](../spec/shell.md#the-log)).
 - **The place that serves its updates:** the product's repository on GitHub, as `owner/name`, whose releases an installed app then asks for the newest version, or, for a product whose repository is private, the address of the file that names the newest version, over HTTPS ([How an installed app updates](../operations/updates.md#what-a-product-changes)).
 

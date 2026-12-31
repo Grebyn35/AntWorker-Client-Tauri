@@ -16,6 +16,7 @@ use test_support::{Offer, SigningKey, StandInApi, UpdatePlace};
 use super::TestDevice;
 use super::apart::Apart;
 use super::command::{command_in, send_in};
+use super::context::context_of;
 use super::device_store::keep_the_device_store;
 use super::quiet::quiet;
 use super::requests::ANSWER_WAIT;
@@ -58,6 +59,8 @@ pub struct Start {
     pub api_reachable: bool,
     /// The API's address that the settings name in place of both, where a test gives one.
     pub api_address: Option<&'static str>,
+    /// The product's name, in the place of the build's, where a test gives one.
+    pub product: Option<&'static str>,
     /// What the process does of a panic before its own handling, given the path of the log file:
     /// the app's handling, which wraps it, runs it. The process keeps it after the test, so only a
     /// test of [`start_alone`] gives one.
@@ -78,6 +81,7 @@ impl Default for Start {
             updates_named: true,
             api_reachable: true,
             api_address: None,
+            product: None,
             handling: None,
         }
     }
@@ -185,27 +189,6 @@ fn prepare(start: Start) -> Prepared {
     let updates = UpdatePlace::start();
     let key = SigningKey::generate();
     updates.offer((start.offer)(&key));
-    let mut context = client::context::<MockRuntime>();
-    // What a test changes of the build's settings of the updater, which it keeps the rest of:
-    // where updates are asked for, the key that they are checked against, and the plain HTTP that
-    // a place on a loopback address answers with (TEST-03).
-    let updater = context
-        .config_mut()
-        .plugins
-        .0
-        .get_mut("updater")
-        .and_then(Value::as_object_mut)
-        .expect("the build's settings hold the updater's");
-    updater.insert(
-        "endpoints".into(),
-        json!(if start.updates_named {
-            vec![updates.endpoint()]
-        } else {
-            Vec::new()
-        }),
-    );
-    updater.insert("pubkey".into(), json!(key.public()));
-    updater.insert("dangerousInsecureTransportProtocol".into(), json!(true));
     // The API's address is the stand-in API's, or one on which nothing listens: a port that the
     // system gave a listener, which is gone.
     let api = StandInApi::start();
@@ -221,11 +204,8 @@ fn prepare(start: Start) -> Prepared {
             gone.local_addr().expect("a bound listener has an address")
         )
     };
-    context
-        .config_mut()
-        .plugins
-        .0
-        .insert("shell".into(), json!({ "api": address }));
+    let endpoints = start.updates_named.then(|| updates.endpoint());
+    let context = context_of(start.product, endpoints, &key.public(), &address);
     Prepared {
         own,
         log_dir,
