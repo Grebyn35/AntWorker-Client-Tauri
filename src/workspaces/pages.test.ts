@@ -39,15 +39,18 @@ async function started(...workspaces: WorkspaceItem[]): Promise<StandInShell> {
   return shell;
 }
 
-/** The words of the entries of the section `Workspace`, in their order. */
+/** The pages of the section `Workspace`, beside which a product may have some of its own. */
+const PAGES = ['Members', 'Files', 'Audit log', 'Settings'];
+
+/** The words of the entries of {@link PAGES} in the section `Workspace`, in their order. */
 const entries = (): (string | null)[] => {
   const section = screen.queryByRole('navigation', { name: 'This workspace' });
-  return section === null
-    ? []
-    : within(section)
-        .getAllByRole('button')
-        .map(({ textContent }) => textContent);
+  const shown = section === null ? [] : within(section).getAllByRole('button');
+  return shown.map(({ textContent }) => textContent).filter((words) => PAGES.includes(words ?? ''));
 };
+
+/** The words of the first entry of the sidebar. */
+const firstEntry = (): string | null | undefined => document.querySelector('nav button')?.textContent;
 
 /** Opens the page of the entry `name`. */
 async function opensPage(name: string): Promise<void> {
@@ -55,7 +58,7 @@ async function opensPage(name: string): Promise<void> {
   expect(openTitle()).toBe(name);
 }
 
-test('workspaces_025_the_page_settings_stands_last_whatever_the_role_and_none_does_in_no_workspace', async () => {
+test('workspaces_025_the_page_settings_stands_after_the_others_whatever_the_role_and_none_does_in_no_workspace', async () => {
   for (const [workspaces, shown] of [
     [[acmeAs('owner')], ['Members', 'Audit log', 'Settings']],
     [[acmeAs('member')], ['Members', 'Settings']],
@@ -143,6 +146,7 @@ test('workspaces_039_the_page_of_the_workspace_that_was_left_gives_way_to_the_ne
   await userEvent.click(within(asks).getByRole('button', { name: 'Leave workspace' }));
 
   const control = await screen.findByRole('button', { name: 'Side Project, switch workspace' });
-  expect(openTitle()).toBe('Members');
+  expect(openTitle()).toBe(firstEntry());
+  expect(openTitle()).not.toBe('Settings');
   await waitFor(() => expect(document.activeElement).toBe(control));
 });

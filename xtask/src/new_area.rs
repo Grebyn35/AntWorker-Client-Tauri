@@ -16,9 +16,9 @@ use files::{ACCOUNT_OPENS, INDEX, PAGE, SPEC, TEST, WORDS};
 /// The window's composition file, from the root.
 const COMPOSITION: &str = "src/main.ts";
 
-/// What stands in [`COMPOSITION`] at the start of the import after which the new one goes. The
-/// formatter puts it in its place.
-const IMPORTS: &str = "import type { Profile, WorkspaceItem } from './contract';\n";
+/// The import of [`COMPOSITION`] after which the new one goes: that of what draws the window, which
+/// the file holds whatever areas and types it names. The formatter puts the new one in its place.
+const IMPORTS: &str = "import { createRoot } from 'react-dom/client';\n";
 
 /// A place of the window's frame for a page (NAVIGATION-003), as [`COMPOSITION`] names it in the pages
 /// that it gives the window's frame.

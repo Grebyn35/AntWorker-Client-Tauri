@@ -5,7 +5,7 @@ use crate::fixture::{Tree, lines, owned};
 use crate::walk;
 
 /// The window's composition file, as far as the task reads it.
-const MAIN: &str = "import type { Profile, WorkspaceItem } from './contract';\nimport { useMembersPage } from './members';\n\nfunction Drawn() {\n  const pages: Pages = {\n    own: pagesOf(),\n    workspace: pagesOf(useMembersPage()),\n    everyWorkspace: pagesOf(),\n    account: pagesOf(),\n  };\n  return pages;\n}\n";
+const MAIN: &str = "import { createRoot } from 'react-dom/client';\nimport { useMembersPage } from './members';\n\nfunction Drawn() {\n  const pages: Pages = {\n    own: pagesOf(),\n    workspace: pagesOf(useMembersPage()),\n    everyWorkspace: pagesOf(),\n    account: pagesOf(),\n  };\n  return pages;\n}\n";
 
 /// A repository in which an area can start, whose documents pass the checks, also with what a new
 /// area cites: rules, behaviors of `navigation`, and the acronym of an ID.
@@ -151,6 +151,20 @@ fn ops_09_the_composition_file_takes_each_page_after_those_of_its_place_and_amon
     );
     assert!(main.contains("import { useNotesPage } from './notes';\n"));
     assert!(main.contains("import { useProjectNotesPage } from './project_notes';\n"));
+}
+
+#[test]
+fn ops_09_the_repository_s_own_composition_file_takes_a_page_of_each_place() {
+    let main = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join(COMPOSITION);
+    let main = fs::read_to_string(main).expect("the composition file is read");
+    let tree = repository();
+    tree.write(COMPOSITION, &main);
+
+    for Place { name, .. } in PLACES {
+        start(&tree, &[&format!("notes_{name}"), "Notes", name]).expect("the area starts");
+    }
 }
 
 #[test]
@@ -383,10 +397,7 @@ fn ops_09_a_composition_file_of_another_form_changes_nothing() {
     for main in [
         MAIN.replace(" own: pagesOf(", " theirs: pagesOf("),
         MAIN.replace(" own: pagesOf(),", " own: pagesOf(), own: pagesOf(),"),
-        MAIN.replace(
-            "import type { Profile, WorkspaceItem } from './contract';\n",
-            "",
-        ),
+        MAIN.replace("import { createRoot } from 'react-dom/client';\n", ""),
     ] {
         let tree = repository();
         tree.write(COMPOSITION, &main);
