@@ -4,7 +4,14 @@ import { act } from 'react';
 import { expect, test, vi } from 'vitest';
 import { failuresOfEachKind, INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
 import { moveClock, personWithClock } from '../../tests/window/clock';
-import { expectDisabled, expectWaiting, expectWorking, waitLine } from '../../tests/window/controls';
+import {
+  aFrameDrawn,
+  expectDisabled,
+  expectWaiting,
+  expectWorking,
+  waitLine,
+  withNoFrameDrawn,
+} from '../../tests/window/controls';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { changeTheSearch, SECOND } from '../../tests/window/list';
 import { ADAM, memberFrame, membersAsked, OLIVIA, roleChanged } from '../../tests/window/members';
@@ -391,12 +398,14 @@ test('workspaces_043_where_the_row_of_who_was_chosen_goes_the_button_gives_its_f
     expect(document.activeElement).toBe(holds());
     await act(() => shell.frame(memberFrame('member.left', ADAM)));
 
-    await act(async () => shell.answerWaiting(MEMBERS, membersRead(MIA, OLIVIA)));
-
-    // At once, before a frame is drawn in which React Aria would bring the focus back into the dialog.
-    expect(rows()).toHaveLength(1);
-    expectDisabled(transferButton(), true);
-    expect(document.activeElement).toBe(holds === transferButton ? field() : holds());
+    await aFrameDrawn();
+    // Read before a frame is drawn, in which React Aria would bring the focus back into the dialog.
+    await withNoFrameDrawn(async () => {
+      await act(async () => shell.answerWaiting(MEMBERS, membersRead(MIA, OLIVIA)));
+      expect(rows()).toHaveLength(1);
+      expectDisabled(transferButton(), true);
+      expect(document.activeElement).toBe(holds === transferButton ? field() : holds());
+    });
     await userEvent.keyboard('{Escape}');
     await isGone(TITLE);
     undrawAndRemoveStandInShell();

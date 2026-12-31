@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/dom';
+import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
@@ -342,6 +342,18 @@ test('workspaces_028_a_section_that_goes_while_the_focus_is_elsewhere_leaves_it_
   await waitFor(() => expect(sections()).toEqual(['Name', 'Picture', 'Leave workspace']));
   await aFrameDrawn();
   expect(document.activeElement).toBe(button('Upload picture'));
+});
+
+test('workspaces_028_where_no_section_has_a_control_any_more_the_page_shows_the_name_alone', async () => {
+  const nothing = versionOf(1, 'member', { permissions: ['workspace.read'] });
+  const shell = await settingsShown({ reads: [versionOf(1), nothing] });
+  button('Save').focus();
+
+  await act(() => shell.frame(workspaceTransferred(ACME.id)));
+
+  await waitFor(() => expect(sections()).toEqual(['Name']));
+  expect(within(main()).queryAllByRole('button')).toHaveLength(1);
+  expect(screen.getByRole('region', { name: 'Name' }).textContent).toBe('NameAcme');
 });
 
 test('workspaces_028_where_the_section_goes_whose_dialog_is_open_the_first_control_takes_the_focus', async () => {

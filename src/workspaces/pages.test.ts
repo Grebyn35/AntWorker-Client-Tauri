@@ -14,7 +14,7 @@ import {
   OLIVIA,
   WITH_BOTH,
 } from '../../tests/window/audit_log';
-import { expectDisabled, expectWorking } from '../../tests/window/controls';
+import { aFrameDrawn, expectDisabled, expectWorking } from '../../tests/window/controls';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { chooses, closes, opens } from '../../tests/window/entry_list';
 import { deferred } from '../../tests/window/page';
@@ -212,6 +212,12 @@ test('workspaces_033_a_picture_that_is_chosen_once_another_workspace_or_none_is_
       await act(() => shell.frame(workspaceUpdated(ACME.id)));
       await screen.findByRole('heading', { name: "You're not in a workspace" });
     },
+    async (shell: StandInShell) => {
+      shell.replies(BY_ID, GONE);
+      shell.replies(LIST, { kind: 'no_answer' });
+      await act(() => shell.frame(workspaceUpdated(ACME.id)));
+      await screen.findByRole('button', { name: 'Try again' });
+    },
   ]) {
     const shell = await started(acmeAs('owner'), other);
     const picked = deferred<ChosenFile>();
@@ -340,6 +346,27 @@ test('workspaces_056_the_filter_goes_with_its_permission_and_gives_the_focus_tha
     await waitFor(() => expect(shell.requestsOf(LOG).at(-1)).toEqual(logAsked(action)));
     undrawAndRemoveStandInShell();
   }
+});
+
+test('workspaces_050_the_page_goes_with_the_permission_also_while_its_filter_of_who_did_it_is_open', async () => {
+  const shell = await started(ACME_WITH_LOG);
+  await opensPage('Audit log');
+  await opens('Anyone', 'Members');
+  // An error of a frame's own reaches the page alone, and fails no test by itself.
+  const thrown: string[] = [];
+  const takes = ({ message }: ErrorEvent) => thrown.push(message);
+  window.addEventListener('error', takes);
+  shell.replies(BY_ID, versionOf(1, 'member', { permissions: ['workspace.read'] }));
+
+  await act(() => shell.frame(workspaceUpdated(ACME.id)));
+
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Audit log' })).toBeNull());
+  await aFrameDrawn();
+  await aFrameDrawn();
+  window.removeEventListener('error', takes);
+  expect(thrown).toEqual([]);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(openTitle()).toBe('Settings');
 });
 
 test('workspaces_050_no_log_is_read_where_the_person_may_not_or_is_in_no_workspace', async () => {
