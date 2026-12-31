@@ -20,7 +20,7 @@ pub struct ThisApp<'a> {
 }
 
 impl ThisApp<'_> {
-    /// Its `User-Agent`, such as `AntWorker/0.1.0 (Desktop; macOS)`. A character of the product's name
+    /// Its `User-Agent`, such as `Notes/0.1.0 (Desktop; macOS)` of a product `Notes`. A character of the product's name
     /// that is no letter or digit of ASCII is a `-` there, since the header can hold no byte past
     /// ASCII's, nor a product of it a space.
     pub(super) fn user_agent(&self) -> String {

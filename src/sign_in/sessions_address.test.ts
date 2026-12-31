@@ -197,8 +197,8 @@ test('sign_in_060_where_the_session_ends_while_confirm_its_you_is_open_focus_is_
   shell.replies(OTHERS, PROOF);
   await startTheWindow();
   (await accountControlShown()).focus();
-  const areaOfTheWindow = await import('../shell');
-  const outcome = sendOthers(areaOfTheWindow.send);
+  const { send } = await import('../shell');
+  const outcome = sendOthers(send);
   await dialogShown();
   await waitFor(() => expect(document.activeElement).toBe(passwordOf()));
 

@@ -75,7 +75,7 @@ interface Ends {
 }
 
 /** The page of a provider that a part of the window opens and waits for, one at a time. */
-export interface ProviderPage {
+interface ProviderPage {
   /** The provider whose page the browser shows, while the shell waits for its answer, or `null`. */
   readonly waitsFor: SignInProvider | null;
   /** Opens the page of `provider`, in the place of one that waits. */

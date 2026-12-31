@@ -19,7 +19,7 @@ import {
   wordsOfRows,
 } from '../../tests/window/entry_list';
 import { SECOND } from '../../tests/window/list';
-import { expectNoBars, expectStillBars } from '../../tests/window/page';
+import { expectInOrder, expectNoBars, expectStillBars } from '../../tests/window/page';
 import { columnsOf } from '../../tests/window/table';
 import { followRegion } from '../components';
 
@@ -31,7 +31,9 @@ test('entry_list_001_a_row_of_each_entry_says_when_what_and_from_where_in_the_an
 
   const shell = await logShown([logRead(entry(1), entry(0, { action: 'sign_in.failed' }))]);
 
-  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Activity');
+  const title = screen.getByRole('heading', { level: 1 });
+  expect(title.textContent).toBe('Activity');
+  expectInOrder(title, filter('All actions'), table());
   expect(columnsOf(table())).toEqual(['When', 'What', 'From', 'Details']);
   expect(wordsOfRows()).toEqual([
     ['3 Dec 2026, 13:02', 'It says sessionsession.created', '203.0.113.7', ''],
@@ -54,6 +56,10 @@ test('entry_list_001_an_entry_whose_sentence_waits_shows_a_bar_over_the_name_of_
 
   expect(within(first).getByRole('rowheader').textContent).toBe('session.created');
   expect(first.querySelectorAll('.skeleton')).toHaveLength(1);
+  // No typed letter finds it by the name of its action.
+  act(() => second.focus());
+  await userEvent.keyboard('se');
+  expect(document.activeElement).toBe(second);
   expect(second.querySelector('.skeleton')).toBeNull();
 });
 
@@ -80,6 +86,18 @@ test('entry_list_002_the_client_reads_as_its_address_and_the_program_and_the_sys
     [
       'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0 Mobile/15E148 Safari/604.1',
       ' · Chrome, iOS',
+    ],
+    [
+      'Mozilla/5.0 (iPad; CPU OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/133.0 Mobile/15E148 Safari/605.1.15',
+      ' · Firefox, iOS',
+    ],
+    [
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 EdgiOS/131.0 Mobile/15E148 Safari/604.1',
+      ' · Edge, iOS',
+    ],
+    [
+      'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 EdgA/131.0.0.0',
+      ' · Edge, Android',
     ],
     ['Mozilla/5.0 (Android 15; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0', ' · Firefox, Android'],
     ['curl/8.5.0', ''],
@@ -114,6 +132,7 @@ test('entry_list_002_a_log_whose_entries_hold_no_client_has_no_column_of_it_unti
 
 test('entry_list_003_the_next_page_comes_under_the_rows_with_the_focus_on_its_first', async () => {
   const shell = await logShown([logPage(SECOND, entry(0)), logRead(entry(1), entry(2))]);
+  expectInOrder(rows()[0] as HTMLElement, screen.getByRole('button', { name: 'Load more' }));
 
   await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
 
@@ -129,6 +148,7 @@ test('entry_list_004_still_bars_stand_in_the_place_of_the_filters_and_of_the_row
     const loading = await screen.findByRole('grid', { name: 'Activity, loading' });
     expect(columnsOf(loading)).toEqual(['When', ...(hasWho ? ['Who'] : []), 'What', 'From', 'Details']);
     expectStillBars(loading);
+    expectInOrder(screen.getByRole('heading', { level: 1 }), loading);
     const heard = within(loading).getAllByRole('rowheader');
     expect(heard.map(({ textContent }) => textContent)).toEqual(['Loading', 'Loading', 'Loading']);
     expect(screen.queryAllByRole('button')).toEqual([]);
@@ -144,8 +164,8 @@ test('entry_list_004_still_bars_stand_in_the_place_of_the_filters_and_of_the_row
 test('entry_list_004_a_failed_read_shows_the_note_under_the_filters_whose_try_again_reads_again', async () => {
   for (const failure of failuresOfEachKind('request.second_factor_setup_required')) {
     const shell = logDrawn([failure, failure, { kind: 'waits' }]);
-    await screen.findByText("Couldn't load the log");
-    expect(filter('All actions')).toBeDefined();
+    const note = await screen.findByText("Couldn't load the log");
+    expectInOrder(screen.getByRole('heading', { level: 1 }), filter('All actions'), note);
     await expectTheNextTryAgainToTakeFocus();
 
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -165,4 +185,18 @@ test('entry_list_001_a_typed_word_goes_to_the_row_whose_sentence_starts_with_it'
   await userEvent.keyboard('It says si');
 
   expect(document.activeElement).toBe(rows()[1]);
+});
+
+test('entry_list_001_a_typed_letter_passes_over_what_an_open_entry_holds', async () => {
+  await logShown([logRead(entry(0), entry(1))]);
+  const first = rows()[0] as HTMLElement;
+  await userEvent.click(within(first).getByRole('button'));
+  expect(rows()).toHaveLength(3);
+  act(() => first.focus());
+
+  // The words of the lines begin with `Action`, and the column of the button is `Details`.
+  await userEvent.keyboard('d');
+  await userEvent.keyboard('a');
+
+  expect(document.activeElement).toBe(first);
 });

@@ -124,12 +124,14 @@ test('entry_list_012_an_entry_shows_each_thing_that_it_holds_in_its_order', asyn
 });
 
 test('entry_list_012_a_field_that_is_a_number_or_a_truth_shows_as_the_api_gave_it', async () => {
+  // The copy of the contract documents a version that is a text, and no field that is a number or a truth.
   await opened(entry(0, { action: 'terms.accepted', details: { accepted: false, version: 3 } }));
 
   expect(held()[0]?.[1]).toEqual(['Details', 'version 3accepted false']);
 });
 
 test('entry_list_012_an_entry_shows_no_line_of_what_it_lacks', async () => {
+  // The copy of the contract documents a provider that is a text: neither `null` nor an object.
   for (const details of [{}, { provider: null }, { provider: { key: 'github' } }, { version: '1' }]) {
     await opened(entry(0, { details, client: null, trace_id: null }));
 

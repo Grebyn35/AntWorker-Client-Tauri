@@ -11,6 +11,7 @@ import {
   type LostFocus,
   NameSection,
   PictureSection,
+  PicturesWithin,
   Section,
   type SendFailure,
   send,
@@ -21,6 +22,7 @@ import { useCapabilities } from '../startup';
 import { focusControl } from './control';
 import { Delete } from './delete';
 import { type OpenWorkspace, withAnswer, withoutPicture } from './held';
+import { sameWorkspace } from './kept';
 import { Leave } from './leave';
 import { useMaySend, useOpenWorkspace } from './open';
 import { refusedName } from './refused_name';
@@ -126,7 +128,10 @@ function Picture({ workspace: { id, name, picture_url } }: { readonly workspace:
   const { now, readOne, change, changes } = useOpenWorkspace();
   const version = () => {
     const held = now();
-    return ifMatch(held.state === 'read' ? held.versions.get(held.open?.name ?? '') : undefined);
+    // Another workspace may be open by the time that the person has chosen a file, or none is: the area holds no
+    // version of this one then (ARCH-13).
+    const isOpen = held.state === 'read' && held.open !== null && sameWorkspace(held.open.id, id);
+    return ifMatch(isOpen ? held.versions.get(held.open.name) : undefined);
   };
   const path = { workspace_id: id };
   return (
@@ -251,7 +256,8 @@ function Settings({ workspace }: { readonly workspace: OpenWorkspace }) {
 /**
  * The page Settings of the open workspace, for the window's frame's section `Workspace`, whatever the
  * person's role there, or `null` where no workspace is open (WORKSPACES-025). The page of another workspace is
- * another page: what the person typed goes as another opens (ARCH-13).
+ * another page: what the person typed, and the pictures of the members whom it showed, go as another opens
+ * (ARCH-13).
  */
 export function useSettingsPage(): Page | null {
   const read = useOpenWorkspace();
@@ -262,6 +268,10 @@ export function useSettingsPage(): Page | null {
     key: 'workspace_settings',
     icon: 'Settings',
     words: say.settings,
-    page: <Settings key={read.open.id} workspace={read.open} />,
+    page: (
+      <PicturesWithin key={read.open.id}>
+        <Settings workspace={read.open} />
+      </PicturesWithin>
+    ),
   };
 }

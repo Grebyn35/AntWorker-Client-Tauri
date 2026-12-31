@@ -40,7 +40,8 @@ fn code_13_each_name_of_a_file_that_another_takes_whole_passes() {
     for taken in [
         "import * as a from './a';\n",
         "import type * as a from './a';\n",
-        "test('a', async () => {\n  const { one } = await import('./a');\n});\n",
+        "test('a', async () => {\n  const a = await import('./a');\n});\n",
+        "test('a', async () => {\n  const { one, Two: other } = await import('./a');\n});\n",
     ] {
         let tree = Tree::empty();
         tree.write(
@@ -50,6 +51,23 @@ fn code_13_each_name_of_a_file_that_another_takes_whole_passes() {
         .write("src/members/a.test.ts", taken);
         assert_failures(&check(tree.root()), &[]);
     }
+}
+
+#[test]
+fn code_13_a_name_that_a_later_import_leaves_out_fails() {
+    let tree = Tree::empty();
+    tree.write(
+        "src/members/a.ts",
+        "export const one = 1;\nexport const two = 2;\n",
+    )
+    .write(
+        "src/members/a.test.ts",
+        "test('a', async () => {\n  const { one: first } = await import('./a');\n});\n",
+    );
+    assert_failures(
+        &check(tree.root()),
+        &["src/members/a.ts:2: exports `two`, which no other file takes (CODE-13)"],
+    );
 }
 
 #[test]

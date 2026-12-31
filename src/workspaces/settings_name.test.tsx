@@ -9,9 +9,11 @@ import { expectRightBeside, expectRightUnder, holderOf, toastOf } from '../../te
 import {
   BY_ID,
   button,
+  GONE,
   leavesThePage,
   nameField,
   OUTDATED,
+  opensAnother,
   presses,
   RENAME,
   section,
@@ -22,7 +24,8 @@ import type { Reply, StandInShell } from '../../tests/window/shell';
 import { fieldErrors, NOTHING_CHANGED } from '../../tests/window/sign_in';
 import { expectToastOf } from '../../tests/window/toasts';
 import { workspaceUpdated } from '../../tests/window/window_frame_reads';
-import { ACME } from '../../tests/window/workspaces';
+import { LIST } from '../../tests/window/workspace_again';
+import { ACME, SIDE_PROJECT } from '../../tests/window/workspaces';
 
 const TITLE = "Couldn't rename the workspace";
 const MEANWHILE = 'Someone renamed this workspace while you were typing. The latest name is shown.';
@@ -123,6 +126,17 @@ test('workspaces_029_the_rename_names_the_version_of_the_name_over_which_the_per
   expect(renames(shell)).toEqual([renameTo('Acme Ltd', 3)]);
 });
 
+test('workspaces_027_a_second_rename_names_the_version_that_the_first_ones_answer_gave', async () => {
+  const renamed = versionOf(2, 'owner', { name: 'Acme Ltd' });
+  const shell = await saves([renamed, { kind: 'waits' }], [versionOf(1), { kind: 'waits' }]);
+  await waitFor(() => expect(nameField().value).toBe('Acme Ltd'));
+  await userEvent.type(nameField(), ' Co');
+
+  await userEvent.keyboard('{Enter}');
+
+  expect(renames(shell).at(-1)).toEqual(renameTo('Acme Ltd Co', 2));
+});
+
 test('workspaces_029_the_rename_goes_on_while_the_person_looks_at_another_page', async () => {
   const shell = await saves([{ kind: 'waits' }], [versionOf(1), { kind: 'waits' }]);
 
@@ -215,4 +229,17 @@ test('workspaces_032_a_failure_that_comes_once_the_page_has_gone_shows_a_toast_w
     await presses('Close');
     undrawAndRemoveStandInShell();
   }
+});
+
+test('workspaces_032_a_failure_that_comes_while_the_persons_workspaces_are_read_after_another_went_is_said_at_once', async () => {
+  const shell = await saves([{ kind: 'waits' }]);
+  await opensAnother();
+  shell.replies(BY_ID, GONE);
+  shell.replies(LIST, { kind: 'waits' });
+  await act(() => shell.frame(workspaceUpdated(SIDE_PROJECT.id)));
+  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
+
+  await act(async () => shell.answerWaiting(RENAME, OUTDATED));
+
+  await waitFor(() => expect(toastOf(TITLE)).toBeDefined());
 });

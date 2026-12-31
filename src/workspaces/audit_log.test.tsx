@@ -26,8 +26,10 @@ import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { chooses, closes, filter, opens } from '../../tests/window/entry_list';
 import { changeTheSearch, SECOND } from '../../tests/window/list';
 import { membersAsked } from '../../tests/window/members';
+import { barsOf, expectInOrder, expectStillBars } from '../../tests/window/page';
 import { AVATAR_PATH, pictureBytes, pictureShownIn, picturesOfPaths } from '../../tests/window/pictures';
 import type { StandInShell } from '../../tests/window/shell';
+import { expectIcon } from '../../tests/window/sidebar';
 import { columnsOf, rowsIn } from '../../tests/window/table';
 import { ACME, MEMBERS, MIA, membersPage, membersRead } from '../../tests/window/workspaces';
 import type { LoggedEntry } from '../contract';
@@ -145,6 +147,7 @@ test('workspaces_053_the_sentence_of_each_action_names_its_role_and_whom_it_was_
     [
       {
         action: 'member.role_changed',
+        // The copy of the contract documents no role `guest`, here and below.
         details: { from: 'owner', to: 'guest' },
         target_user_id: ADAM.user_id,
       },
@@ -254,6 +257,46 @@ test('workspaces_054_an_entry_says_who_did_it_and_to_whom_as_far_as_they_can_be_
   }
 });
 
+test('workspaces_051_the_icon_of_the_page_stands_over_the_words_where_nothing_matches', async () => {
+  await logDrawnFor({}, logRead(entry(0)), logRead());
+  await rowsOf(1);
+  await opens('All actions', 'Actions');
+
+  await chooses('Removed a member');
+
+  const title = await screen.findByText('Nothing matches these filters');
+  expectIcon(title.closest('[role="status"]')?.previousElementSibling, 'ClipboardCheck');
+});
+
+test('workspaces_055_the_filter_offers_each_action_by_its_words_over_its_name_in_their_order', async () => {
+  await logDrawnFor({}, logRead(entry(0)));
+  await rowsOf(1);
+
+  const popover = await opens('All actions', 'Actions');
+
+  const offered = within(popover).getAllByRole('checkbox');
+  expect(offered.map((box) => box.closest('label')?.textContent)).toEqual([
+    "Changed a member's rolemember.role_changed",
+    'Removed a membermember.removed',
+    'A member leftmember.left',
+    'Invited someoneinvitation.created',
+    'Renewed an invitationinvitation.updated',
+    "Changed an invitation's roleinvitation.role_changed",
+    'Sent an invitation againinvitation.resent',
+    'Cancelled an invitationinvitation.cancelled',
+    'Accepted an invitationinvitation.accepted',
+    'Declined an invitationinvitation.declined',
+    'Uploaded a filefile.uploaded',
+    'Deleted a filefile.deleted',
+    'Created the workspaceworkspace.created',
+    'Renamed the workspaceworkspace.renamed',
+    'Changed the picturepicture.uploaded',
+    'Removed the picturepicture.deleted',
+    'Transferred ownershipworkspace.transferred',
+    'Asked for something they may not doaccess.denied',
+  ]);
+});
+
 test('workspaces_055_the_filter_offers_what_the_deployments_parts_let_happen', async () => {
   const all = 18;
   for (const [features, left] of [
@@ -296,6 +339,12 @@ test('workspaces_056_the_filter_of_who_did_it_offers_each_member_a_page_at_a_tim
   const group = within(popover).getByRole('group', { name: 'Members' });
   await waitFor(() => expect(pictureShownIn(group)).toMatch(/^blob:/));
   expect(names()).toEqual(['Mia Membermember@example.com']);
+  expectInOrder(
+    field,
+    within(popover).getByRole('checkbox'),
+    within(popover).getByRole('button', { name: 'Load more' }),
+    within(popover).getByText('0 chosen'),
+  );
   await userEvent.click(within(popover).getByRole('button', { name: 'Load more' }));
   await waitFor(() => expect(names()).toHaveLength(3));
   expect(document.activeElement).toBe(within(popover).getAllByRole('checkbox')[1]);
@@ -334,7 +383,10 @@ test('workspaces_056_a_list_of_members_that_fails_and_a_search_that_finds_nobody
   await rowsOf(1);
   shell.replies(MEMBERS, { kind: 'waits' }, membersRead(MIA), membersPage(SECOND), membersRead());
   const popover = await opens('Anyone', 'Members');
-  expect(popover.querySelectorAll('.skeleton').length).toBeGreaterThan(0);
+  expectStillBars(popover);
+  const bars = [...barsOf(popover).children].filter((part) => part.querySelector('.skeleton') !== null);
+  expect(bars).toHaveLength(3);
+  expectInOrder(within(popover).getByRole('searchbox'), ...bars, within(popover).getByText('0 chosen'));
   await act(async () => shell.answerWaiting(MEMBERS, INTERNAL_ERROR));
   expect(within(popover).getByText("Couldn't load the members")).toBeDefined();
 

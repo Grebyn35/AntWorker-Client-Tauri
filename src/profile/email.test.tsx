@@ -4,7 +4,6 @@ import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   addressTyped,
   button,
-  capabilitiesReadAgain,
   dialog,
   emailTurnedOff,
   NO_EMAIL,
@@ -14,6 +13,7 @@ import {
   versionOf,
   WITH_BOTH,
 } from '../../tests/window/profile';
+import { capabilitiesReadAgain } from '../../tests/window/start';
 
 const WHERE_CODES_GO = 'Where codes and notices about your account are sent, and what you sign in with.';
 

@@ -44,7 +44,6 @@ export type {
 } from './bridge';
 export {
   choose,
-  chooseFile,
   chosen,
   onFeatureDisabled,
   onFrame,
@@ -98,7 +97,6 @@ export {
   InTheBrowser,
   OpenAgain,
   ProviderIcon,
-  type ProviderPage,
   usableProviders,
   useProviderPage,
 } from './provider';
@@ -112,7 +110,7 @@ export { HeldTransfers, useDownloads, useFileGone, useUploads } from './transfer
 export { HeldUpdate, useUpdate } from './update';
 export { UploadDialog } from './upload_dialog';
 export type { Upload } from './uploads';
-export { ifMatch, isOutdated } from './version';
+export { ifMatch } from './version';
 
 export { useWait, WaitLine, waitAfter } from './wait';
 

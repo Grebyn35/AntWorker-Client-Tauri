@@ -79,10 +79,29 @@
 [data-theme="dark"] .radio__indicator:empty::before {
   background: var(--canvas);
 }
+/* A checkbox that is checked, and a radio that is chosen, keep the color that says so under the pointer
+   (COMPONENTS-055), where the kit's rule of the pointer, the more specific, takes it. */
+.checkbox:is([data-selected="true"], [data-indeterminate="true"]) .checkbox__control,
+.radio:is([data-selected], :has(input:checked)) .radio__control {
+  border-color: var(--accent);
+  background: var(--accent);
+}
 .checkbox:not([data-selected="true"], [data-indeterminate="true"], [data-invalid="true"]) .checkbox__control,
 .radio:not([data-selected], [data-invalid="true"]):not(:has(input:checked)) .radio__control {
   border-color: var(--edge);
 }
+/* In the dark theme, a radio under the pointer takes the color of a checkbox there: the kit has none of a
+   radio's own, and that of the light theme would show. */
+[data-theme="dark"] .radio:not([data-selected], :has(input:checked)):hover .radio__control {
+  background: oklch(0.391 0.016 251.761);
+}
+
+/* WebKitGTK draws the icon that clears a search field of its own, whatever its `appearance` is, which is all
+   that the kit's rule takes: a field shows the button of the components alone. */
+.search-field__input::-webkit-search-cancel-button {
+  display: none;
+}
+
 :is(.input, .input-group, .search-field__group, .date-input-group, .input-otp__slot) {
   --shadow-hairline: 0 0 0 1px var(--edge);
   --line-strong: var(--edge);

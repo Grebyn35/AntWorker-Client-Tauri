@@ -251,6 +251,14 @@ test('workspaces_028_a_section_goes_by_the_permission_that_it_takes_and_not_by_t
   expect(screen.queryByRole('textbox')).toBeNull();
 });
 
+test('workspaces_028_whoever_may_do_all_of_it_sees_each_section_in_its_order', async () => {
+  // No role of the contract's gives both the leaving and the transfer, and the page reads the permissions alone.
+  const permissions = [...acmeAs('owner').permissions, 'workspace.leave'];
+  await settingsShown({ reads: [versionOf(1, 'owner', { permissions })] });
+
+  expect(sections()).toEqual(['Name', 'Picture', 'Leave workspace', 'Ownership', 'Delete workspace']);
+});
+
 test('workspaces_028_a_deployment_without_files_has_no_section_of_the_picture', async () => {
   for (const features of [{ email: true, files: false }, { email: true }]) {
     await settingsShown({ offered: { ...WITH_ALL, features } });

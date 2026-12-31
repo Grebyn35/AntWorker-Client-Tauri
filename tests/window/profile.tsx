@@ -15,7 +15,7 @@ import { settled } from './draw';
 import { AVATAR_PATH, picturesOfPaths } from './pictures';
 import { type Reply, type StandInShell, shellTakingLines } from './shell';
 import { labeledInput, refusal } from './sign_in';
-import { aSession, read, signedIn, startedOn } from './start';
+import { aSession, capabilitiesReadAgain, read, signedIn, startedOn } from './start';
 import { giveSystemTheme, reduceMotion } from './system';
 import { accountReadWith, userUpdated } from './window_frame_reads';
 
@@ -47,15 +47,6 @@ export const WITH_BOTH: Capabilities = {
 
 /** What the same deployment offers once it sends no email. */
 export const NO_EMAIL: Capabilities = { ...WITH_BOTH, features: { email: false, files: true } };
-
-/** Has the window on `shell` read the capabilities again, as where the shell says that a feature is off. */
-export async function capabilitiesReadAgain(shell: StandInShell): Promise<void> {
-  const read = () => shell.requestsOf('GET /v1/capabilities').length;
-  const before = read();
-  await act(() => shell.send('feature_disabled', null));
-  await waitFor(() => expect(read()).toBe(before + 1));
-  await settled();
-}
 
 /** Has the window on `shell` read that the deployment sends no email, the next of what it was drawn with. */
 export async function emailTurnedOff(shell: StandInShell): Promise<void> {

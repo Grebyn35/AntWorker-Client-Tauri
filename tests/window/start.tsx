@@ -1,15 +1,16 @@
 // What the window tests of the start share: the capabilities, the sessions and the frames
-// `stream.opened` and `terms.accepted` that the stand-in for the shell gives, a stand-in that
-// answers the start's reads of the capabilities and of the session, the start drawn on it, with
+// `stream.opened` and `terms.accepted` that the stand-in for the shell gives, a read of the
+// capabilities again, a stand-in that answers the start's reads of the capabilities and of the session, the start drawn on it, with
 // what it draws once it has read them, and the panel that says the server can't be reached, with
 // its `Try again`.
 
-import { screen } from '@testing-library/dom';
+import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
+import { act, type ReactNode } from 'react';
+import { expect } from 'vitest';
 import type { Capabilities, Frame, Session } from '../../src/contract';
 import { Start, useCapabilities, useSession } from '../../src/startup';
-import { draw } from './draw';
+import { draw, settled } from './draw';
 import { type Reply, type SessionReply, type StandInShell, shellTakingLines, TRACE_ID } from './shell';
 
 /** Capabilities that the copy of the contract documents, with the feature `email` on. */
@@ -21,6 +22,15 @@ export const capabilities: Capabilities = {
 
 /** Capabilities that the copy of the contract documents, with the feature `email` off. */
 export const emailOff: Capabilities = { ...capabilities, features: { email: false } };
+
+/** Has the window on `shell` read the capabilities again, as where the shell says that a feature is off. */
+export async function capabilitiesReadAgain(shell: StandInShell): Promise<void> {
+  const read = () => shell.requestsOf('GET /v1/capabilities').length;
+  const before = read();
+  await act(() => shell.send('feature_disabled', null));
+  await waitFor(() => expect(read()).toBe(before + 1));
+  await settled();
+}
 
 /** The version of the terms of service in force, and the address where they are read. */
 export const TERMS_VERSION = '2026-11-01';

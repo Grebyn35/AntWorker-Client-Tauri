@@ -5,6 +5,7 @@ import { expect, test } from 'vitest';
 import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
 import { expectDisabled, expectWaiting, expectWorking, waitLine } from '../../tests/window/controls';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { SECOND } from '../../tests/window/list';
 import { expectInOrder, expectRightUnder } from '../../tests/window/page';
 import {
   acmeLeft,
@@ -21,9 +22,10 @@ import {
 } from '../../tests/window/settings';
 import type { Reply, StandInShell } from '../../tests/window/shell';
 import { fieldErrors, labeledInput } from '../../tests/window/sign_in';
+import { capabilitiesReadAgain, read } from '../../tests/window/start';
 import { membershipCreated, workspaceRead } from '../../tests/window/window_frame_reads';
 import { kept, LIST } from '../../tests/window/workspace_again';
-import { NORTHWIND, workspacesRead } from '../../tests/window/workspaces';
+import { ACME, NORTHWIND, workspacesPage, workspacesRead } from '../../tests/window/workspaces';
 
 const TITLE = 'Create a workspace';
 const CREATE = 'POST /v1/workspaces';
@@ -85,6 +87,45 @@ test('workspaces_046_no_workspace_offers_it_under_its_line_or_says_whom_to_ask',
     if (offers[0] !== undefined) {
       expectInOrder(line, offers[0]);
     }
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('workspaces_046_the_switcher_offers_it_under_the_foot_and_whatever_its_list_shows', async () => {
+  for (const [answer, shows] of [
+    [workspacesPage(SECOND, ACME), 'Load more'],
+    [{ kind: 'waits' }, null],
+    [INTERNAL_ERROR, 'Try again'],
+    [workspacesRead(), null],
+  ] as const) {
+    const shell = await settingsShown();
+    shell.replies(LIST, answer);
+    await userEvent.click(control());
+    const switcher = await screen.findByRole('dialog', { name: 'Switch workspace' });
+    await settled();
+
+    const offers = within(switcher).getByRole('button', { name: 'Create workspace' });
+
+    if (shows !== null) {
+      expectInOrder(within(switcher).getByRole('button', { name: shows }), offers);
+    }
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('workspaces_046_the_dialog_goes_where_the_deployment_lets_nobody_create_one_any_more', async () => {
+  for (const inNone of [true, false]) {
+    const shell = await opensTheDialog(inNone);
+    const off = { ...WITH_ALL, features: { ...WITH_ALL.features, workspace_creation: false } };
+    shell.replies('GET /v1/capabilities', read(off), read(WITH_ALL));
+
+    await capabilitiesReadAgain(shell);
+
+    await isGone(TITLE);
+    await waitFor(() => expect(document.activeElement).toBe(control()));
+    await capabilitiesReadAgain(shell);
+    expect(screen.queryByRole('dialog', { name: TITLE })).toBeNull();
+    expect(shell.requestsOf(CREATE)).toEqual([]);
     undrawAndRemoveStandInShell();
   }
 });

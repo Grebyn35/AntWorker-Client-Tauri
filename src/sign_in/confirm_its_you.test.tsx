@@ -453,8 +453,8 @@ test('sign_in_032_the_window_gives_the_bridge_confirm_its_you_and_draws_it_once_
   shell.replies(OTHERS, PROOF, ENDED);
 
   await startedPastTheSpinner(shell);
-  const areaOfTheWindow = await import('../shell');
-  sendOthers(areaOfTheWindow.send);
+  const { send: sendOfTheWindow } = await import('../shell');
+  sendOthers(sendOfTheWindow);
 
   expect(await screen.findAllByRole('dialog', { name: "Confirm it's you" })).toHaveLength(1);
   // The screen stands outside the dialog, where React Aria hides it from a screen reader while the

@@ -34,6 +34,7 @@ test('components_003_a_date_and_a_time_read_at_the_devices_time_zone', () => {
   process.env.TZ = 'Asia/Tokyo';
   try {
     expect(formatDate(AT, 'dateTime')).toBe('3 Dec 2026, 23:02');
+    expect(formatDate(AT, 'moment')).toBe('3 Dec 2026, 23:02:00');
   } finally {
     process.env.TZ = zone;
   }

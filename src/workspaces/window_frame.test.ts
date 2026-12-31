@@ -214,11 +214,9 @@ test('workspaces_021_the_window_gives_the_bridge_the_areas_answers_to_a_refused_
   const shell = shellOfTheWindow(read(), signedIn);
   await startTheWindow();
   await sidebar();
-  const areaOfTheWindow = await import('../shell');
+  const { send } = await import('../shell');
   const sendMembers = () =>
-    areaOfTheWindow
-      .send({ operation: MEMBERS, path: { workspace_id: ACME.id } })
-      .catch((failure: unknown) => failure);
+    send({ operation: MEMBERS, path: { workspace_id: ACME.id } }).catch((failure: unknown) => failure);
   shell.replies(MEMBERS, DENIED);
   shell.replies(BY_ID, WITHOUT, GONE);
   shell.replies(LIST, workspacesRead(SIDE_PROJECT));

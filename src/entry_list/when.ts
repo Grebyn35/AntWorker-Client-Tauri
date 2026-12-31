@@ -55,17 +55,19 @@ function momentOf(day: Day, days = 0): Date | null {
   return day === null || day.year < 1000 ? null : startOf(day.year, day.month, day.day, days);
 }
 
+/** `at` as the contract writes a moment, or `null` past the year 9999, of which it has none: its years have four digits. */
+function textOf(at: Date | null): string | null {
+  return at === null || at.getUTCFullYear() > 9999 ? null : at.toISOString();
+}
+
 /** The moments of `when`, as it is chosen now: the ready spans end with today, and hold today's first moment on. */
 export function momentsOf({ span, from, to }: When): Moments {
   if (span === 'any') {
     return {};
   }
   if (span === 'between') {
-    const [first, end] = [momentOf(from), momentOf(to, 1)];
-    return {
-      ...(first === null ? {} : { from: first.toISOString() }),
-      ...(end === null ? {} : { to: end.toISOString() }),
-    };
+    const [first, end] = [textOf(momentOf(from)), textOf(momentOf(to, 1))];
+    return { ...(first === null ? {} : { from: first }), ...(end === null ? {} : { to: end }) };
   }
   const now = new Date();
   const first = startOf(now.getFullYear(), now.getMonth() + 1, now.getDate(), 1 - DAYS[span]);

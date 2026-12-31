@@ -13,6 +13,7 @@ import {
   type ListFocus,
   ListFoot,
   ListSearching,
+  type LostFocus,
   PersonPicture,
   refusedAs,
   Section,
@@ -21,6 +22,8 @@ import {
   send,
   toastDone,
   useListFocus,
+  useLosesFocus,
+  useLostFocus,
   useOpened,
   useOpening,
   useRequests,
@@ -87,6 +90,7 @@ function Choice({
   const [chosenId, setChosenId] = useState<string | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const focus = useListFocus(field);
+  const buttonFocus = useLostFocus(() => field.current?.focus());
   const { shown } = list;
   const chosen =
     (shown.kind === 'rows' ? shown.rows : []).find((member) => member.user_id === chosenId) ?? null;
@@ -154,21 +158,42 @@ function Choice({
         <Button slot="close" variant="secondary" isDisabled={working}>
           {say.cancel}
         </Button>
-        <Button
-          variant="primary"
-          isPending={working}
-          isWaiting={until !== null}
-          isDisabled={chosen === null}
-          onPress={() => {
-            if (chosen !== null) {
-              transfer(chosen);
-            }
-          }}
-        >
-          {say.transferOwnership}
-        </Button>
+        {chosen === null && !working ? (
+          <Button variant="primary" isDisabled>
+            {say.transferOwnership}
+          </Button>
+        ) : (
+          <Transfers
+            focus={buttonFocus}
+            isPending={working}
+            isWaiting={until !== null}
+            onPress={() => {
+              if (chosen !== null) {
+                transfer(chosen);
+              }
+            }}
+          />
+        )}
       </Modal.Footer>
     </>
+  );
+}
+
+/** What the button that hands the workspace over takes, while a row that shows is of who was chosen, and while the request is under way. */
+interface TransfersProps {
+  /** What holds the focus that the button takes with it, as it gives way to one that takes no press (UI-10). */
+  readonly focus: LostFocus;
+  readonly isPending: boolean;
+  readonly isWaiting: boolean;
+  readonly onPress: () => void;
+}
+
+/** The button that hands the workspace over. A disabled one holds no focus, so another takes its place where the row of who was chosen goes. */
+function Transfers({ focus, ...button }: TransfersProps) {
+  return (
+    <Button ref={useLosesFocus(focus)} variant="primary" {...button}>
+      {say.transferOwnership}
+    </Button>
   );
 }
 

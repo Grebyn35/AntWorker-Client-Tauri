@@ -35,12 +35,16 @@ export function focusControl(): void {
  * is named `<name>, switch workspace`, or, where `open` is `null`, the placeholder `No workspace`,
  * named so.
  * Its press opens the switcher, a popover (WORKSPACES-002, WORKSPACES-004), and while the deployment lets
- * its users create workspaces, the switcher's last row closes it and opens the dialog that creates one.
+ * its users create workspaces, the switcher's last row closes it and opens the dialog that creates one, which
+ * goes where the deployment lets them no more (WORKSPACES-046).
  */
 export function WorkspaceControl({ open, folded, onOpen }: WorkspaceControlProps) {
   const [opened, setOpened] = useState(false);
   const { features } = useCapabilities();
   const creation = useOpened(focusControl);
+  if (creation.isOpen && !features.workspace_creation) {
+    creation.close();
+  }
   const shows = open?.name ?? say.noWorkspace;
   const picture = usePicture(open?.picture_url);
   const switcher = (

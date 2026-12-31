@@ -21,11 +21,14 @@ interface NoWorkspaceProps {
 /**
  * The page No workspace: the tile of a building, the sentence that says that the person has no access to the
  * workspace `went`, where it is given, `You're not in a workspace`, and the way on: `Create workspace`, or who
- * to ask, where the deployment lets nobody create one.
+ * to ask, where the deployment lets nobody create one, with which the dialog that the button opened goes.
  */
 export function NoWorkspace({ went, onCreated }: NoWorkspaceProps) {
   const { features } = useCapabilities();
   const { isOpen, open, close } = useOpened(focusControl);
+  if (isOpen && !features.workspace_creation) {
+    close();
+  }
   return (
     <div className="flex flex-1 items-center justify-center py-6">
       <div className="flex w-[440px] max-w-full flex-col items-center gap-5 text-center">

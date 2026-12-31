@@ -1,0 +1,289 @@
+import { screen, waitFor, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { act } from 'react';
+import { expect, test } from 'vitest';
+import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
+import { expectWorking, waitLine } from '../../tests/window/controls';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import {
+  asked,
+  confirms,
+  DELETION,
+  goesMeanwhile,
+  LEAVE_IT,
+  LEAVING,
+  WENT,
+} from '../../tests/window/endings';
+import { toastOf } from '../../tests/window/page';
+import {
+  acmeAs,
+  answersEnded,
+  BY_ID,
+  control,
+  dialog,
+  dialogs,
+  ENDED,
+  expectNoToast,
+  GONE,
+  isGone,
+  LEAVE,
+  leavesThePage,
+  opensAnother,
+  presses,
+  versionOf,
+} from '../../tests/window/settings';
+import type { StandInShell } from '../../tests/window/shell';
+import { membershipCreated, streamClosed } from '../../tests/window/window_frame_reads';
+import { LIST } from '../../tests/window/workspace_again';
+import { ACME, NORTHWIND, SIDE_PROJECT, workspacesRead } from '../../tests/window/workspaces';
+import { readWorkspaceAgain } from './open';
+
+/** Opens Side Project, and has a frame have the area find that it went too. */
+async function anotherOpensAndGoes(shell: StandInShell): Promise<void> {
+  await opensAnother();
+  await act(() => shell.frame(streamClosed('access_changed')));
+  await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(2));
+  await act(async () => shell.answerWaiting(BY_ID, GONE));
+}
+
+test('workspaces_012_a_read_of_the_workspace_that_the_person_left_changes_nothing_of_the_next', async () => {
+  for (const answer of [versionOf(2, 'admin'), GONE, INTERNAL_ERROR]) {
+    const shell = await asked(LEAVING);
+    await act(() => shell.frame(streamClosed('access_changed')));
+    await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(2));
+    await confirms(shell, LEAVING, ENDED);
+    await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
+    await screen.findByText('first page of Side Project');
+
+    await act(async () => shell.answerWaiting(BY_ID, answer));
+
+    await settled();
+    expect(control().textContent).toContain('Side Project');
+    expect(screen.getByText('first page of Side Project')).toBeDefined();
+    expect(shell.requestsOf(LIST)).toHaveLength(2);
+    expect(shell.requestsOf(BY_ID)).toHaveLength(2);
+    await presses('Close');
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('workspaces_018_what_waited_for_a_read_of_the_workspace_as_the_person_left_it_learns_that_it_went_once_the_next_shows', async () => {
+  const shell = await asked(LEAVING);
+  let shown: boolean | null = null;
+  const learns = readWorkspaceAgain(ACME.id).then((went) => {
+    shown = went && screen.queryByText('first page of Side Project') !== null;
+  });
+  await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(2));
+  await confirms(shell, LEAVING, ENDED);
+
+  await act(async () => shell.answerWaiting(BY_ID, GONE));
+
+  await settled();
+  expect(shown).toBeNull();
+  shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT));
+  await act(() => learns);
+  expect(shown).toBe(true);
+});
+
+test('workspaces_016_no_workspace_says_no_more_which_went_once_the_person_left_one_since', async () => {
+  const shell = await asked(LEAVING, workspacesRead(), workspacesRead(acmeAs('admin')), workspacesRead());
+  await userEvent.keyboard('{Escape}');
+  await isGone(LEAVE_IT);
+  await act(() => shell.frame(streamClosed('access_changed')));
+  await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(2));
+  await act(async () => shell.answerWaiting(BY_ID, GONE));
+  await screen.findByText(`${WENT}.`);
+  shell.replies(BY_ID, versionOf(3, 'admin'));
+  await act(() => shell.frame(membershipCreated(ACME.id)));
+  await userEvent.click(await screen.findByRole('button', { name: LEAVING.name }));
+
+  await confirms(shell, LEAVING, ENDED);
+
+  expect(await screen.findByRole('heading', { name: "You're not in a workspace" })).toBeDefined();
+  expect(toastOf(LEAVING.done)).toBeDefined();
+  expect(screen.queryByText(`${WENT}.`)).toBeNull();
+});
+
+test('workspaces_016_a_workspace_that_went_while_the_person_left_another_is_said_after_try_again', async () => {
+  const shell = await asked(LEAVING, { kind: 'no_answer' }, workspacesRead(NORTHWIND));
+  await confirms(shell, LEAVING, { kind: 'waits' });
+  await anotherOpensAndGoes(shell);
+  await screen.findByText('failed');
+
+  await answersEnded(shell, LEAVE);
+  await presses('Close');
+  await presses('Read again');
+
+  expect(await screen.findByText('You no longer have access to Side Project')).toBeDefined();
+});
+
+test('workspaces_018_what_waits_for_the_workspace_that_the_person_left_learns_that_it_went_once_the_next_shows', async () => {
+  const shell = await asked(LEAVING);
+  await confirms(shell, LEAVING, ENDED);
+  let shown: boolean | null = null;
+  const learns = readWorkspaceAgain(ACME.id).then(() => {
+    shown = screen.queryByText('first page of Side Project') !== null;
+  });
+
+  shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT));
+  await act(() => learns);
+
+  expect(shown).toBe(true);
+});
+
+test('workspaces_039_another_workspace_that_goes_before_the_answer_is_said_at_once', async () => {
+  const shell = await asked(LEAVING, workspacesRead(NORTHWIND));
+  await confirms(shell, LEAVING, { kind: 'waits' });
+
+  await anotherOpensAndGoes(shell);
+
+  expect(await screen.findByText('You no longer have access to Side Project')).toBeDefined();
+});
+
+test('workspaces_040_a_failure_shows_in_the_confirmation_which_stays', async () => {
+  for (const ending of [LEAVING, DELETION]) {
+    const shell = await asked(ending);
+
+    await confirms(shell, ending, INTERNAL_ERROR);
+
+    const line = await within(dialog(ending.asks)).findByRole('alert');
+    expect(line.textContent?.startsWith(`${ending.failed}. Try again, or quote reference`)).toBe(true);
+    expectWorking(dialogs(ending.asks, ending.name), false);
+    expect(control().textContent).toContain('Acme');
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('workspaces_040_too_many_tries_have_the_confirmation_wait', async () => {
+  const shell = await asked(LEAVING);
+
+  await confirms(shell, LEAVING, TOO_MANY);
+
+  await waitFor(() =>
+    expect(waitLine().textContent).toBe('Too many tries. You can try again in 12 minutes.'),
+  );
+});
+
+test('workspaces_040_a_failure_that_comes_once_the_confirmation_has_gone_names_no_workspace', async () => {
+  for (const [ending, says] of [
+    [LEAVING, "Couldn't leave the workspace"],
+    [DELETION, "Couldn't delete the workspace"],
+  ] as const) {
+    const shell = await asked(ending);
+    await confirms(shell, ending, { kind: 'waits' });
+    await leavesThePage();
+
+    await act(async () => shell.answerWaiting(ending.operation, INTERNAL_ERROR));
+
+    expect(toastOf(says)).toBeDefined();
+    await presses('Close');
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('workspaces_040_a_workspace_that_someone_else_ended_meanwhile_is_said_once_the_request_has_ended', async () => {
+  for (const [next, says] of [
+    [workspacesRead(SIDE_PROJECT), WENT],
+    [workspacesRead(), `${WENT}.`],
+  ] as const) {
+    const shell = await goesMeanwhile(next);
+    expect(screen.queryByText(says)).toBeNull();
+
+    await act(async () => shell.answerWaiting(LEAVE, { kind: 'answered', code: 'request.not_found' }));
+
+    expect(await screen.findByText(says)).toBeDefined();
+    expect(screen.queryByText('You left Acme')).toBeNull();
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('workspaces_040_what_is_said_once_the_request_has_ended_names_the_workspace_that_is_open_then', async () => {
+  const shell = await goesMeanwhile(workspacesRead(NORTHWIND));
+  await screen.findByText('first page of Northwind');
+  await opensAnother();
+
+  await act(async () => shell.answerWaiting(LEAVE, { kind: 'answered', code: 'request.not_found' }));
+
+  expect(await screen.findByText(WENT)).toBeDefined();
+  expect(screen.getByText("You're now in Side Project.")).toBeDefined();
+});
+
+test('workspaces_040_nothing_is_said_of_a_workspace_that_is_open_again_as_the_request_ends_nor_where_none_is', async () => {
+  const again = acmeAs('admin');
+  for (const [opensMeanwhile, shows] of [
+    [
+      async (shell: StandInShell) => {
+        shell.replies(LIST, workspacesRead(NORTHWIND, again));
+        await userEvent.click(control());
+        await userEvent.click(await screen.findByRole('option', { name: 'Acme' }));
+      },
+      'To another page',
+    ],
+    [
+      async (shell: StandInShell) => {
+        await act(() => shell.frame(streamClosed('access_changed')));
+        await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(3));
+        shell.replies(LIST, workspacesRead());
+        await act(async () => shell.answerWaiting(BY_ID, GONE));
+      },
+      'You no longer have access to Northwind.',
+    ],
+  ] as const) {
+    const shell = await goesMeanwhile(workspacesRead(NORTHWIND));
+    await screen.findByText('first page of Northwind');
+    await opensMeanwhile(shell);
+    expect(await screen.findByText(shows)).toBeDefined();
+
+    await act(async () => shell.answerWaiting(LEAVE, { kind: 'answered', code: 'request.not_found' }));
+
+    await expectNoToast();
+    expect(screen.getByText(shows)).toBeDefined();
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('workspaces_040_a_workspace_that_opened_since_stays_open_as_the_request_ends', async () => {
+  const shell = await goesMeanwhile(workspacesRead(), workspacesRead(NORTHWIND));
+  await screen.findByRole('heading', { name: "You're not in a workspace" });
+  await act(() => shell.frame(membershipCreated(NORTHWIND.id)));
+  await screen.findByText('first page of Northwind');
+
+  await act(async () => shell.answerWaiting(LEAVE, { kind: 'answered', code: 'request.not_found' }));
+
+  await expectNoToast();
+  expect(screen.getByText('first page of Northwind')).toBeDefined();
+});
+
+test('workspaces_040_what_waits_to_be_said_of_a_workspace_goes_with_the_session', async () => {
+  const shell = await goesMeanwhile(workspacesRead(SIDE_PROJECT));
+  await screen.findByText('first page of Side Project');
+  await act(async () => screen.getByText('Sign out').click());
+
+  await act(async () => shell.answerWaiting(LEAVE, { kind: 'answered', code: 'request.not_found' }));
+
+  await expectNoToast();
+});
+
+test('workspaces_040_a_workspace_that_the_person_left_and_joined_again_is_said_as_any_other_as_it_goes', async () => {
+  const again = workspacesRead(acmeAs('admin'), SIDE_PROJECT);
+  const shell = await asked(LEAVING, again, workspacesRead(SIDE_PROJECT));
+  await confirms(shell, LEAVING, ENDED);
+  await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(2));
+
+  await act(async () => shell.answerWaiting(BY_ID, GONE));
+
+  expect(await screen.findByText(WENT)).toBeDefined();
+});
+
+test('workspaces_040_a_workspace_that_goes_later_is_said_as_any_other', async () => {
+  const shell = await asked(LEAVING, workspacesRead(NORTHWIND, SIDE_PROJECT), workspacesRead(SIDE_PROJECT));
+  await confirms(shell, LEAVING, ENDED);
+  await screen.findByText('first page of Northwind');
+  await presses('Close');
+
+  await act(() => shell.frame(streamClosed('access_changed')));
+  await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(2));
+  await act(async () => shell.answerWaiting(BY_ID, GONE));
+
+  expect(await screen.findByText('You no longer have access to Northwind')).toBeDefined();
+});

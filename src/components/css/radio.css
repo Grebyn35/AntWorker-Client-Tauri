@@ -104,14 +104,9 @@
       background-color 140ms ease-out,
       transform 140ms var(--bui-ease);
   }
-  /* The kit's rule, but for a radio that is chosen, whose color says that it is, and which the kit's draws as
-     one that isn't while the pointer is over it. */
-  .radio:where(:not([data-selected], :has(input:checked))):has(
-      [data-slot="radio-content"][data-hovered="true"]
-    )
-    .radio__control,
+  .radio:has([data-slot="radio-content"][data-hovered="true"]) .radio__control,
   /* biome-ignore lint/style/noDescendingSpecificity: the kit's rules, in its order: where both match, the earlier one, which is the more specific, wins */
-  .radio:where(:not([data-selected], :has(input:checked))):hover .radio__control {
+  .radio:hover .radio__control {
     border-color: oklch(0.773 0.016 251.194);
     background: oklch(0.966 0.003 228.784);
   }
@@ -150,11 +145,6 @@
   [data-theme="dark"] .radio__control {
     border-color: oklch(0.45 0.017 254.711);
     background: oklch(0.346 0.015 252.294);
-  }
-  /* The colors of a checkbox there, since the kit has none of a radio's own: the light theme's would show. */
-  [data-theme="dark"] .radio:hover .radio__control {
-    border-color: oklch(0.521 0.019 254);
-    background: oklch(0.391 0.016 251.761);
   }
   [data-theme="dark"] .radio[data-selected] .radio__control,
   [data-theme="dark"] .radio:has(input:checked) .radio__control {

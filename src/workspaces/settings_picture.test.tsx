@@ -187,6 +187,19 @@ test('workspaces_035_remove_asks_against_the_version_and_the_first_letter_shows_
   expect(within(toast).getByText("The name's first letter stands in.")).toBeDefined();
 });
 
+test('workspaces_027_a_removal_names_the_version_that_the_uploads_answer_gave', async () => {
+  const uploaded = versionOf(2, 'owner', { picture_url: picturePath(2) });
+  const shell = await uploads([uploaded], [WITH_PICTURE, { kind: 'waits' }]);
+  shell.replies(REMOVE_PICTURE, { kind: 'waits' });
+  await waitFor(() => expectDisabled(button('Remove'), false));
+
+  await presses('Remove');
+
+  expect(shell.requestsOf(REMOVE_PICTURE)).toEqual([
+    { operation: REMOVE_PICTURE, path: { workspace_id: ACME.id }, if_match: '"2"' },
+  ]);
+});
+
 test('workspaces_035_a_picture_that_was_removed_elsewhere_gives_the_focus_of_remove_on', async () => {
   const shell = await settingsShown({ reads: [WITH_PICTURE, versionOf(2)] });
   button('Remove').focus();

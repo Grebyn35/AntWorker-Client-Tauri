@@ -47,6 +47,22 @@ struct Module {
     takes_all: Vec<String>,
 }
 
+impl Module {
+    /// What `tokens` take by each `import * as` and each `import(` of theirs ([`taken_whole`]), and nothing else.
+    fn of_files_named(tokens: &[Token]) -> Self {
+        let mut module = Self::default();
+        for (at, specifier) in taken_whole(tokens) {
+            match taken_later(&tokens[..at]) {
+                Some(names) => module
+                    .takes
+                    .extend(names.map(|name| (name.to_owned(), specifier.clone()))),
+                None => module.takes_all.push(specifier),
+            }
+        }
+        module
+    }
+}
+
 /// Fails where [`walk::files`] fails, with that failure alone, and otherwise on each `*.ts` and
 /// `*.tsx` file under one of [`DIRS`], but under [`types::TYPESCRIPT_DIR`], that can't be read as
 /// text, on each `export` whose form the check doesn't read ([`module`]), and, but in a file of
@@ -55,9 +71,9 @@ struct Module {
 /// - on each name that an area's index file, `src/<area>/index.ts`, exports and that no file
 ///   outside `src/<area>/` takes.
 ///
-/// A file takes a name of another by an `import { ... } from`, or an `export { ... } from`, whose
-/// specifier starts with `./` or `../` and leads to the file ([`led_to`]), and each name of it by an
-/// `import * as` or an `import(` of such a specifier.
+/// A file takes a name of another by an `import { ... } from`, an `export { ... } from`, or a
+/// `{ ... } = await import(`, whose specifier starts with `./` or `../` and leads to the file
+/// ([`led_to`]), and each name of it by an `import * as` or another `import(` of such a specifier.
 pub fn check(root: &Path) -> Vec<Failure> {
     let files = match walk::files(root) {
         Ok(files) => files,
@@ -145,16 +161,14 @@ fn led_to(path: &str, specifier: &str, paths: &HashSet<&str>) -> Option<String> 
 ///   names of [`BEFORE_A_KIND`] stand between, and each of an `export { ... }`, with `from` after
 ///   it or not, by the name after its `as` where it has one;
 /// - a name that it takes: each of an `import { ... } from` or an `export { ... } from`, by the
-///   name before its `as`, also after `type`, and each that the file exports of an `import * as` and of an `import(`.
+///   name before its `as`, also after `type`, and each of a `{ ... } = await import(`, by the name before its `:`
+///   ([`taken_later`]), and each that the file exports of an `import * as` and of another `import(`.
 ///
 /// It reads the `export` and the `import` that start a line outside each pair of brackets: a member
 /// may be named so. Adds a failure for each `export` of another form, such as `export *` or `export default`, and for
 /// one that declares another name after its first ([`declares_another`]).
 fn module(path: &str, tokens: &[Token], failures: &mut Vec<Failure>) -> Module {
-    let mut module = Module {
-        takes_all: taken_whole(tokens),
-        ..Module::default()
-    };
+    let mut module = Module::of_files_named(tokens);
     let mut depth = 0_usize;
     for (at, token) in tokens.iter().enumerate() {
         match token.kind {
@@ -230,9 +244,26 @@ fn module(path: &str, tokens: &[Token], failures: &mut Vec<Failure>) -> Module {
     module
 }
 
+/// The names that `tokens`, those before an `import(`, take of what it gives, where they end with
+/// `{ ... } = await`: the first of each part between the commas. `None` where they end otherwise.
+fn taken_later(tokens: &[Token]) -> Option<impl Iterator<Item = &str>> {
+    let [held @ .., close, equals, awaits] = tokens else {
+        return None;
+    };
+    if !(close.is_punct('}') && equals.is_punct('=') && awaits.is_ident("await")) {
+        return None;
+    }
+    let open = held.iter().rposition(|token| token.is_punct('{'))?;
+    let names = held[open + 1..].split(|token| token.is_punct(','));
+    Some(names.filter_map(|part| match &part.first()?.kind {
+        Kind::Ident(name) => Some(name.as_str()),
+        _ => None,
+    }))
+}
+
 /// The specifier of each `import * as <name> from`, also after `type`, and of each `import(` of a text
-/// in `tokens`.
-fn taken_whole(tokens: &[Token]) -> Vec<String> {
+/// in `tokens`, with where its `import` stands.
+fn taken_whole(tokens: &[Token]) -> Vec<(usize, String)> {
     tokens
         .iter()
         .enumerate()
@@ -245,7 +276,7 @@ fn taken_whole(tokens: &[Token]) -> Vec<String> {
                 _ => return None,
             };
             match &tokens.get(from)?.kind {
-                Kind::Str(specifier) => Some(specifier.clone()),
+                Kind::Str(specifier) => Some((at, specifier.clone())),
                 _ => None,
             }
         })

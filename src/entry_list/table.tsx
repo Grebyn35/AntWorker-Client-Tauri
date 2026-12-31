@@ -48,9 +48,9 @@ const LAYOUTS = {
     least: 'min-w-[448px]',
   },
   withoutWho: {
-    row: 'grid grid-cols-[clamp(96px,18%,172px)_minmax(190px,1.6fr)_minmax(110px,1fr)_52px]',
+    row: 'grid grid-cols-[clamp(96px,18%,172px)_minmax(190px,1.6fr)_minmax(110px,1.2fr)_52px]',
     header:
-      'block [&>tr]:grid [&>tr]:grid-cols-[clamp(96px,18%,172px)_minmax(190px,1.6fr)_minmax(110px,1fr)_52px]',
+      'block [&>tr]:grid [&>tr]:grid-cols-[clamp(96px,18%,172px)_minmax(190px,1.6fr)_minmax(110px,1.2fr)_52px]',
     least: 'min-w-[448px]',
   },
   withoutBoth: {
@@ -199,7 +199,7 @@ export function Rows({
             <Table.Row
               ref={id === added?.id ? addedRow : undefined}
               id={id}
-              textValue={sentence ?? action}
+              textValue={sentence ?? ''}
               className={layout.row}
             >
               <Table.Cell className={CELL}>
@@ -228,7 +228,8 @@ export function Rows({
               </Table.Cell>
             </Table.Row>
             {opened.has(id) ? (
-              <Table.Row id={`${id} details`} textValue={say.details} className="block">
+              // With no words by which typed letters would find it: they go to the entries' own rows.
+              <Table.Row id={`${id} details`} className="block">
                 <Table.Cell colSpan={columns} className="block h-auto border-0 p-0">
                   <Unfolding isOpen={isOpen}>
                     <Everything entry={entry} action={actionOf(entry)} lines={linesOf(entry)} />

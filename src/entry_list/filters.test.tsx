@@ -22,6 +22,7 @@ import {
 import { SECOND } from '../../tests/window/list';
 import { expectInOrder } from '../../tests/window/page';
 import type { StandInShell } from '../../tests/window/shell';
+import { expectIcon } from '../../tests/window/sidebar';
 import { followRegion } from '../components';
 import { Choice } from '.';
 
@@ -52,6 +53,15 @@ async function types(field: 'From' | 'To', digits: string): Promise<void> {
   // By the keyboard: a press in an empty field takes the focus where React Aria gives it.
   act(() => (first as HTMLElement).focus());
   await userEvent.keyboard(digits);
+}
+
+/** Shows the log on a device of the region `region`, and chooses the span between two days, whose fields then show. */
+async function betweenDays(region: string): Promise<StandInShell> {
+  followRegion(region);
+  const shell = await shown();
+  await opens('Any time', 'When');
+  await chooses('Between two days', 'radio');
+  return shell;
 }
 
 /** The moment that starts the day `month`/`day` of 2026 in the device's time zone, as the API takes it. */
@@ -92,6 +102,17 @@ test('entry_list_005_each_filter_opens_its_popover_and_gives_the_focus_back_as_i
   }
 });
 
+test('entry_list_005_a_press_outside_the_popover_closes_it_with_what_was_chosen_kept', async () => {
+  await shown();
+  await opens('All actions', 'Actions');
+  await chooses('Signed in');
+
+  await userEvent.click(document.body);
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await focusComesBackTo(() => filter('1 action'));
+});
+
 test('entry_list_005_each_change_has_the_list_read_again_with_every_filter_while_the_popover_stays', async () => {
   const shell = await shown(true);
   await opens('All actions', 'Actions');
@@ -109,7 +130,7 @@ test('entry_list_005_each_change_has_the_list_read_again_with_every_filter_while
     { limit: 50, action: ['session.created'], actor_user_id: Object.values(PEOPLE) },
   ]);
   expect(rows()).toHaveLength(2);
-  expect(screen.getByText('Searching')).toBeDefined();
+  expectInOrder(filter('Any time'), screen.getByText('Searching'), screen.getByRole('grid'));
   // The answer of the last read alone shows, and the next page is asked for with its filters.
   await answers(shell, entry(4));
   await answers(shell, entry(5));
@@ -182,7 +203,7 @@ test('entry_list_007_the_button_and_the_foot_say_how_many_are_chosen_and_clear_c
   const shell = await shown();
   await opens('All actions', 'Actions');
   const clear = () => screen.getByRole('button', { name: 'Clear' });
-  expect(screen.getByText('0 chosen')).toBeDefined();
+  expectInOrder(...screen.getAllByRole('checkbox'), screen.getByText('0 chosen'), clear());
   expectDisabled(clear(), true);
 
   await chooses('Signed in');
@@ -267,6 +288,27 @@ test('entry_list_008_a_day_is_one_of_the_devices_time_zone', async () => {
   }
 });
 
+test('entry_list_008_a_span_starts_with_its_first_day_where_a_day_since_had_25_hours', async () => {
+  const zone = process.env.TZ;
+  process.env.TZ = 'Europe/Stockholm';
+  followRegion('SE');
+  try {
+    const shell = await shown();
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-10T12:00:00Z') });
+    await opens('Any time', 'When');
+
+    await chooses('Last 30 days', 'radio');
+
+    // Summer time, two hours ahead, ended on 25 October.
+    expect(asked(shell).at(-1)).toEqual({ limit: 50, from: '2026-10-11T22:00:00.000Z' });
+    await chooses('Between two days', 'radio');
+    await types('To', '20261025');
+    expect(asked(shell).at(-1)).toEqual({ limit: 50, to: '2026-10-25T23:00:00.000Z' });
+  } finally {
+    process.env.TZ = zone;
+  }
+});
+
 test('entry_list_008_the_span_that_is_chosen_has_the_focus_as_the_popover_opens_and_the_arrows_choose', async () => {
   const shell = await shown();
   await opens('Any time', 'When');
@@ -320,10 +362,7 @@ test('entry_list_009_two_days_ask_from_the_first_moment_of_the_one_to_that_of_th
 });
 
 test('entry_list_009_the_days_stay_as_another_span_is_chosen_and_as_the_popover_closes', async () => {
-  followRegion('SE');
-  const shell = await shown();
-  await opens('Any time', 'When');
-  await chooses('Between two days', 'radio');
+  const shell = await betweenDays('SE');
   // In the order of the region: the year, the month and the day.
   await types('From', '20261101');
   await types('To', '20261130');
@@ -341,15 +380,26 @@ test('entry_list_009_the_days_stay_as_another_span_is_chosen_and_as_the_popover_
 });
 
 test('entry_list_009_a_year_is_whole_from_its_fourth_digit_on', async () => {
-  followRegion('US');
-  const shell = await shown();
-  await opens('Any time', 'When');
-  await chooses('Between two days', 'radio');
+  const shell = await betweenDays('US');
 
   await types('From', '01011000');
 
   expect(filter('From Jan 1, 1000')).toBeDefined();
   expect(asked(shell)).toHaveLength(2);
+});
+
+test('entry_list_009_the_last_day_that_a_field_takes_asks_for_no_moment_after_it', async () => {
+  const shell = await betweenDays('US');
+
+  await types('To', '12309999');
+  expect(asked(shell).at(-1)).toEqual({ limit: 50, to: '9999-12-31T00:00:00.000Z' });
+
+  act(() => segment('To', 'day').focus());
+  await userEvent.keyboard('31');
+
+  // The day after it is of the year 10000, for which the contract's moments have no text.
+  expect(filter('Until Dec 31, 9999')).toBeDefined();
+  expect(asked(shell).at(-1)).toEqual({ limit: 50 });
 });
 
 test('entry_list_010_filters_that_nothing_matches_say_so_and_clear_filters_takes_each_away', async () => {
@@ -367,6 +417,7 @@ test('entry_list_010_filters_that_nothing_matches_say_so_and_clear_filters_takes
   expect(title.closest('[role="status"]')?.textContent).toBe(
     'Nothing matches these filtersTry fewer filters, or a longer time span.',
   );
+  expectIcon(title.closest('[role="status"]')?.previousElementSibling, 'ClockRotateRight');
   expect(screen.queryByRole('grid')).toBeNull();
 
   await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));

@@ -1,13 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { failuresOfEachKind, INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
+import { moveClock, personWithClock } from '../../tests/window/clock';
 import { expectDisabled, expectWaiting, expectWorking, waitLine } from '../../tests/window/controls';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { changeTheSearch, SECOND } from '../../tests/window/list';
 import { ADAM, memberFrame, membersAsked, OLIVIA, roleChanged } from '../../tests/window/members';
-import { expectInOrder, expectStillBars, toastOf } from '../../tests/window/page';
+import { barsOf, expectInOrder, expectStillBars, toastOf } from '../../tests/window/page';
 import { AVATAR_PATH, pictureShownIn } from '../../tests/window/pictures';
 import {
   answersEnded,
@@ -117,9 +118,25 @@ test('workspaces_041_an_opening_after_a_failure_shows_none', async () => {
   expect(within(dialog(TITLE)).queryByRole('alert')).toBeNull();
 });
 
+test('workspaces_044_the_toast_leaves_by_itself', async () => {
+  const shell = await transfers({ kind: 'waits' });
+  shell.replies(BY_ID, { kind: 'waits' });
+  personWithClock();
+  await answersEnded(shell, TRANSFER);
+  await act(async () => shell.answerWaiting(BY_ID, versionOf(2, 'admin')));
+  expect(toastOf('Adam Admin now owns Acme')).toBeDefined();
+
+  moveClock(5_000);
+
+  expect(screen.queryByText('Adam Admin now owns Acme')).toBeNull();
+  vi.useRealTimers();
+});
+
 test('workspaces_042_the_list_holds_each_member_but_the_owner_with_their_address_and_role', async () => {
   const shell = await opensTheDialog({ kind: 'waits' });
-  expectStillBars(dialog(TITLE).querySelector('.overflow-y-auto') as Element);
+  expectStillBars(dialog(TITLE));
+  // Each stands for a row, in its shape: a picture beside words.
+  expect(barsOf(dialog(TITLE)).children).toHaveLength(3);
   expect(shell.requestsOf(MEMBERS)).toEqual([membersAsked()]);
 
   await act(async () =>
@@ -227,8 +244,14 @@ test('workspaces_043_a_press_a_key_and_enter_each_choose_one_member_who_shows_th
 
     await choose();
 
-    expect(row('Adam Admin').getAttribute('aria-selected')).toBe('true');
-    expect(row('Mia Member').getAttribute('aria-selected')).toBe('false');
+    const ticks = ['Adam Admin', 'Mia Member'].map((name) => [
+      row(name).getAttribute('aria-selected'),
+      row(name).querySelector('.list-box-item__indicator')?.hasAttribute('data-visible'),
+    ]);
+    expect(ticks).toEqual([
+      ['true', true],
+      ['false', false],
+    ]);
     expectDisabled(transferButton(), false);
     undrawAndRemoveStandInShell();
   }
@@ -348,6 +371,42 @@ test('workspaces_045_a_member_who_is_no_more_has_the_list_read_again', async () 
   await waitFor(() => expect(rows()).toHaveLength(1));
   expect(within(dialog(TITLE)).getByRole('alert').textContent).toContain(FAILED);
   expectDisabled(transferButton(), true);
+  expect(document.activeElement).toBe(field());
+});
+
+test('workspaces_043_where_the_row_of_who_was_chosen_goes_the_button_gives_its_focus_to_the_search', async () => {
+  for (const holds of [transferButton, () => dialogs(TITLE, 'Cancel')]) {
+    const shell = await opensTheDialog(membersRead(MIA, ADAM, OLIVIA), { kind: 'waits' });
+    await userEvent.click(row('Adam Admin'));
+    act(() => holds().focus());
+    expect(document.activeElement).toBe(holds());
+    await act(() => shell.frame(memberFrame('member.left', ADAM)));
+
+    await act(async () => shell.answerWaiting(MEMBERS, membersRead(MIA, OLIVIA)));
+
+    // At once, before a frame is drawn in which React Aria would bring the focus back into the dialog.
+    expect(rows()).toHaveLength(1);
+    expectDisabled(transferButton(), true);
+    expect(document.activeElement).toBe(holds === transferButton ? field() : holds());
+    await userEvent.keyboard('{Escape}');
+    await isGone(TITLE);
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('workspaces_044_the_button_works_on_with_the_focus_where_a_frame_takes_the_row_of_who_was_chosen', async () => {
+  const owner = { ...ADAM, role: 'owner' } as const;
+  const shell = await opensTheDialog(membersRead(MIA, ADAM, OLIVIA), membersRead(MIA, owner));
+  shell.replies(TRANSFER, { kind: 'waits' });
+  shell.replies(BY_ID, { kind: 'waits' });
+  await userEvent.click(row('Adam Admin'));
+  await userEvent.click(transferButton());
+
+  await act(() => shell.frame(workspaceTransferred(ACME.id)));
+
+  await waitFor(() => expect(rows()).toHaveLength(1));
+  expectWorking(transferButton(), true);
+  expect(document.activeElement).toBe(transferButton());
 });
 
 test('workspaces_045_too_many_tries_have_the_button_wait_with_a_line', async () => {

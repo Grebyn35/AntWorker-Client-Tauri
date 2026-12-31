@@ -123,7 +123,7 @@ pub fn entry(
 }
 
 /// Five entries of a workspace's log, as a reader sees them who may see their clients where `clients`: a role that
-/// Olivia Owner changed, an invitation, a renaming by someone who is no member, a refused request, and the leaving
+/// Olivia Owner changed, an invitation, a renaming, a refused request, and the leaving
 /// of an account that was deleted.
 #[must_use]
 pub fn five_entries(clients: bool) -> Vec<Value> {

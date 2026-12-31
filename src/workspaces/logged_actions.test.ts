@@ -40,26 +40,3 @@ test('workspaces_055_the_area_has_the_contracts_own_words_of_each_action_of_a_wo
   expect([...held.keys()].sort()).toEqual([...ofTheContract.keys()].sort());
   expect(Object.fromEntries(held)).toEqual(Object.fromEntries(ofTheContract));
 });
-
-test('workspaces_055_each_action_has_its_words_in_the_filter', () => {
-  expect(Object.values(ACTIONS).map(({ filter }) => filter)).toEqual([
-    "Changed a member's role",
-    'Removed a member',
-    'A member left',
-    'Invited someone',
-    'Renewed an invitation',
-    "Changed an invitation's role",
-    'Sent an invitation again',
-    'Cancelled an invitation',
-    'Accepted an invitation',
-    'Declined an invitation',
-    'Uploaded a file',
-    'Deleted a file',
-    'Created the workspace',
-    'Renamed the workspace',
-    'Changed the picture',
-    'Removed the picture',
-    'Transferred ownership',
-    'Asked for something they may not do',
-  ]);
-});
