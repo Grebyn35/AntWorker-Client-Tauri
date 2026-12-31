@@ -16,7 +16,6 @@ import { expectRightBeside, expectRightUnder, holderOf, toastOf } from '../../te
 import {
   ACCOUNT,
   button,
-  expectToastOf,
   frameGoes,
   leaves,
   nameField,
@@ -33,6 +32,7 @@ import {
 } from '../../tests/window/profile';
 import type { Reply, StandInShell } from '../../tests/window/shell';
 import { fieldErrors, fieldErrorsOfAnotherCode, NOTHING_CHANGED } from '../../tests/window/sign_in';
+import { expectToastOf } from '../../tests/window/toasts';
 import { userUpdated } from '../../tests/window/window_frame_reads';
 
 const TITLE = "Couldn't save your name";

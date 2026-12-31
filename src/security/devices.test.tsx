@@ -34,12 +34,12 @@ import {
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { SECOND } from '../../tests/window/list';
 import { expectInOrder, expectStillBars, toastOf } from '../../tests/window/page';
-import { expectToastOf } from '../../tests/window/profile';
 import { leaves, NOTHING } from '../../tests/window/security';
 import { TRACE_ID } from '../../tests/window/shell';
 import { refusal } from '../../tests/window/sign_in';
 import { reduceMotion } from '../../tests/window/system';
 import { columnsOf, sends, wordsShownIn } from '../../tests/window/table';
+import { expectToastOf } from '../../tests/window/toasts';
 
 test('security_036_the_page_lists_the_accounts_sessions_with_what_each_began_with_and_when', async () => {
   const shell = await devicesShown(sessionsRead(PHONE, THIS, IMAC, UNNAMED));

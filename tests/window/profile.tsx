@@ -12,10 +12,9 @@ import { HeldAccount, useAccountRead, useProfilePage } from '../../src/profile';
 import { type ChosenFile, HeldPictures, HeldTransfers, Toasts } from '../../src/shell';
 import { ConfirmItsYou } from '../../src/sign_in';
 import { settled } from './draw';
-import { toastOf } from './page';
 import { AVATAR_PATH, picturesOfPaths } from './pictures';
 import { type Reply, type StandInShell, shellTakingLines } from './shell';
-import { labeledInput, NOTHING_CHANGED, refusal } from './sign_in';
+import { labeledInput, refusal } from './sign_in';
 import { aSession, read, signedIn, startedOn } from './start';
 import { giveSystemTheme, reduceMotion } from './system';
 import { accountReadWith, userUpdated } from './window_frame_reads';
@@ -186,33 +185,6 @@ export async function typedWhile(second: Reply): Promise<StandInShell> {
   await waitFor(() => expect(shell.requestsOf(ACCOUNT)).toHaveLength(2));
   await settled();
   return shell;
-}
-
-/** What the toast of a failure of each kind says, whose title names what was tried where it is `null` here (SHELL-059, SHELL-060). */
-const TOASTS = {
-  refusal: { title: null, line: NOTHING_CHANGED },
-  undocumented: { title: null, line: 'Nothing was changed. Try again.' },
-  no_answer: {
-    title: 'No connection',
-    line: 'Nothing was changed. Check your connection, then try again.',
-  },
-} as const;
-
-/**
- * Waits until the toast of `failure` shows, of a request of a control whose failure has the title `title`,
- * and closes it, or fails where one shows after a failure that an area answered.
- */
-export async function expectToastOf(failure: Reply, title: string): Promise<void> {
-  if (failure.kind === 'answered') {
-    await settled();
-    expect(screen.queryByRole('alertdialog')).toBeNull();
-    return;
-  }
-  const said = TOASTS[failure.kind as keyof typeof TOASTS];
-  const toast = await waitFor(() => toastOf(said.title ?? title));
-  expect(within(toast).getByText(said.line)).toBeDefined();
-  await userEvent.click(within(toast).getByRole('button', { name: 'Close' }));
-  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
 }
 
 /** The account of the version 1 with a photo, as a read of it gives it. */

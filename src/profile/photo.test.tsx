@@ -18,7 +18,6 @@ import { pictureShownIn } from '../../tests/window/pictures';
 import {
   ACCOUNT,
   button,
-  expectToastOf,
   FACE,
   frameGoes,
   leaves,
@@ -34,6 +33,7 @@ import {
 } from '../../tests/window/profile';
 import type { Reply, StandInShell } from '../../tests/window/shell';
 import { NOTHING_CHANGED, refusal } from '../../tests/window/sign_in';
+import { expectToastOf } from '../../tests/window/toasts';
 import { goes, picks, uploadsOf } from '../../tests/window/uploads';
 import { userUpdated } from '../../tests/window/window_frame_reads';
 

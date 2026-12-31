@@ -63,7 +63,9 @@ function Shows() {
   return (
     <>
       <p>{read.state}</p>
-      {read.state === 'read' && open === null ? <NoWorkspace went={read.went} /> : null}
+      {read.state === 'read' && open === null ? (
+        <NoWorkspace went={read.went} onCreated={(workspace) => read.choose(workspace, false)} />
+      ) : null}
       {open === null ? null : (
         <>
           <p>{`open: ${open.name}`}</p>

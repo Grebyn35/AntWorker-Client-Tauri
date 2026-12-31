@@ -17,7 +17,6 @@ import {
   dialog,
   dialogs,
   emailTurnedOff,
-  expectToastOf,
   newEmailField,
   profileShown,
   SEND_CODE,
@@ -26,6 +25,7 @@ import {
 } from '../../tests/window/profile';
 import { REFERENCE } from '../../tests/window/reference';
 import { fieldErrors, fieldErrorsOfAnotherCode, NOTHING_CHANGED, refusal } from '../../tests/window/sign_in';
+import { expectToastOf } from '../../tests/window/toasts';
 
 const IN_USE = refusal(409, 'auth.email_in_use');
 const WRONG_CODE = refusal(422, 'auth.wrong_code');

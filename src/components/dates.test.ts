@@ -41,12 +41,13 @@ test('components_003_a_date_and_a_time_read_at_the_devices_time_zone', () => {
 
 test('components_003_a_date_and_a_time_read_in_the_form_of_the_devices_region', () => {
   followRegion('SE');
-  const sweden = [formatDate(AT, 'date'), formatDate(AT, 'dateTime')];
+  const written = () => (['date', 'dateTime', 'moment'] as const).map((form) => formatDate(AT, form));
+  const sweden = written();
   followRegion('US');
-  const states = [formatDate(AT, 'date'), formatDate(AT, 'dateTime')];
+  const states = written();
 
-  expect(sweden).toEqual(['3 Dec 2026', '3 Dec 2026, 14:02']);
-  expect(states).toEqual(['Dec 3, 2026', 'Dec 3, 2026, 2:02 PM']);
+  expect(sweden).toEqual(['3 Dec 2026', '3 Dec 2026, 14:02', '3 Dec 2026, 14:02:00']);
+  expect(states).toEqual(['Dec 3, 2026', 'Dec 3, 2026, 2:02 PM', 'Dec 3, 2026, 2:02:00 PM']);
 });
 
 test('components_004_where_the_device_names_no_region_a_date_reads_in_the_form_of_the_language_alone', () => {

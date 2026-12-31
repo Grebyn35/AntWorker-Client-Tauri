@@ -26,6 +26,8 @@ mod sign_in;
 mod theme;
 mod window_frame;
 mod workspace_files;
+#[cfg(any(target_os = "linux", windows))]
+mod workspaces;
 mod your_files;
 
 pub use app::{
@@ -60,4 +62,9 @@ pub use window_frame::{
     account_opened, framed, framed_offering, members_shown, page, three_members, workspace,
 };
 pub use workspace_files::{CONTENT, UPLOAD, file, files_shown, four_files};
+#[cfg(any(target_os = "linux", windows))]
+pub use workspaces::{
+    LOG, acme_read, audit_log_opened, audit_log_shown, creating, five_entries, settings_opened,
+    settings_shown,
+};
 pub use your_files::{three_own_files, your_files_shown};

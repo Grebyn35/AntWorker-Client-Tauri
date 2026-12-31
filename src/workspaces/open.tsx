@@ -3,25 +3,26 @@
 // workspaces, `GET /v1/workspaces`, or none (WORKSPACES-001), or the one that the switcher opened
 // since (WORKSPACES-005), each of which the device keeps (WORKSPACES-011), and which the area reads
 // again where a frame says that it changed (WORKSPACES-012), and in whose place the next opens
-// where it went (WORKSPACES-015). Its reads are `Reads`, of `reads.ts`.
+// where it went (WORKSPACES-015), or where the person left or deleted it. Its reads are `Reads`, of
+// `reads.ts`.
 
 import { createContext, type ReactNode, use, useEffect, useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { type OperationName, operations, type Permission, type WorkspaceItem } from '../contract';
+import { type OperationName, operations, type Permission } from '../contract';
+import { type Changes, useChanges } from '../shell';
 import { useFrames } from '../startup';
-import { type OpenState, Reads } from './reads';
+import type { OpenState } from './held';
+import { Reads } from './reads';
 
-/** Where the read of the workspace that opens is, what sends it again, and what opens another. */
-type OpenRead = OpenState & {
-  /** Sends the read again, as where it failed. */
-  readonly again: () => void;
-  /**
-   * Holds `workspace` as the workspace that is open, in the place of the one that was, and reads it
-   * again where `changed` says that a frame that may have changed it came since the switcher opened
-   * (WORKSPACES-005).
-   */
-  readonly choose: (workspace: WorkspaceItem, changed: boolean) => void;
-};
+/**
+ * Where the read of the workspace that opens is, what sends it again, as where it failed, what opens another
+ * (`choose`), and what reads, changes and ends the open one, as {@link Reads} says of each.
+ */
+type OpenRead = OpenState &
+  Pick<Reads, 'again' | 'choose' | 'now' | 'readOne' | 'change' | 'ends'> & {
+    /** What the page Settings began that is under way, by a name that holds the workspace's ID, also where the page has gone since. */
+    readonly changes: Changes;
+  };
 
 /** The read of the workspace that opens, which `HeldWorkspace` holds. */
 const Held = createContext<OpenRead | null>(null);
@@ -96,7 +97,10 @@ export function HeldWorkspace({ children }: { readonly children: ReactNode }) {
   useFrames('stream.opened', reads.frame);
   useFrames('stream.closed', reads.frame);
   useFrames('membership.created', reads.frame);
-  return <Held value={{ ...read, again: reads.again, choose: reads.choose }}>{children}</Held>;
+  const changes = useChanges();
+  const { again, choose, now, readOne, change, ends } = reads;
+  const given = { ...read, again, choose, now, readOne, change, ends, changes };
+  return <Held value={given}>{children}</Held>;
 }
 
 /** The read of the workspace that opens, in what `HeldWorkspace` draws. Throws in what it doesn't draw. */

@@ -29,13 +29,14 @@ export function dateLocale(): string {
   return locale;
 }
 
-/** How a time is written: its day, its day and its time, or how far off it is from now. */
-type DateForm = 'date' | 'dateTime' | 'until';
+/** How a time is written: its day, its day and its time, its time with the seconds, or how far off it is from now. */
+type DateForm = 'date' | 'dateTime' | 'moment' | 'until';
 
 /**
  * Writes `at` in `form`, in the device's time zone: with the region `SE`, its day as
  * `3 Dec 2026`, its day and its time as the webview's `Intl` joins them, as `3 Dec 2026, 14:02`
- * where the window tests run, and how far off it is as `in 6 days`. How far off reads in minutes
+ * where the window tests run, the same with its seconds, as `3 Dec 2026, 14:02:11`, and how far off it is as
+ * `in 6 days`. How far off reads in minutes
  * while it is, rounded up to a whole minute, under 60 of them, in hours while it is, rounded up
  * to a whole hour, under 24 of them, and in days, rounded up to a whole day, from there, and
  * never less than 1 minute.
@@ -46,6 +47,8 @@ export function formatDate(at: Date, form: DateForm): string {
       return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(at);
     case 'dateTime':
       return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(at);
+    case 'moment':
+      return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' }).format(at);
     case 'until':
       return until(at.getTime() - Date.now());
   }

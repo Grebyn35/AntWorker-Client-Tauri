@@ -6,7 +6,7 @@
 import { createElement, type ReactNode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { followRegion, WindowLocale } from './components';
-import type { Profile, WorkspaceItem } from './contract';
+import type { Profile } from './contract';
 import { useMembersPage } from './members';
 import { type Page, type Pages, showChosen, WindowFrame } from './navigation';
 import { ChangeEmail, HeldAccount, useAccountRead, useProfilePage } from './profile';
@@ -41,9 +41,12 @@ import {
   HeldWorkspace,
   holdKeptWorkspace,
   NoWorkspace,
+  type OpenWorkspace,
   readPermissionsAgain,
   readWorkspaceAgain,
+  useAuditLogPage,
   useOpenWorkspace,
+  useSettingsPage,
   WorkspaceControl,
 } from './workspaces';
 import { useYourFilesPage } from './your_files';
@@ -85,14 +88,14 @@ function Drawn({
   signOut,
 }: {
   readonly account: Profile;
-  readonly open: WorkspaceItem | null;
+  readonly open: OpenWorkspace | null;
   readonly went: string | null;
-  readonly choose: (workspace: WorkspaceItem, changed: boolean) => void;
+  readonly choose: (workspace: OpenWorkspace, changed: boolean) => void;
   readonly signOut: () => Promise<SendFailure | null>;
 }): ReactNode {
   const pages: Pages = {
     own: pagesOf(),
-    workspace: pagesOf(useMembersPage(), useWorkspaceFilesPage()),
+    workspace: pagesOf(useMembersPage(), useWorkspaceFilesPage(), useAuditLogPage(), useSettingsPage()),
     everyWorkspace: pagesOf(),
     account: pagesOf(useProfilePage(), useSecurityPage(), useDevicesPage(), useYourFilesPage()),
   };
@@ -107,7 +110,14 @@ function Drawn({
       ...(account.avatar_url === undefined ? {} : { avatar_url: account.avatar_url }),
     },
     signOut,
-    ...(open === null ? { noPage: createElement(NoWorkspace, { went }) } : {}),
+    ...(open === null
+      ? {
+          noPage: createElement(NoWorkspace, {
+            went,
+            onCreated: (workspace: OpenWorkspace) => choose(workspace, false),
+          }),
+        }
+      : {}),
   });
 }
 

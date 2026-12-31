@@ -4,7 +4,7 @@
 // WORKSPACES-019).
 
 import { useCallback, useRef, useState } from 'react';
-import { EmptyState, firstLetterOf, Header, ListBox, SearchField, Skeleton } from '../components';
+import { Button, EmptyState, Header, Icons, ListBox, SearchField, Skeleton } from '../components';
 import type { Frame, WorkspaceItem } from '../contract';
 import {
   FailureNote,
@@ -15,10 +15,11 @@ import {
   send,
   useList,
   useListFocus,
-  usePicture,
 } from '../shell';
 import { useFrames } from '../startup';
+import type { OpenWorkspace } from './held';
 import { sameWorkspace } from './kept';
+import { Tile } from './tile';
 import { say } from './words';
 
 /** How many workspaces a page of the list holds: the contract's default for `limit`. */
@@ -69,7 +70,7 @@ function mayChange(frame: Frame, id: string): boolean {
 
 /** What the switcher takes: the open workspace, or `null`, what opens another, and what closes it. */
 interface SwitcherProps {
-  readonly open: WorkspaceItem | null;
+  readonly open: OpenWorkspace | null;
   /**
    * Opens `workspace` in the open one's place, which a frame may have changed since the switcher
    * opened where `changed` is true, so that its row may be older than the frame (WORKSPACES-005).
@@ -77,21 +78,8 @@ interface SwitcherProps {
   readonly onOpen: (workspace: WorkspaceItem, changed: boolean) => void;
   /** Closes the switcher, with focus back on the workspace's control. */
   readonly close: () => void;
-}
-
-/**
- * The tile of a workspace's row, the components' tile of a workspace, as the workspace's control
- * shows it, at the size of a row's: the picture of `picture_url`, the workspace's field of that
- * name in the contract, once the window holds it (SHELL-088), and its name's first letter, in
- * capitals, until then and where it has none.
- */
-function Tile({ name, picture_url }: { readonly name: string; readonly picture_url: string | undefined }) {
-  const shown = usePicture(picture_url);
-  return (
-    <span aria-hidden={true} className="sidebar__tile size-6">
-      {shown === undefined ? firstLetterOf(name) : <img src={shown} alt="" />}
-    </span>
-  );
+  /** Closes the switcher and opens the dialog that creates a workspace, or `null` where the deployment lets nobody create one. */
+  readonly onCreate: (() => void) | null;
 }
 
 /** The bars of the list's place (SHELL-092): three, in the shape of rows (WORKSPACES-006). */
@@ -112,7 +100,7 @@ function Bars() {
  * What the rows of the switcher take: those that show, and the one that the list says a page added,
  * where one came, with its ref.
  */
-interface RowsProps extends Omit<SwitcherProps, 'onOpen'> {
+interface RowsProps extends Omit<SwitcherProps, 'onOpen' | 'onCreate'> {
   readonly onOpen: (workspace: WorkspaceItem) => void;
   readonly rows: readonly WorkspaceItem[];
   readonly added: WorkspaceItem | null;
@@ -147,7 +135,7 @@ function Rows({ rows, added, addedRow, open, onOpen, close }: RowsProps) {
           textValue={row.name}
           className="h-10 gap-2 px-2"
         >
-          <Tile name={row.name} picture_url={row.picture_url} />
+          <Tile name={row.name} picture_url={row.picture_url} className="size-6" />
           <span className="type-label-strong min-w-0 flex-1 truncate">{row.name}</span>
           <ListBox.ItemIndicator />
         </ListBox.Item>
@@ -205,7 +193,8 @@ export function Switcher(props: SwitcherProps) {
   } else if (shown.rows.length > 0) {
     place = (
       <Rows
-        {...props}
+        open={props.open}
+        close={props.close}
         onOpen={(row) =>
           props.onOpen(
             row,
@@ -254,6 +243,22 @@ export function Switcher(props: SwitcherProps) {
       </div>
       {place}
       <ListFoot list={list} focus={focus.foot} />
+      {props.onCreate === null ? null : (
+        <>
+          <div className="mx-2 my-1 border-line border-t" />
+          <Button
+            variant="quiet"
+            size="sm"
+            className="h-10 w-full justify-start gap-2 rounded-control px-2"
+            onPress={props.onCreate}
+          >
+            <span className="inline-flex size-6 items-center justify-center text-ink-2">
+              <Icons.Plus width={15} height={15} />
+            </span>
+            <span className="type-ui text-ink">{say.createWorkspace}</span>
+          </Button>
+        </>
+      )}
     </>
   );
 }

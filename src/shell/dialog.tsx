@@ -142,7 +142,7 @@ export function DialogTitle({ icon, title }: { readonly icon: IconName | null; r
 
 /** What the form of a dialog takes. */
 interface FormProps {
-  readonly icon: IconName | null;
+  readonly icon: IconName;
   readonly title: string;
   readonly line: string;
   /** Whether the line says that something failed, so that a screen reader hears it as it shows (UI-10). */
@@ -151,8 +151,6 @@ interface FormProps {
   /** The words of the button that sends the form, and what that does. */
   readonly submit: string;
   readonly onSubmit: () => void;
-  /** Whether there is nothing to send yet, as while the person has chosen nobody of a list: the button is then disabled. */
-  readonly isIncomplete?: boolean;
   /** Takes the button that sends the form, where the dialog gives it focus. */
   readonly button?: RefObject<HTMLButtonElement | null>;
   /** The fields, where there are any. */
@@ -171,7 +169,6 @@ export function DialogForm({
   requests,
   submit,
   onSubmit,
-  isIncomplete = false,
   button,
   children,
 }: FormProps) {
@@ -205,7 +202,6 @@ export function DialogForm({
             variant="primary"
             isPending={working}
             isWaiting={until !== null}
-            isDisabled={isIncomplete}
             {...(button === undefined ? {} : { ref: button })}
           >
             {submit}

@@ -13,7 +13,7 @@ import { act, useState } from 'react';
 import { expect } from 'vitest';
 import type { WorkspaceItem } from '../../src/contract';
 import { HeldPictures } from '../../src/shell';
-import { WorkspaceControl } from '../../src/workspaces';
+import { type OpenWorkspace, WorkspaceControl } from '../../src/workspaces';
 import { focusComesBackTo } from './controls';
 import { changeTheSearch, SECOND, typeInWhileTheSearchWaits } from './list';
 import type { Reply, StandInShell } from './shell';
@@ -23,15 +23,15 @@ import { shellReplying } from './workspace_again';
 export { changeTheSearch, FIRST_PAGE, NEXT_PAGE, searchOf, THIRD } from './list';
 
 /** Holds another workspace as the open one of {@link Control}, while it is drawn. */
-let setOpenOne: ((open: WorkspaceItem) => void) | undefined;
+let setOpenOne: ((open: OpenWorkspace) => void) | undefined;
 
 /** The workspace's control of `first`, or of the workspace that {@link opensMeanwhile} gives it since. */
 function Control({
   first,
   onOpen,
 }: {
-  readonly first: WorkspaceItem | null;
-  readonly onOpen: (workspace: WorkspaceItem) => void;
+  readonly first: OpenWorkspace | null;
+  readonly onOpen: (workspace: OpenWorkspace) => void;
 }) {
   const [open, setOpen] = useState(first);
   setOpenOne = setOpen;
@@ -52,9 +52,9 @@ export function opensMeanwhile(workspace: WorkspaceItem): void {
  */
 export async function drawControl(
   shell: StandInShell,
-  open: WorkspaceItem | null = ACME,
-): Promise<WorkspaceItem[]> {
-  const opened: WorkspaceItem[] = [];
+  open: OpenWorkspace | null = ACME,
+): Promise<OpenWorkspace[]> {
+  const opened: OpenWorkspace[] = [];
   drawInStart(
     shell,
     <HeldPictures>
@@ -138,7 +138,7 @@ interface OpenSwitcher {
   /** The switcher, the dialog. */
   readonly switcher: HTMLElement;
   /** Each workspace that a press of the switcher asks to open, in turn, as {@link drawControl} gives them. */
-  readonly opened: WorkspaceItem[];
+  readonly opened: OpenWorkspace[];
 }
 
 /**

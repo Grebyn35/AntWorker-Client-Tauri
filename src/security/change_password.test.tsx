@@ -28,7 +28,6 @@ import {
   sendButton,
   typesPasswords,
 } from '../../tests/window/passwords';
-import { expectToastOf } from '../../tests/window/profile';
 import { WRONG_CODE, WRONG_PASSWORD } from '../../tests/window/proof';
 import {
   button,
@@ -43,6 +42,7 @@ import {
   WITH_APP,
 } from '../../tests/window/security';
 import { fieldErrors, refusal } from '../../tests/window/sign_in';
+import { expectToastOf } from '../../tests/window/toasts';
 
 test('security_017_change_password_opens_the_dialog_of_two_empty_fields_with_focus_on_the_first', async () => {
   await changing();

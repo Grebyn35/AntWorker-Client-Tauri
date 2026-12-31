@@ -14,7 +14,6 @@ import {
 } from '../../tests/window/controls';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { deferred, expectInOrder, toastOf } from '../../tests/window/page';
-import { expectToastOf } from '../../tests/window/profile';
 import { PROOF, PROVE, PROVED } from '../../tests/window/proof';
 import { answerOf, GOOGLE, type Pages, pagesOn, withProviders } from '../../tests/window/providers';
 import {
@@ -41,6 +40,7 @@ import {
 } from '../../tests/window/security';
 import type { Reply, StandInShell } from '../../tests/window/shell';
 import { refusal } from '../../tests/window/sign_in';
+import { expectToastOf } from '../../tests/window/toasts';
 
 /** The ways into an account with a password and Google, whose rows each have a button that removes it. */
 const BY_GOOGLE_TOO = { password: PASSWORD_WAY, providers: [GOOGLE_WAY] };

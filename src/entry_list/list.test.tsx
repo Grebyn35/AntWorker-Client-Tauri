@@ -1,0 +1,154 @@
+import { screen, waitFor, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { act } from 'react';
+import { expect, test } from 'vitest';
+import { failuresOfEachKind } from '../../tests/window/answers';
+import { expectTheNextTryAgainToTakeFocus } from '../../tests/window/controls';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import {
+  answers,
+  asked,
+  entry,
+  filter,
+  LOG,
+  logDrawn,
+  logPage,
+  logRead,
+  logShown,
+  rows,
+  wordsOfRows,
+} from '../../tests/window/entry_list';
+import { SECOND } from '../../tests/window/list';
+import { expectNoBars, expectStillBars } from '../../tests/window/page';
+import { columnsOf } from '../../tests/window/table';
+import { followRegion } from '../components';
+
+/** The table of the log. */
+const table = (): HTMLElement => screen.getByRole('grid', { name: 'Activity' });
+
+test('entry_list_001_a_row_of_each_entry_says_when_what_and_from_where_in_the_answers_order', async () => {
+  followRegion('SE');
+
+  const shell = await logShown([logRead(entry(1), entry(0, { action: 'sign_in.failed' }))]);
+
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Activity');
+  expect(columnsOf(table())).toEqual(['When', 'What', 'From', 'Details']);
+  expect(wordsOfRows()).toEqual([
+    ['3 Dec 2026, 13:02', 'It says sessionsession.created', '203.0.113.7', ''],
+    ['3 Dec 2026, 14:02', 'It says sign_insign_in.failed', '203.0.113.7', ''],
+  ]);
+  expect(asked(shell)).toEqual([{ limit: 50 }]);
+});
+
+test('entry_list_001_the_areas_column_of_who_did_it_stands_between_when_and_what', async () => {
+  await logShown([logRead(entry(0), entry(1, { actor_user_id: null }))], true);
+
+  expect(columnsOf(table())).toEqual(['When', 'Who', 'What', 'From', 'Details']);
+  expect(wordsOfRows().map((row) => row[1])).toEqual(['Somebody', 'Nobody']);
+});
+
+test('entry_list_001_an_entry_whose_sentence_waits_shows_a_bar_over_the_name_of_its_action', async () => {
+  await logShown([logRead(entry(0, { resource_type: 'reading' }), entry(1))]);
+
+  const [first, second] = rows() as [HTMLElement, HTMLElement];
+
+  expect(within(first).getByRole('rowheader').textContent).toBe('session.created');
+  expect(first.querySelectorAll('.skeleton')).toHaveLength(1);
+  expect(second.querySelector('.skeleton')).toBeNull();
+});
+
+test('entry_list_001_an_entry_of_an_action_that_the_area_has_no_words_for_is_passed_over', async () => {
+  // Names of an object's own properties, too, which no action has.
+  const others = ['export.requested', 'toString', '__proto__'].map((action, at) => entry(at, { action }));
+
+  await logShown([logRead(...others, entry(4))]);
+
+  expect(rows()).toHaveLength(1);
+});
+
+test('entry_list_002_the_client_reads_as_its_address_and_the_program_and_the_system_that_it_names', async () => {
+  const windows = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)';
+  const clients: [string | null, string][] = [
+    [`${windows} Chrome/131.0.0.0 Safari/537.36`, ' · Chrome, Windows'],
+    [`${windows} Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0`, ' · Edge, Windows'],
+    [`${windows} Chrome/130.0.0.0 Safari/537.36 OPR/115.0.0.0`, ' · Opera, Windows'],
+    ['Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0', ' · Firefox, Linux'],
+    [
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15',
+      ' · Safari, macOS',
+    ],
+    [
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0 Mobile/15E148 Safari/604.1',
+      ' · Chrome, iOS',
+    ],
+    ['Mozilla/5.0 (Android 15; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0', ' · Firefox, Android'],
+    ['curl/8.5.0', ''],
+    ['Acme/1.4.2 (Windows)', ' · Windows'],
+    ['Firefox/133.0', ' · Firefox'],
+    ['', ''],
+    [null, ''],
+  ];
+  const entries = clients.map(([userAgent], at) =>
+    entry(at, { client: { ip: '203.0.113.7', user_agent: userAgent } }),
+  );
+
+  await logShown([logRead(...entries, entry(20, { client: null }))]);
+
+  const shown = wordsOfRows().map((row) => row[2]);
+  expect(shown).toEqual([...clients.map(([, client]) => `203.0.113.7${client}`), '']);
+});
+
+test('entry_list_002_a_log_whose_entries_hold_no_client_has_no_column_of_it_until_one_does', async () => {
+  await logShown([logPage(SECOND, entry(0, { client: null })), logRead(entry(1))]);
+  expect(columnsOf(table())).toEqual(['When', 'What', 'Details']);
+
+  await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+
+  await waitFor(() => expect(columnsOf(table())).toEqual(['When', 'What', 'From', 'Details']));
+  expect(wordsOfRows().map((row) => row[2])).toEqual(['', '203.0.113.7']);
+});
+
+test('entry_list_003_the_next_page_comes_under_the_rows_with_the_focus_on_its_first', async () => {
+  const shell = await logShown([logPage(SECOND, entry(0)), logRead(entry(1), entry(2))]);
+
+  await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+
+  await waitFor(() => expect(rows()).toHaveLength(3));
+  expect(document.activeElement).toBe(rows()[1]);
+  expect(asked(shell)).toEqual([{ limit: 50 }, { limit: 50, cursor: SECOND }]);
+  expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+});
+
+test('entry_list_004_still_bars_stand_in_the_place_of_the_filters_and_of_the_rows_while_the_log_is_read', async () => {
+  for (const hasWho of [false, true]) {
+    const shell = logDrawn([{ kind: 'waits' }], hasWho);
+    const loading = await screen.findByRole('grid', { name: 'Activity, loading' });
+    expect(columnsOf(loading)).toEqual(['When', ...(hasWho ? ['Who'] : []), 'What', 'From', 'Details']);
+    expectStillBars(loading);
+    const heard = within(loading).getAllByRole('rowheader');
+    expect(heard.map(({ textContent }) => textContent)).toEqual(['Loading', 'Loading', 'Loading']);
+    expect(screen.queryAllByRole('button')).toEqual([]);
+    expect(document.querySelectorAll('.h-8.skeleton')).toHaveLength(hasWho ? 3 : 2);
+
+    await answers(shell, entry(0));
+
+    expectNoBars(document.body);
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('entry_list_004_a_failed_read_shows_the_note_under_the_filters_whose_try_again_reads_again', async () => {
+  for (const failure of failuresOfEachKind('request.second_factor_setup_required')) {
+    const shell = logDrawn([failure, failure, { kind: 'waits' }]);
+    await screen.findByText("Couldn't load the log");
+    expect(filter('All actions')).toBeDefined();
+    await expectTheNextTryAgainToTakeFocus();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await act(async () => shell.answerWaiting(LOG, logRead(entry(0))));
+
+    expect(rows()).toHaveLength(1);
+    expect(document.activeElement).toBe(filter('All actions'));
+    undrawAndRemoveStandInShell();
+  }
+});

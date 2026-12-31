@@ -14,7 +14,6 @@ import { expectNoCopyAndNoCut } from '../../tests/window/copy';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, expectInOrder, toastOf } from '../../tests/window/page';
 import { ADD, ADDED, addedField, adding, NEW } from '../../tests/window/passwords';
-import { expectToastOf } from '../../tests/window/profile';
 import { PROOF } from '../../tests/window/proof';
 import { WITHOUT_GOOGLE } from '../../tests/window/providers';
 import {
@@ -36,6 +35,7 @@ import {
 } from '../../tests/window/security';
 import type { StandInShell } from '../../tests/window/shell';
 import { fieldErrors, refusal } from '../../tests/window/sign_in';
+import { expectToastOf } from '../../tests/window/toasts';
 
 /** The button of the dialog that sends the password. */
 const send = () => dialogs(ADD, 'Add password');

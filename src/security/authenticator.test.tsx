@@ -15,7 +15,6 @@ import {
 import { copyAndCut, rangeOf } from '../../tests/window/copy';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, expectInOrder, toastOf } from '../../tests/window/page';
-import { expectToastOf } from '../../tests/window/profile';
 import { PROOF, PROVE, PROVED, WRONG_CODE } from '../../tests/window/proof';
 import {
   BY_PASSWORD,
@@ -46,6 +45,7 @@ import {
 } from '../../tests/window/security';
 import type { Reply, StandInShell } from '../../tests/window/shell';
 import { fieldErrors, labeledInput, refusal } from '../../tests/window/sign_in';
+import { expectToastOf } from '../../tests/window/toasts';
 import { QrCode } from '../components';
 import type { SetupResponse } from '../contract';
 
