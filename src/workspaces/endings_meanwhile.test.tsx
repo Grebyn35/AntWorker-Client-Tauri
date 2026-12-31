@@ -167,6 +167,33 @@ test('workspaces_018_what_waited_for_a_read_of_the_workspace_as_the_person_left_
   }
 });
 
+test('workspaces_016_a_workspace_that_the_person_left_and_that_goes_once_more_is_said_as_any_other', async () => {
+  // The read after they left it waits longer than the one after it went once more, or answers first, after which that one fails.
+  for (const isFirstLate of [true, false]) {
+    const shell = await asked(LEAVING);
+    await confirms(shell, LEAVING, ENDED);
+    await opensAnother();
+    shell.replies(LIST, workspacesRead(acmeAs('admin'), SIDE_PROJECT), { kind: 'waits' });
+    shell.replies(BY_ID, GONE);
+    await userEvent.click(control());
+    await userEvent.click(await screen.findByRole('option', { name: 'Acme' }));
+    await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(4));
+
+    if (isFirstLate) {
+      await act(async () => shell.answerNewestWaiting(LIST, workspacesRead(SIDE_PROJECT)));
+    } else {
+      await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
+      await act(async () => shell.answerWaiting(LIST, { kind: 'no_answer' }));
+      shell.replies(LIST, workspacesRead(SIDE_PROJECT));
+      await presses('Read again');
+    }
+
+    expect(await screen.findByText('You no longer have access to Acme')).toBeDefined();
+    expect(screen.getByText('first page of Side Project')).toBeDefined();
+    undrawAndRemoveStandInShell();
+  }
+});
+
 test('workspaces_016_no_workspace_says_no_more_which_went_once_the_person_left_one_since', async () => {
   const shell = await asked(LEAVING, workspacesRead(), workspacesRead(acmeAs('admin')), workspacesRead());
   await goesOnceNothingIsAsked(shell);

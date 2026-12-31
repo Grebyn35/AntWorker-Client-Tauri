@@ -403,16 +403,44 @@ test('workspaces_050_another_workspaces_page_reads_its_own_log_with_no_filter_an
   await waitFor(() => expect(shell.inputsOf('picture')).toHaveLength(pictures + 1));
 });
 
+/** Presses `Leave workspace` on the page Settings of the workspace `name`, and then in the confirmation. */
+async function leaves(name: string): Promise<void> {
+  await opensPage('Settings');
+  await userEvent.click(await screen.findByRole('button', { name: 'Leave workspace' }));
+  const asks = await screen.findByRole('alertdialog', { name: `Leave ${name}?` });
+  await userEvent.click(within(asks).getByRole('button', { name: 'Leave workspace' }));
+}
+
+test('workspaces_039_nothing_says_that_either_of_two_workspaces_went_that_the_person_left_at_once', async () => {
+  const shell = await started(acmeAs('admin'), { ...acmeAs('admin'), ...idOf(SIDE_PROJECT) });
+  shell.replies(BY_ID, versionOf(1, 'admin'), versionOf(1, 'admin', idOf(SIDE_PROJECT)));
+  shell.replies(LEAVE, { kind: 'waits' }, ENDED);
+  await leaves('Acme');
+  // Under the confirmation, which holds the window for the person until the request has ended.
+  await act(async () => screen.getByRole('button', { name: 'Members', hidden: true }).click());
+  await chooseInTheSwitcher(SIDE_PROJECT.name);
+  shell.replies(LIST, { kind: 'waits' });
+  await leaves('Side Project');
+  shell.replies(BY_ID, versionOf(1, 'admin', idOf(NORTHWIND)));
+
+  await act(async () => shell.answerWaiting(LEAVE, ENDED));
+  await act(async () =>
+    shell.answerWaiting(LIST, workspacesRead({ ...acmeAs('admin'), ...idOf(NORTHWIND) })),
+  );
+
+  expect(await screen.findByRole('button', { name: 'Northwind, switch workspace' })).toBeDefined();
+  await settled();
+  expect(openTitle()).toBe(firstEntry());
+  expect(screen.queryByText(/^You no longer have access/)).toBeNull();
+});
+
 test('workspaces_039_the_page_of_the_workspace_that_was_left_gives_way_to_the_next_ones_first', async () => {
   const shell = await started(acmeAs('admin'), SIDE_PROJECT);
   shell.replies(BY_ID, versionOf(1, 'admin'));
-  await opensPage('Settings');
-  await userEvent.click(await screen.findByRole('button', { name: 'Leave workspace' }));
   shell.replies(LEAVE, ENDED);
   shell.replies(LIST, workspacesRead(SIDE_PROJECT));
 
-  const asks = await screen.findByRole('alertdialog', { name: 'Leave Acme?' });
-  await userEvent.click(within(asks).getByRole('button', { name: 'Leave workspace' }));
+  await leaves('Acme');
 
   const control = await screen.findByRole('button', { name: 'Side Project, switch workspace' });
   expect(openTitle()).toBe(firstEntry());

@@ -62,6 +62,8 @@ export class Reads {
   private openings = 0;
   /** The workspace that went, whose message waits for the read of the person's workspaces that follows, also for the one after a failure (WORKSPACES-016). */
   private went: OpenWorkspace | null = null;
+  /** Whether that one went by the person's own hand, of which WORKSPACES-016 says nothing. */
+  private wentByPerson = false;
   /** The IDs, in small letters, of the workspaces that `workspaceChanged` took while a read of the person's workspaces was under way. */
   private readonly named = new Set<string>();
   /** Whether a frame said, while that read was under way, that the replay was cut short, or that the person's access changed. */
@@ -202,9 +204,8 @@ export class Reads {
 
   /**
    * Sends `request`, by which the person leaves or deletes the workspace `id`, and resolves once what opens in
-   * its place shows, where it was the open one (WORKSPACES-039), or rejects with the request's
-   * failure. That the workspace went is said as of any other only where the request failed: a frame can say so,
-   * and the next workspace open, before the request is answered.
+   * its place shows, where it was the open one (WORKSPACES-039), or rejects with the request's failure. That it went so
+   * is said as of any other only where the request failed: a frame can say so, and the next open, before the answer.
    */
   readonly ends = async (id: string, request: () => Promise<unknown>): Promise<void> => {
     this.news.awaits(id);
@@ -214,12 +215,10 @@ export class Reads {
       this.news.ended(id, false);
       throw failure;
     }
-    await this.left(id);
     this.news.ended(id, true);
-    // `Try again` after a failed read of the person's workspaces says nothing of it either.
-    if (this.went !== null && sameWorkspace(this.went.id, id)) {
-      this.went = null;
-    }
+    const shows = this.left(id);
+    this.wentByPerson ||= this.went !== null && sameWorkspace(this.went.id, id);
+    await shows;
   };
 
   /** Has the next workspace open, where the workspace `id` is the open one, which the person left or deleted, and resolves once it did. */
@@ -244,6 +243,7 @@ export class Reads {
    */
   private goes(open: OpenWorkspace, answering: readonly Waiting[]): void {
     this.went = open;
+    this.wentByPerson = false;
     const going = [...answering, ...ofWorkspace(this.waiting, open.id)];
     this.waiting = [];
     this.more = false;
@@ -387,7 +387,7 @@ export class Reads {
     }
     const before = this.held.state === 'read' ? this.held.went : null;
     this.hold(opens(open, open === null ? before : null), true);
-    if (went !== null) {
+    if (went !== null && !this.wentByPerson) {
       this.tellWhichWent(went);
     }
   }
