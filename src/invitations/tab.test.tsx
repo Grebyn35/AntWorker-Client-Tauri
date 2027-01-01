@@ -41,6 +41,9 @@ import { reduceMotion } from '../../tests/window/system';
 import { columnsOf, focusRowOfBars, sends, wordsIn } from '../../tests/window/table';
 import { ACME } from '../../tests/window/workspaces';
 
+/** The headers of the table's columns. */
+const COLUMNS = ['Email', 'Role', 'Invited by', 'Expires', 'Actions'];
+
 /** The read of a page of the invitations of Acme, with `asked` in its query. */
 const pageAsked = (asked: object = {}) => ({
   operation: INVITATIONS,
@@ -57,8 +60,7 @@ test('invitations_004_the_tab_shows_a_row_of_each_invitation_in_the_answers_orde
       ['invitee@example.com', 'Admin', 'Olivia Owner', 'in 2 days'],
     ]),
   );
-  const columns = columnsOf(screen.getByRole('grid', { name: 'Invitations' }));
-  expect(columns).toEqual(['Email', 'Role', 'Invited by', 'Expires', 'Actions']);
+  expect(columnsOf(screen.getByRole('grid', { name: 'Invitations' }))).toEqual(COLUMNS);
   expect(shell.requestsOf(INVITATIONS)).toEqual([pageAsked(), pageAsked()]);
 });
 
@@ -153,6 +155,7 @@ test('invitations_007_while_the_first_page_is_read_bars_stand_in_the_tab_and_not
   const shell = await tabDrawn({}, { kind: 'waits' });
 
   const grid = screen.getByRole('grid', { name: 'Invitations, loading' });
+  expect(columnsOf(grid)).toEqual(COLUMNS);
   const headers = within(grid).getAllByRole('rowheader');
   expect(headers.map((header) => header.textContent)).toEqual(['Loading', 'Loading', 'Loading']);
   expectStillBars(screen.getByRole('tabpanel'));

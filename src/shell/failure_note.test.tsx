@@ -1,10 +1,12 @@
 import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
+import { act, useState } from 'react';
 import { expect, test, vi } from 'vitest';
 import { TOO_MANY } from '../../tests/window/answers';
 import { moveClock, personWithClock } from '../../tests/window/clock';
 import { expectDisabled, expectWaiting } from '../../tests/window/controls';
 import { draw, undraw } from '../../tests/window/draw';
+import { button, namesFailed, namesField, namesFollow, namesShown } from '../../tests/window/list';
 import { expectAccessible, expectRightBeside } from '../../tests/window/page';
 import {
   expectCopyReferenceToCopy,
@@ -13,6 +15,7 @@ import {
   REFERENCE,
 } from '../../tests/window/reference';
 import { REFUSED } from '../../tests/window/shell';
+import { ACME, workspacesRead } from '../../tests/window/workspaces';
 import { FailureNote, type SendFailure, Toasts, useLostFocus } from './index';
 
 /** What a screen couldn't read, in its words, as `App-02-Members-states.dc.html`'s note names it. */
@@ -181,4 +184,43 @@ test('shell_069_try_again_is_disabled_while_the_area_says_so', async () => {
 
   expectDisabled(tryAgain(), true);
   expectDisabled(screen.getByRole('button', { name: 'Copy reference' }), false);
+});
+
+/** Has {@link Page} show the note of a failure, or what stands there while it reads, where it gets `null`. */
+let show: (failure: SendFailure | null) => void;
+
+/** A page with no list, whose note's buttons give their focus on to the next note's. */
+function Page() {
+  const [failure, setFailure] = useState<SendFailure | null>(REFUSED);
+  const focus = useLostFocus();
+  show = (next) => act(() => setFailure(next));
+  return failure === null ? null : (
+    <FailureNote title={TITLE} failure={failure} onTryAgain={() => undefined} focus={focus} />
+  );
+}
+
+test('shell_102_the_focus_that_copy_reference_takes_with_it_goes_to_the_try_again_that_shows', () => {
+  // The note goes and shows again, and the button alone goes, as where the note waits for the end of a `Retry-After`.
+  for (const failures of [[null, REFUSED], [{ ...REFUSED, ...TOO_MANY }]]) {
+    draw(<Page />);
+    act(() => button('Copy reference').focus());
+    expect(document.activeElement).toBe(button('Copy reference'));
+
+    for (const failure of failures) {
+      show(failure);
+    }
+
+    expect(document.activeElement).toBe(button('Try again'));
+    undraw();
+  }
+});
+
+test('shell_103_the_focus_that_copy_reference_takes_with_it_goes_to_the_lists_search_field', async () => {
+  const shell = await namesFailed(workspacesRead(ACME));
+  act(() => button('Copy reference').focus());
+
+  await namesFollow(shell);
+
+  await namesShown(1);
+  expect(document.activeElement).toBe(namesField());
 });

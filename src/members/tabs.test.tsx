@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act, useState } from 'react';
 import { expect, test } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { SECOND, THIRD } from '../../tests/window/list';
 import {
   ADAM,
@@ -115,7 +115,7 @@ test('members_018_until_the_members_were_read_once_neither_shows_and_then_both_s
   expect(screen.getByRole('button', { name: 'To the members' })).toBeDefined();
 });
 
-test('members_019_what_takes_the_place_of_the_bars_fades_in_and_nothing_as_a_tab_is_chosen_again_or_the_tabs_go', async () => {
+test('members_019_what_takes_the_place_of_the_bars_fades_in_and_nothing_as_a_tab_is_chosen_again_or_the_tabs_come_or_go', async () => {
   const shell = await withNotes({ kind: 'waits' });
   const fades = (): boolean => field().closest('.motion-fade-in') !== null;
   await act(async () => shell.answerWaiting(MEMBERS, membersRead(ADAM, OLIVIA)));
@@ -124,8 +124,10 @@ test('members_019_what_takes_the_place_of_the_bars_fades_in_and_nothing_as_a_tab
   await userEvent.click(screen.getByRole('tab', { name: 'Notes 3' }));
   await userEvent.click(screen.getByRole('tab', { name: 'Members' }));
   expect(fades()).toBe(false);
-  act(() => hide());
-  expect(fades()).toBe(false);
+  for (const changes of [() => hide(), () => show()]) {
+    act(changes);
+    expect(fades()).toBe(false);
+  }
 });
 
 test('members_019_what_takes_the_place_of_the_bars_fades_in_again_after_try_again', async () => {
@@ -138,7 +140,7 @@ test('members_019_what_takes_the_place_of_the_bars_fades_in_again_after_try_agai
   expect(field().closest('.motion-fade-in')).not.toBeNull();
 });
 
-test('members_019_as_the_tabs_go_the_focus_of_the_lists_own_buttons_goes_on_as_the_list_says', async () => {
+test('members_019_as_the_tabs_come_or_go_the_focus_of_the_lists_own_buttons_goes_on_as_the_list_says', async () => {
   const shell = await withNotes(membersPage(SECOND, ADAM), membersPage(THIRD, OLIVIA));
   await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
   await namesShown(2);
@@ -149,10 +151,16 @@ test('members_019_as_the_tabs_go_the_focus_of_the_lists_own_buttons_goes_on_as_t
   undrawAndRemoveStandInShell();
 
   await withNotes(INTERNAL_ERROR);
-  const again = await screen.findByRole('button', { name: 'Try again' });
-  act(() => again.focus());
-  act(() => hide());
-  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Try again' })));
+  const again = () => screen.findByRole('button', { name: 'Try again' });
+  for (const changes of [() => hide(), () => show()]) {
+    const before = await again();
+    act(() => before.focus());
+
+    act(changes);
+
+    const after = await again();
+    await waitFor(() => expect(document.activeElement).toBe(after));
+  }
 });
 
 test('members_019_the_button_fades_in_with_what_takes_the_place_of_the_bars_and_not_where_it_comes_later', async () => {
@@ -191,5 +199,21 @@ test('members_019_as_the_tabs_come_or_go_the_focus_of_a_control_under_the_title_
     act(changes);
 
     await waitFor(() => expect(document.activeElement).toBe(field()));
+  }
+});
+
+test('members_019_where_nothing_holds_the_focus_it_stays_so_as_the_tabs_come_or_go', async () => {
+  const shell = await withNotes({ kind: 'waits' });
+
+  // The tabs come for the first time.
+  await act(async () => shell.answerWaiting(MEMBERS, membersRead(ADAM)));
+  expect(tabs()).toContain('Notes 3');
+  await settled();
+  expect(document.activeElement).toBe(document.body);
+
+  for (const changes of [() => hide(), () => show()]) {
+    act(changes);
+    await settled();
+    expect(document.activeElement).toBe(document.body);
   }
 });

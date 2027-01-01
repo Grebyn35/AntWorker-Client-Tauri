@@ -125,6 +125,8 @@ test('invitations_018_the_confirmation_goes_where_the_role_of_the_invitation_is_
 
 test('invitations_018_a_cancellation_that_fails_says_so_in_the_confirmation_and_the_invitation_stays', async () => {
   const shell = await invitationsOf([ZOE]);
+  // So that a row that went would be gone at once.
+  reduceMotion();
   shell.replies(CANCEL, INTERNAL_ERROR);
   await choosesIn(actionsButtonOf(ZOE), 'Cancel invitation');
 
@@ -134,6 +136,7 @@ test('invitations_018_a_cancellation_that_fails_says_so_in_the_confirmation_and_
   expect((await within(asked).findByRole('alert')).textContent).toContain("Couldn't cancel the invitation");
   await userEvent.click(within(asked).getByRole('button', { name: 'Keep invitation' }));
   await waitFor(() => expect(actionsButtonOf(ZOE)).not.toBeNull());
+  expect(emailsNow()).toEqual(['zoe@example.com']);
 });
 
 test('invitations_018_the_confirmation_goes_where_the_invitation_comes_to_offer_a_role_that_isnt_below_the_persons', async () => {

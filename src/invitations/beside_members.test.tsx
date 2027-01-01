@@ -21,7 +21,7 @@ import {
   WITH_INVITATIONS,
   ZOE,
 } from '../../tests/window/invitations';
-import { SECOND } from '../../tests/window/list';
+import { FAILURES, SECOND } from '../../tests/window/list';
 import { MIA, memberFrame } from '../../tests/window/members';
 import { capabilities, opened } from '../../tests/window/start';
 import { sends } from '../../tests/window/table';
@@ -156,16 +156,19 @@ test('invitations_002_one_that_was_asked_for_during_a_read_that_fails_follows_it
 });
 
 test('invitations_002_a_read_that_fails_leaves_the_count_and_says_nothing_and_the_next_frame_has_it_read_again', async () => {
-  const shell = await membersDrawn({}, INTERNAL_ERROR);
-  expect(count()).toBeNull();
-  shell.replies(INVITATIONS, pageOf(null, ZOE), INTERNAL_ERROR);
+  for (const failure of FAILURES) {
+    const shell = await membersDrawn({}, failure);
+    expect(count()).toBeNull();
+    shell.replies(INVITATIONS, pageOf(null, ZOE), failure);
 
-  await sends(shell, invitationFrame('invitation.created', ZOE));
-  expect(count()).toBe('1');
-  await sends(shell, invitationFrame('invitation.created', INVITEE));
+    await sends(shell, invitationFrame('invitation.created', ZOE));
+    expect(count()).toBe('1');
+    await sends(shell, invitationFrame('invitation.created', INVITEE));
 
-  expect(count()).toBe('1');
-  expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(count()).toBe('1');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('invitations_002_once_the_person_may_read_them_no_more_none_is_counted', async () => {
@@ -194,16 +197,22 @@ test('invitations_003_invite_people_shows_only_where_the_person_may_invite_someo
   expect(screen.getByRole('button', { name: 'Invite people' })).toBeDefined();
 });
 
-test('invitations_003_the_focus_of_invite_people_goes_to_the_search_field_of_the_tab_as_the_button_goes', async () => {
-  const shell = await tabDrawn({}, pageOf(null, ZOE));
-  await screen.findByRole('grid', { name: 'Invitations' });
-  act(() => screen.getByRole('button', { name: 'Invite people' }).focus());
-  shell.replies(BY_ID, workspaceRead(acmeAs('member')));
+test('invitations_003_the_focus_of_invite_people_goes_to_the_search_field_of_the_tab_that_shows_as_the_button_goes', async () => {
+  for (const [draws, table, field] of [
+    [tabDrawn, 'Invitations', 'Search invitations'],
+    [membersDrawn, 'Members', 'Search members'],
+  ] as const) {
+    const shell = await draws({}, pageOf(null, ZOE));
+    await screen.findByRole('grid', { name: table });
+    act(() => screen.getByRole('button', { name: 'Invite people' }).focus());
+    shell.replies(BY_ID, workspaceRead(acmeAs('member')));
 
-  await sends(shell, workspaceUpdated(ACME.id));
+    await sends(shell, workspaceUpdated(ACME.id));
 
-  expect(screen.queryByRole('button', { name: 'Invite people' })).toBeNull();
-  expect(document.activeElement).toBe(screen.getByRole('searchbox', { name: 'Search invitations' }));
+    expect(screen.queryByRole('button', { name: 'Invite people' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('searchbox', { name: field }));
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('invitations_001_where_the_permission_goes_the_tab_goes_and_the_members_show', async () => {

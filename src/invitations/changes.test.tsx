@@ -118,9 +118,11 @@ test('invitations_015_a_choice_of_another_role_reads_the_invitation_and_changes_
   expectWorking(roleButtonOf(INVITEE) as HTMLElement, false);
   expect(rolesNow()[0]).toBe('Member');
   expect(within(button).getByText('Member').className).toBe('');
-  await act(async () => shell.answerWaiting(CHANGE, invitationRead(ZOE, { role: 'admin' }, 8)));
+  const answered = { role: 'admin', expires_at: inDays(8.9), inviter_id: INVITEE.inviter_id } as const;
+  await act(async () => shell.answerWaiting(CHANGE, invitationRead(ZOE, answered, 8)));
 
   expect(rolesNow()).toEqual(['Admin', 'Admin']);
+  await waitFor(() => expect(wordsIn('Invitations')[0]?.slice(2, 4)).toEqual(['Olivia Owner', 'in 9 days']));
   expectWorking(roleButtonOf(ZOE) as HTMLElement, false);
   expect(screen.queryByRole('alertdialog')).toBeNull();
   expect(document.activeElement).toBe(roleButtonOf(ZOE));
@@ -151,6 +153,10 @@ test('invitations_015_the_role_that_an_invitation_offers_is_ticked_and_a_choice_
   const menu = await screen.findByRole('menu', { name: 'Member, role offered to zoe@example.com' });
   const ticked = within(menu).getAllByRole('menuitemradio', { checked: true });
   expect(ticked.map((row) => row.textContent)).toEqual(['Member']);
+  // The tick, which a screen reader hears of the row, and a person sees beside its words.
+  const drawn = within(menu).getAllByRole('menuitemradio');
+  const marks = drawn.map((row) => row.querySelector('.menu-item__indicator')?.hasAttribute('data-visible'));
+  expect(marks).toEqual([false, true]);
 
   await userEvent.click(ticked[0] as HTMLElement);
   await settled();

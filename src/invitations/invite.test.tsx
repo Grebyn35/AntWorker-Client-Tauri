@@ -2,9 +2,9 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
-import { TOO_MANY } from '../../tests/window/answers';
+import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
 import { expectNoPressTaken, expectWaiting, expectWorking, waitLine } from '../../tests/window/controls';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   acmeAs,
   acmeWithout,
@@ -35,6 +35,7 @@ import { workspaceRead, workspaceUpdated } from '../../tests/window/window_frame
 import { BY_ID } from '../../tests/window/workspace_again';
 import { ACME } from '../../tests/window/workspaces';
 import { followRegion } from '../components';
+import type { WorkspaceItem } from '../contract';
 
 /** The field of the address in the dialog. */
 const address = (): HTMLInputElement => screen.getByRole('textbox', { name: 'Email' }) as HTMLInputElement;
@@ -67,6 +68,27 @@ async function invitingZoeAsAdmin(): Promise<StandInShell> {
   await invitingZoe();
   await userEvent.click(screen.getByRole('radio', { name: 'Admin' }));
   return shell;
+}
+
+/** Has a person send the invitation to Zoe from the page that `shell` draws, whose answer waits, and the dialog go as the workspace comes to be `acme`. */
+async function sentAndGone(shell: StandInShell, acme: WorkspaceItem): Promise<void> {
+  shell.replies(INVITE, { kind: 'waits' });
+  await invitingZoe();
+  await userEvent.keyboard('{Enter}');
+  shell.replies(BY_ID, workspaceRead(acme));
+  await sends(shell, workspaceUpdated(ACME.id));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+}
+
+/** Fails unless the dialog, whose request was refused, lets the person change what they typed and chose, and go. */
+function expectToTakeAnotherTry(): void {
+  expectWaiting(address(), false);
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByRole('button', { name: 'Cancel' }).hasAttribute('disabled')).toBe(false);
+  expect(dialog.getAllByRole<HTMLInputElement>('radio').map((radio) => radio.disabled)).toEqual([
+    false,
+    false,
+  ]);
 }
 
 test('invitations_019_the_dialog_asks_for_an_address_which_has_focus_and_lets_an_owner_choose_between_two_roles', async () => {
@@ -252,6 +274,20 @@ test('invitations_020_focus_goes_back_to_the_button_that_opened_the_dialog_or_to
   await waitFor(() => expect(document.activeElement).toBe(field));
 });
 
+test('invitations_020_focus_goes_back_to_the_button_that_opened_the_dialog_once_the_invitation_was_sent_too', async () => {
+  const shell = await tabDrawn({}, pageOf(null, INVITEE), pageOf(null, ZOE, INVITEE));
+  await emailsShown(1);
+  shell.replies(INVITE, answered(201));
+  await invitingZoe();
+
+  await userEvent.keyboard('{Enter}');
+
+  await emailsShown(2);
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await settled();
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Invite people' }));
+});
+
 test('invitations_021_who_is_a_member_already_and_an_address_that_the_api_refuses_are_said_beside_the_field', async () => {
   const refusedFields = {
     kind: 'refusal',
@@ -276,6 +312,10 @@ test('invitations_021_who_is_a_member_already_and_an_address_that_the_api_refuse
     expect(address().getAttribute('aria-invalid')).toBe('true');
     expect([document.activeElement, address().value]).toEqual([address(), 'zoe@example.com']);
     expect(screen.queryByText(/Couldn't send the invitation/)).toBeNull();
+    expectToTakeAnotherTry();
+    // What the person types leaves the line, which goes as the form is sent again.
+    await userEvent.keyboard('m');
+    expect(screen.getByText(line)).toBeDefined();
     await userEvent.keyboard('{Enter}');
     expect(screen.queryByText(line)).toBeNull();
     expect(address().getAttribute('aria-invalid')).toBeNull();
@@ -331,6 +371,9 @@ test('invitations_022_any_other_failure_is_said_in_the_dialog_or_by_the_toast_of
     }
     await waitFor(() => expectWorking(sendsIt(), false));
     expect(address().value).toBe('zoe@example.com');
+    expectToTakeAnotherTry();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     undrawAndRemoveStandInShell();
   }
 });
@@ -372,15 +415,28 @@ test('invitations_003_the_button_and_its_dialog_go_with_the_permission_with_the_
   }
 });
 
+test('invitations_022_where_the_dialog_has_gone_a_toast_says_each_failure', async () => {
+  const already = { ...INTERNAL_ERROR, status: 409, code: 'invitations.already_member' } as const;
+  for (const failure of [...FAILURES, already, TOO_MANY]) {
+    const shell = await membersDrawn({}, pageOf(null));
+    await sentAndGone(shell, acmeAs('member'));
+
+    await act(async () => shell.answerWaiting(INVITE, failure));
+
+    if (failure === TOO_MANY) {
+      const toast = await waitFor(() => toastOf("Couldn't send the invitation"));
+      expect(toast.textContent).toMatch(/You can try again in /);
+    } else {
+      await expectToastOf(failure, "Couldn't send the invitation");
+    }
+    undrawAndRemoveStandInShell();
+  }
+});
+
 test('invitations_020_the_answer_of_a_dialog_that_went_shows_in_the_list_and_has_the_tab_count_again', async () => {
   const shell = await tabDrawn({}, pageOf(null));
   await screen.findByText('No invitations waiting');
-  shell.replies(INVITE, { kind: 'waits' });
-  await invitingZoe();
-  await userEvent.keyboard('{Enter}');
-  shell.replies(BY_ID, workspaceRead(acmeWithout('invitations.create')));
-  await sends(shell, workspaceUpdated(ACME.id));
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await sentAndGone(shell, acmeWithout('invitations.create'));
   const reads = shell.requestsOf(INVITATIONS).length;
 
   await act(async () => shell.answerWaiting(INVITE, answered(201)));
@@ -391,12 +447,8 @@ test('invitations_020_the_answer_of_a_dialog_that_went_shows_in_the_list_and_has
 
 test('invitations_020_the_answer_of_a_dialog_that_went_closes_none_that_opened_since', async () => {
   const shell = await membersDrawn({}, pageOf(null));
-  shell.replies(INVITE, { kind: 'waits' });
-  await invitingZoe();
-  await userEvent.keyboard('{Enter}');
-  shell.replies(BY_ID, workspaceRead(acmeAs('member')), workspaceRead(acmeAs('owner')));
-  await sends(shell, workspaceUpdated(ACME.id));
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await sentAndGone(shell, acmeAs('member'));
+  shell.replies(BY_ID, workspaceRead(acmeAs('owner')));
   await sends(shell, workspaceUpdated(ACME.id));
   await inviting();
   await userEvent.keyboard('sam');

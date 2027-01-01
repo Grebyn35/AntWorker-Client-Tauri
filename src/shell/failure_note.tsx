@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button, EmptyState, formatDate, Icons } from '../components';
 import type { SendFailure } from './bridge';
-import { type LostFocus, useTakesFocusBack } from './focus';
+import { type LostFocus, useLosesFocus, useTakesFocusBack } from './focus';
 import { Copied, CopyWords, REFERENCE_LENGTH } from './toasts';
 import { waitAfter } from './wait';
 import { say } from './words';
@@ -62,6 +62,15 @@ function lineOf(failure: SendFailure, until: Date | null): string {
   }
 }
 
+/** The button that copies the reference, of which `copied` says whether it was, and which tells `focus` where it goes with the focus, as `Try again` does (SHELL-102). */
+function CopyReference({ copied, focus }: { readonly copied: Copied; readonly focus: LostFocus }) {
+  return (
+    <Button ref={useLosesFocus(focus)} variant="secondary" size="sm" onPress={copied.press}>
+      <CopyWords copied={copied} words={say.copyReference} />
+    </Button>
+  );
+}
+
 /**
  * The note of `failure`: its title and its line, as an alert, `Try again`, and the button
  * `Copy reference` beside it, where `failure` is a refusal, which gave a trace ID, but for a
@@ -101,11 +110,7 @@ export function FailureNote({ title, failure, onTryAgain, isDisabled = false, fo
         >
           {say.tryAgainButton}
         </Button>
-        {copied === null || until !== null ? null : (
-          <Button variant="secondary" size="sm" onPress={copied.press}>
-            <CopyWords copied={copied} words={say.copyReference} />
-          </Button>
-        )}
+        {copied === null || until !== null ? null : <CopyReference copied={copied} focus={focus} />}
       </span>
     </EmptyState>
   );
