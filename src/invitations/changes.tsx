@@ -17,7 +17,7 @@ import {
   useGivesFocusOn,
 } from '../shell';
 import { useMaySend, useRolesBelow } from '../workspaces';
-import { type Asks, INVITATION, idOf } from './live';
+import { type Asks, INVITATION, named } from './live';
 import { say } from './words';
 
 const CHANGE = 'PATCH /v1/workspaces/{workspace_id}/invitations/{invitation_id}';
@@ -57,8 +57,8 @@ interface Does {
 const pathOf = (workspace: string, { id }: Invitation) => ({ workspace_id: workspace, invitation_id: id });
 
 /** The names under which what was asked of the invitation `id` is under way. */
-const role = (id: string): string => `role ${idOf(id)}`;
-const sent = (id: string): string => `sent ${idOf(id)}`;
+const role = (id: string): string => `role ${id}`;
+const sent = (id: string): string => `sent ${id}`;
 
 /** What gives an invitation another role, and what sends it again, with what of them is under way. */
 function useChangesOfRows({ workspace, live, countAgain }: Does) {
@@ -66,7 +66,7 @@ function useChangesOfRows({ workspace, live, countAgain }: Does) {
   /** Says that what the person asked of `invitation` failed, as `title` names it, whose row goes where it has gone (UI-06). */
   const failed = (invitation: Invitation, title: string, failure: SendFailure): void => {
     if (refusedAs(failure, 'invitations.not_found')) {
-      live.gone(idOf(invitation.id));
+      live.gone(invitation.id);
       countAgain();
     }
     toastFailure(title, failure);
@@ -76,19 +76,19 @@ function useChangesOfRows({ workspace, live, countAgain }: Does) {
     const path = pathOf(workspace, invitation);
     const readAt = live.sends();
     const { body: now, etag } = await send({ operation: INVITATION, path });
-    live.answered(now, readAt);
+    live.answered(named(now), readAt);
     if (now.role !== invitation.role) {
       return;
     }
     const changedAt = live.sends();
     const { body } = await send({ operation: CHANGE, path, body: { role: next }, ...ifMatch(etag) });
-    live.answered(body, changedAt);
+    live.answered(named(body), changedAt);
   };
   const giveRole = (invitation: Invitation, next: Role): void =>
     change(role(invitation.id), () =>
       changeRole(invitation, next).catch((failure: SendFailure) => {
         if (refusedAs(failure, 'request.precondition_failed')) {
-          live.changed(idOf(invitation.id), false);
+          live.changed(invitation.id, false);
         } else {
           failed(invitation, say.couldntChangeRole, failure);
         }
@@ -99,7 +99,7 @@ function useChangesOfRows({ workspace, live, countAgain }: Does) {
       const at = live.sends();
       try {
         const { body } = await send({ operation: SEND_AGAIN, path: pathOf(workspace, invitation) });
-        live.answered(body, at);
+        live.answered(named(body), at);
         toastDone(say.sentAgain);
       } catch (failure) {
         failed(invitation, say.couldntSendAgain, failure as SendFailure);
@@ -135,8 +135,8 @@ function useCancelling(
       }
     }
     return () => {
-      setCancelled((before) => new Set(before).add(idOf(invitation.id)));
-      live.gone(idOf(invitation.id));
+      setCancelled((before) => new Set(before).add(invitation.id));
+      live.gone(invitation.id);
       countAgain();
       toastDone(say.cancelled);
     };
@@ -145,13 +145,8 @@ function useCancelling(
     asked === null ? null : (
       <Confirmation
         isOpen={asked.open}
-        onClose={(done) => {
-          if (done) {
-            // The button of the row's menu goes with the invitation, so it takes no focus back.
-            opener.current = null;
-          }
-          close();
-        }}
+        // The button of the menu goes in the turn in which an invitation is cancelled, so it takes no focus back.
+        onClose={close}
         icon="WarningTriangle"
         losesForGood
         title={say.cancelThis(asked.invitation.email)}
@@ -166,7 +161,7 @@ function useCancelling(
     opener.current = button;
     setAsked({ invitation, open: true });
   };
-  return { ask, isCancelled: ({ id }: Invitation) => cancelled.has(idOf(id)), dialog };
+  return { ask, isCancelled: ({ id }: Invitation) => cancelled.has(id), dialog };
 }
 
 /**

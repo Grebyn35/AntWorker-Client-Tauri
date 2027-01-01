@@ -41,6 +41,7 @@ test('members_018_the_page_shows_another_areas_tab_after_its_own_and_its_button_
   await namesShown(2);
 
   expect(tabs().slice(0, 2)).toEqual(['Members', 'Notes 3']);
+  expect(screen.getByRole('tablist', { name: 'Members' })).toBeDefined();
   expect(screen.getByRole('tab', { name: 'Members' }).getAttribute('aria-selected')).toBe('true');
   const title = screen.getByRole('heading', { name: 'Members' });
   const button = screen.getByRole('button', { name: 'To the members' });

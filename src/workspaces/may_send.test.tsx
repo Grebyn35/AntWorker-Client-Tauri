@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/dom';
-import { act } from 'react';
+import { act, type ReactNode } from 'react';
 import { expect, test } from 'vitest';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   ACME,
   drawInStart,
@@ -9,7 +10,7 @@ import {
   workspaceUpdated,
 } from '../../tests/window/window_frame_reads';
 import { BY_ID, LIST, MEMBERS, shellKeeping, WITHOUT } from '../../tests/window/workspace_again';
-import { HeldWorkspace, useMaySend } from '.';
+import { HeldWorkspace, useMaySend, useRolesBelow } from '.';
 
 /** Says whether the person may read the members of the open workspace, and whether they may change a member's role. */
 function MaySend() {
@@ -19,15 +20,15 @@ function MaySend() {
   return <p>{`reads: ${reads}, changes: ${changes}`}</p>;
 }
 
-/** Draws {@link MaySend} in the area, on a stand-in whose read of the workspaces answers `opening`, and gives the stand-in. */
-function drawn(opening: ReturnType<typeof workspacesRead>) {
+/** Says which roles rank below the person's own in the open workspace. */
+function RolesBelow() {
+  return <p>{`below: ${useRolesBelow().join(', ')}.`}</p>;
+}
+
+/** Draws `node` in the area, {@link MaySend} where none is given, on a stand-in whose read of the workspaces answers `opening`, and gives the stand-in. */
+function drawn(opening: ReturnType<typeof workspacesRead>, node: ReactNode = <MaySend />) {
   const shell = shellKeeping(opening);
-  drawInStart(
-    shell,
-    <HeldWorkspace>
-      <MaySend />
-    </HeldWorkspace>,
-  );
+  drawInStart(shell, <HeldWorkspace>{node}</HeldWorkspace>);
   return shell;
 }
 
@@ -62,4 +63,22 @@ test('workspaces_024_the_person_may_send_none_while_the_workspace_that_opens_is_
   await act(async () => shell.answerWaiting(LIST, workspacesRead()));
 
   expect(screen.getByText('reads: false, changes: false')).toBeDefined();
+});
+
+test('workspaces_059_the_roles_below_the_persons_own_follow_their_role_in_the_open_workspace_and_are_none_in_no_workspace', async () => {
+  const shell = drawn(workspacesRead({ ...ACME, role: 'owner' }), <RolesBelow />);
+  shell.replies(BY_ID, workspaceRead(ACME, { role: 'admin' }), workspaceRead(ACME, { role: 'member' }));
+  expect(await screen.findByText('below: admin, member.')).toBeDefined();
+
+  await act(() => shell.frame(workspaceUpdated(ACME.id)));
+  expect(await screen.findByText('below: member.')).toBeDefined();
+  await act(() => shell.frame(workspaceUpdated(ACME.id)));
+  expect(await screen.findByText('below: .')).toBeDefined();
+  undrawAndRemoveStandInShell();
+
+  const none = drawn(workspacesRead(), <RolesBelow />);
+  none.replies(LIST, { kind: 'waits' });
+  expect(await screen.findByText('below: .')).toBeDefined();
+  await act(async () => none.answerWaiting(LIST, workspacesRead()));
+  expect(screen.getByText('below: .')).toBeDefined();
 });

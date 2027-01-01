@@ -264,7 +264,8 @@ test('workspaces_048_a_workspace_that_the_person_creates_on_no_workspace_opens',
   const shell = await started();
   const created = { ...acmeAs('owner'), ...idOf(NORTHWIND) };
   shell.replies('POST /v1/workspaces', { ...workspaceRead(created), status: 201 });
-  await userEvent.click(button('Create workspace'));
+  // Once the page has read the invitations that wait for the person.
+  await userEvent.click(await screen.findByRole('button', { name: 'Create workspace' }));
   await screen.findByRole('dialog', { name: 'Create a workspace' });
 
   await userEvent.keyboard('Northwind{Enter}');

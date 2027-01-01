@@ -27,8 +27,9 @@ import {
   ZOE,
 } from '../../tests/window/invitations';
 import { FAILURES, SECOND } from '../../tests/window/list';
-import { ADAM, MEMBER, NO_SUCH as NO_MEMBER } from '../../tests/window/members';
+import { ADAM, MEMBER, memberRead, NO_SUCH as NO_MEMBER } from '../../tests/window/members';
 import { expectInOrder, expectNoBars, expectRightUnder, expectStillBars } from '../../tests/window/page';
+import { AVATAR_PATH } from '../../tests/window/pictures';
 import { columnsOf, sends, wordsIn } from '../../tests/window/table';
 import { ACME } from '../../tests/window/workspaces';
 
@@ -68,6 +69,17 @@ test('invitations_005_who_left_or_whose_account_is_gone_is_someone_who_left_and_
   expect(shell.requestsOf(MEMBER)).toHaveLength(1);
 });
 
+test('invitations_005_the_row_asks_for_the_picture_of_who_invited', async () => {
+  const shell = await tabDrawn({}, { kind: 'waits' });
+  shell.answer('picture', () => Promise.reject({ kind: 'no_answer' }));
+  shell.replies(MEMBER, memberRead(ADAM, { avatar_url: AVATAR_PATH }));
+
+  await act(async () => shell.answerNewestWaiting(INVITATIONS, pageOf(null, ZOE)));
+
+  await emailsShown(1);
+  await waitFor(() => expect(shell.inputsOf('picture')).toEqual([{ path: AVATAR_PATH }]));
+});
+
 test('invitations_005_a_bar_stands_while_an_inviter_is_read_and_nothing_where_the_read_fails', async () => {
   const shell = await tabDrawn({}, { kind: 'waits' });
   shell.replies(MEMBER, { kind: 'waits' });
@@ -99,6 +111,21 @@ test('invitations_006_how_far_off_the_end_is_changes_as_time_passes_until_it_say
 
   expect(end()).toBe('Expired');
   expect(shell.sent).toHaveLength(requests);
+});
+
+test('invitations_006_a_row_has_one_clock_until_its_end_has_passed_and_none_after_it', async () => {
+  const shell = await invitationsOf([ZOE]);
+  vi.useFakeTimers();
+  const shows = async (expiresAt: string): Promise<number> => {
+    shell.replies(INVITATION, invitationRead(ZOE, { expires_at: expiresAt }));
+    await sends(shell, invitationFrame('invitation.updated', ZOE));
+    return vi.getTimerCount();
+  };
+
+  const ended = await shows(inDays(-1));
+
+  expect([await shows(inDays(3.9)), await shows(inDays(2.9))]).toEqual([ended + 1, ended + 1]);
+  expect(await shows(inDays(-2))).toBe(ended);
 });
 
 test('invitations_006_one_whose_end_has_passed_says_expired_and_can_still_be_sent_again', async () => {
@@ -161,6 +188,15 @@ test('invitations_008_load_more_adds_the_next_page_and_focus_goes_to_its_first_r
   expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
 });
 
+test('invitations_008_a_page_with_no_row_and_a_next_one_has_load_more_under_it', async () => {
+  const shell = await tabDrawn({}, pageOf(SECOND), pageOf(null, SAM));
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+
+  expect(await emailsShown(1)).toEqual(['sam@example.com']);
+  expect(shell.requestsOf(INVITATIONS).at(-1)).toEqual(pageAsked({ cursor: SECOND }));
+});
+
 test('invitations_008_a_search_reads_the_first_page_with_it_and_one_that_finds_none_says_so', async () => {
   const shell = await invitationsOf([ZOE, INVITEE], pageOf(null), pageOf(null, ZOE, INVITEE));
 
@@ -190,6 +226,18 @@ test('invitations_009_where_none_waits_the_tab_says_what_will_show_there_and_off
   await userEvent.click(buttons[1] as HTMLElement);
 
   expect(await screen.findByRole('dialog', { name: 'Invite someone to Acme' })).toBeDefined();
+});
+
+test('invitations_009_the_focus_of_its_button_goes_to_the_search_field_as_an_invitation_comes', async () => {
+  const shell = await tabDrawn({}, pageOf(null));
+  await screen.findByText('No invitations waiting');
+  act(() => screen.getAllByRole('button', { name: 'Invite people' })[1]?.focus());
+  shell.replies(INVITATION, invitationRead(ZOE));
+
+  await sends(shell, invitationFrame('invitation.created', ZOE));
+
+  expect(await emailsShown(1)).toEqual(['zoe@example.com']);
+  expect(document.activeElement).toBe(field());
 });
 
 test('invitations_009_who_may_invite_nobody_reads_the_title_alone', async () => {

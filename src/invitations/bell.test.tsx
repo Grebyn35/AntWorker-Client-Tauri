@@ -5,7 +5,7 @@ import { expect, test, vi } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { moveClock } from '../../tests/window/clock';
 import { expectTheNextTryAgainToTakeFocus, focusByKeyboard } from '../../tests/window/controls';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   answerButton,
   bell,
@@ -92,7 +92,8 @@ test('invitations_025_the_popover_shows_a_row_of_each_with_its_workspace_who_inv
     'NorthwindSomeone invited you as an admin. Expires in 2 days.',
     'PastAdam Admin invited you as a member.',
   ]);
-  expect(within(popover() as HTMLElement).getByRole('heading', { name: 'Notifications' })).toBeDefined();
+  const headings = within(popover() as HTMLElement).getAllByRole('heading');
+  expect(headings.map((heading) => heading.textContent)).toEqual(['Notifications']);
   const accept = answerButton('Accept', 'Northwind');
   const described = document.getElementById(accept.getAttribute('aria-describedby') ?? '');
   expect(described?.textContent).toContain('Northwind');
@@ -115,6 +116,7 @@ test('invitations_025_the_popover_opens_over_the_page_counts_again_and_esc_close
 
   await waitFor(() => expect(popover()).toBeNull());
   await waitFor(() => expect(document.activeElement).toBe(bell()));
+  expect(shell.requestsOf(RECEIVED)).toHaveLength(3);
 });
 
 test('invitations_025_focus_starts_on_the_first_rows_accept_or_on_the_search_field_where_there_is_one', async () => {
@@ -185,6 +187,46 @@ test('invitations_026_a_list_of_more_than_a_page_has_a_search_over_it_and_load_m
   await waitFor(() => expect(workspacesNow()).toEqual(['Acme Holdings']));
 });
 
+test('invitations_026_a_page_with_no_row_and_a_next_one_says_neither_that_none_waits_nor_that_none_matches', async () => {
+  const shell = await bellDrawn(pageOf(SECOND));
+  await opensTheBell();
+  const field = await screen.findByRole('searchbox', { name: 'Search invitations by workspace' });
+  expect(screen.queryByText('Nothing is waiting for you.')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Load more' })).toBeDefined();
+  shell.replies(RECEIVED, pageOf(SECOND));
+
+  await changeTheSearch((person) => person.type(field, 'zoe'));
+
+  await waitFor(() => expect(shell.requestsOf(RECEIVED).at(-1)).toEqual(pageAsked({ search: 'zoe' })));
+  await settled();
+  expect(screen.queryByText('No invitations match “zoe”')).toBeNull();
+});
+
+test('invitations_026_while_a_search_that_failed_is_read_again_bars_stand_in_the_place_of_the_field_too', async () => {
+  const shell = await bellDrawn(pageOf(SECOND, HOLDINGS));
+  await opensTheBell();
+  const field = await screen.findByRole('searchbox', { name: 'Search invitations by workspace' });
+  shell.replies(RECEIVED, INTERNAL_ERROR, { kind: 'waits' });
+  await changeTheSearch((person) => person.type(field, 'zoe'));
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+
+  expectStillBars(popover() as HTMLElement);
+  expect(screen.queryByRole('searchbox')).toBeNull();
+});
+
+test('invitations_026_the_focus_of_load_more_goes_to_the_last_row_where_the_page_adds_none', async () => {
+  const shell = await bellDrawn(pageOf(SECOND, HOLDINGS));
+  await opensTheBell();
+  const more = await screen.findByRole('button', { name: 'Load more' });
+  shell.replies(RECEIVED, pageOf(null));
+
+  await userEvent.click(more);
+
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull());
+  expect(document.activeElement).toBe(screen.getAllByRole('listitem')[0]);
+});
+
 test('invitations_027_one_that_comes_or_changes_has_the_first_page_read_again_and_the_new_row_comes', async () => {
   const shell = await popoverOf([HOLDINGS]);
   shell.replies(RECEIVED, pageOf(null, TO_NORTHWIND, HOLDINGS));
@@ -236,4 +278,24 @@ test('invitations_025_the_words_stand_over_the_buttons_of_a_row', async () => {
   await popoverOf([HOLDINGS]);
 
   expectRightUnder(answerButton('Accept', 'Acme Holdings'), screen.getByText(/invited you as a member/));
+});
+
+test('invitations_025_focus_that_goes_elsewhere_while_the_list_is_read_closes_the_popover', async () => {
+  await bellDrawn(pageOf(null), { kind: 'waits' });
+  await opensTheBell();
+
+  act(() => screen.getByText('Elsewhere', { selector: 'button' }).focus());
+
+  await waitFor(() => expect(popover()).toBeNull());
+});
+
+test('invitations_027_a_row_moves_by_its_own_height', async () => {
+  const shell = await popoverOf([HOLDINGS]);
+  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(92);
+
+  await sends(shell, invitationFrame('invitation.withdrawn', HOLDINGS));
+
+  const row = screen.getAllByRole('listitem')[0] as HTMLElement;
+  expect(row.style.getPropertyValue('--motion-row-height')).toBe('92px');
+  vi.restoreAllMocks();
 });

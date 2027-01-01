@@ -24,6 +24,14 @@ export function idOf(id: string): string {
   return id.toLowerCase();
 }
 
+/**
+ * `invitation`, as an answer of the API gave it, as the area holds it: with its ID in the form of {@link idOf},
+ * so that what the area holds of it, such as that a change of it is under way, is found by its ID.
+ */
+export function named<Invited extends { readonly id: string }>(invitation: Invited): Invited {
+  return { ...invitation, id: idOf(invitation.id) };
+}
+
 /** The list of the invitations of the workspace `workspace`, the latest created first. */
 function invitationsOf(workspace: string): LiveKind<Invitation, Asks> {
   const path = { workspace_id: workspace };
@@ -34,11 +42,13 @@ function invitationsOf(workspace: string): LiveKind<Invitation, Asks> {
         ...(search === '' ? {} : { search }),
         ...(cursor === null ? {} : { cursor }),
       };
-      return (await send({ operation: INVITATIONS, path, query })).body;
+      const { body } = await send({ operation: INVITATIONS, path, query });
+      return { ...body, items: body.items.map(named) };
     },
-    idOf: ({ id }) => idOf(id),
+    idOf: ({ id }) => id,
     one: {
-      read: async (id) => (await send({ operation: INVITATION, path: { ...path, invitation_id: id } })).body,
+      read: async (id) =>
+        named((await send({ operation: INVITATION, path: { ...path, invitation_id: id } })).body),
       goneAs: 'invitations.not_found',
       timeOf: ({ created_at }) => created_at,
     },

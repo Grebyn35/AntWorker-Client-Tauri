@@ -17,7 +17,6 @@ import {
   useLostFocus,
 } from '../shell';
 import { Tile } from '../workspaces';
-import { idOf } from './live';
 import type { Answer, Received } from './received';
 import { useUntil } from './until';
 import { say } from './words';
@@ -109,7 +108,7 @@ function Row({ invitation, received, place, focus, added }: RowProps) {
     added?.(row.current);
     return () => added?.(null);
   }, [added]);
-  const move = received.moving.get(idOf(id));
+  const move = received.moving.get(id);
   useLayoutEffect(() => {
     if (move !== undefined) {
       row.current?.style.setProperty('--motion-row-height', `${row.current.scrollHeight}px`);
@@ -184,7 +183,7 @@ interface ReceivedListProps {
  * over the foot that reads the next page, or what says that a search finds none. The search field stands over
  * them from the first page on that has a next one (`Dlg-09-Notifications.dc.html`, "More than fit"). Where no
  * invitation waits, the popover says so, and the page shows nothing of them. In the popover, focus goes to the
- * list's first control as it first shows, where the popover itself holds it.
+ * list's first control as it first shows.
  */
 export function ReceivedList({ received, place, giveFocus }: ReceivedListProps) {
   const { list } = received;
@@ -209,10 +208,9 @@ export function ReceivedList({ received, place, giveFocus }: ReceivedListProps) 
   const opened = useRef(place === 'popover');
   useLayoutEffect(() => {
     if (opened.current && shown.kind !== 'bars') {
+      // The popover itself holds it until then: it closes as the focus leaves it.
       opened.current = false;
-      if (document.activeElement?.contains(holder.current)) {
-        giveOn();
-      }
+      giveOn();
     }
   });
   if (!hasSearch && shown.kind === 'rows' && shown.next_cursor !== null) {

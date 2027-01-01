@@ -20,8 +20,9 @@ import {
   WITH_INVITATIONS,
   workspacesNow,
 } from '../../tests/window/invitations';
-import { SECOND } from '../../tests/window/list';
-import { expectInOrder, expectStillBars } from '../../tests/window/page';
+import { changeTheSearch, SECOND } from '../../tests/window/list';
+import { expectInOrder, expectRightBeside, expectStillBars } from '../../tests/window/page';
+import { reduceMotion } from '../../tests/window/system';
 import { sends } from '../../tests/window/table';
 import { workspaceRead } from '../../tests/window/window_frame_reads';
 import { BY_ID } from '../../tests/window/workspace_again';
@@ -45,7 +46,10 @@ test('invitations_032_the_invitations_that_wait_stand_under_the_button_that_crea
     screen.getByRole('heading', { level: 2, name: 'Invitations' }),
     answerButton('Accept', 'Acme Holdings'),
   );
-  expect(screen.getByText('Adam Admin invited you as a member.')).toBeDefined();
+  const words = screen.getByText('Adam Admin invited you as a member.');
+  expectRightBeside(words, answerButton('Accept', 'Acme Holdings'));
+  // The page's own focus stays where it is.
+  expect(document.activeElement).toBe(document.body);
   expect(screen.queryByText(/Expires/)).toBeNull();
   expect(screen.queryByRole('searchbox')).toBeNull();
 });
@@ -129,6 +133,17 @@ test('invitations_032_once_the_last_one_is_declined_the_page_says_its_own_again'
   expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
 });
 
+test('invitations_032_a_search_that_finds_none_says_so_on_the_page', async () => {
+  const shell = await noWorkspaceDrawn(WITH_INVITATIONS, pageOf(SECOND, HOLDINGS));
+  const field = await screen.findByRole('searchbox', { name: 'Search invitations by workspace' });
+  shell.replies(RECEIVED, pageOf(null));
+
+  await changeTheSearch((person) => person.type(field, 'zoe'));
+
+  expect(await screen.findByText('No invitations match “zoe”')).toBeDefined();
+  expect(line()).toBe('Create one, or accept an invitation.');
+});
+
 test('invitations_032_one_that_comes_joins_the_page_and_more_than_a_page_has_a_search_and_load_more', async () => {
   const shell = await noWorkspaceDrawn(WITH_INVITATIONS, pageOf(null));
   await waitFor(() => expect(line()).toBe('Create one to get started.'));
@@ -139,5 +154,34 @@ test('invitations_032_one_that_comes_joins_the_page_and_more_than_a_page_has_a_s
   await waitFor(() => expect(workspacesNow()).toEqual(['Acme Holdings']));
   const field = screen.getByRole('searchbox', { name: 'Search invitations by workspace' });
   expectInOrder(screen.getByRole('heading', { level: 2 }), field, answerButton('Accept', 'Acme Holdings'));
-  expect(screen.getByRole('button', { name: 'Load more' })).toBeDefined();
+  shell.replies(RECEIVED, pageOf(null, TO_NORTHWIND));
+  await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+  await waitFor(() => expect(workspacesNow()).toEqual(['Acme Holdings', 'Northwind']));
+  const added = screen.getAllByRole('listitem')[1] as HTMLElement;
+  await waitFor(() => expect(document.activeElement).toBe(added));
+
+  await sends(shell, invitationFrame('invitation.withdrawn', TO_NORTHWIND));
+
+  expect(added.className).toContain('motion-row-out');
+  await waitFor(() => expect(workspacesNow()).toEqual(['Acme Holdings']));
+});
+
+test('invitations_032_where_the_last_page_adds_none_to_rows_that_have_gone_the_search_field_takes_the_focus', async () => {
+  const shell = await noWorkspaceDrawn(WITH_INVITATIONS, pageOf(SECOND, HOLDINGS));
+  reduceMotion();
+  shell.replies(RECEIVED, pageOf(SECOND, TO_NORTHWIND));
+  const loadsMore = () => userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+  await screen.findByRole('button', { name: 'Load more' });
+  await loadsMore();
+  await waitFor(() => expect(workspacesNow()).toHaveLength(2));
+  for (const gone of [HOLDINGS, TO_NORTHWIND]) {
+    await sends(shell, invitationFrame('invitation.withdrawn', gone));
+  }
+  expect(workspacesNow()).toEqual([]);
+  shell.replies(RECEIVED, pageOf(null));
+
+  await loadsMore();
+
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull());
+  expect(document.activeElement).toBe(screen.getByRole('searchbox'));
 });

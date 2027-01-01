@@ -11,6 +11,7 @@ import {
   membersDrawn,
   pageOf,
   tab,
+  tabDrawn,
   WITH_INVITATIONS,
   ZOE,
 } from '../../tests/window/invitations';
@@ -126,6 +127,17 @@ test('invitations_002_a_read_that_fails_leaves_the_count_and_says_nothing_and_th
   expect(screen.queryByRole('alertdialog')).toBeNull();
 });
 
+test('invitations_002_once_the_person_may_read_them_no_more_none_is_counted', async () => {
+  const shell = await membersDrawn({}, pageOf(null, ZOE));
+  shell.replies(BY_ID, workspaceRead(acmeWithout('invitations.read')));
+  await sends(shell, workspaceUpdated(ACME.id));
+  expect(screen.queryByRole('tab', { name: /Invitations/ })).toBeNull();
+
+  await sends(shell, invitationFrame('invitation.created', INVITEE));
+
+  expect(shell.requestsOf(INVITATIONS)).toHaveLength(1);
+});
+
 test('invitations_003_invite_people_shows_only_where_the_person_may_invite_someone', async () => {
   for (const of of [
     { capabilities },
@@ -139,6 +151,18 @@ test('invitations_003_invite_people_shows_only_where_the_person_may_invite_someo
   }
   await membersDrawn({ workspace: acmeWithout('invitations.read') }, pageOf(null));
   expect(screen.getByRole('button', { name: 'Invite people' })).toBeDefined();
+});
+
+test('invitations_003_the_focus_of_invite_people_goes_to_the_search_field_of_the_tab_as_the_button_goes', async () => {
+  const shell = await tabDrawn({}, pageOf(null, ZOE));
+  await screen.findByRole('grid', { name: 'Invitations' });
+  act(() => screen.getByRole('button', { name: 'Invite people' }).focus());
+  shell.replies(BY_ID, workspaceRead(acmeAs('member')));
+
+  await sends(shell, workspaceUpdated(ACME.id));
+
+  expect(screen.queryByRole('button', { name: 'Invite people' })).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole('searchbox', { name: 'Search invitations' }));
 });
 
 test('invitations_001_where_the_permission_goes_the_tab_goes_and_the_members_show', async () => {

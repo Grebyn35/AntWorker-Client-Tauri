@@ -25,7 +25,6 @@ import {
 } from '../shell';
 import type { SomeoneNamed } from '../workspaces';
 import type { Actions } from './changes';
-import { idOf } from './live';
 import { useUntil } from './until';
 import { say } from './words';
 
@@ -126,7 +125,6 @@ function RoleMenu({
       </Dropdown.Trigger>
       <Dropdown.Popover placement="bottom start">
         <Dropdown.Menu
-          aria-label={say.roleOffered(ROLE_WORDS[role], email)}
           selectionMode="single"
           disallowEmptySelection
           selectedKeys={[role]}
@@ -171,7 +169,8 @@ function ActionsMenu({
         <Tooltip.Content>{say.actions}</Tooltip.Content>
       </Tooltip>
       <Dropdown.Popover placement="bottom end">
-        <Dropdown.Menu aria-label={say.actionsFor(email)}>
+        {/* The button that opens it names it. */}
+        <Dropdown.Menu>
           {sendAgain === null ? null : (
             <Dropdown.Item id="again" textValue={say.sendAgain} onAction={sendAgain}>
               <Icons.Mail />
@@ -234,7 +233,7 @@ interface RowsProps extends MenuProps {
   readonly actionsOf: (invitation: Invitation) => Actions;
   /** Who invited someone, by their ID. */
   readonly personOf: (id: string) => SomeoneNamed;
-  /** How each row that moves does, by the invitation's ID in small letters. */
+  /** How each row that moves does, by the invitation's ID. */
   readonly moving: Moving;
   /** The invitation of the row that a page of the list added, where one did, with the ref of that row. */
   readonly added: Invitation | null;
@@ -262,7 +261,7 @@ export function Rows({
         ref={id === added?.id ? addedRow : undefined}
         id={id}
         textValue={email}
-        className={`${ROW} ${rowMotion(moving.get(idOf(id)))}`}
+        className={`${ROW} ${rowMotion(moving.get(id))}`}
       >
         <Table.Cell className={CELL}>
           <span className="min-w-0 text-ink">{email}</span>

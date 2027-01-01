@@ -24,6 +24,7 @@ import {
 import { FAILURES } from '../../tests/window/list';
 import { expectRightUnder, toastOf } from '../../tests/window/page';
 import { expectToGoWithTheSession } from '../../tests/window/settings';
+import type { StandInShell } from '../../tests/window/shell';
 import { sends } from '../../tests/window/table';
 import { expectToastOf } from '../../tests/window/toasts';
 import { workspaceRead, workspaceUpdated } from '../../tests/window/window_frame_reads';
@@ -53,6 +54,15 @@ async function invitingZoe(): Promise<HTMLElement> {
   const dialog = await inviting();
   await userEvent.keyboard('zoe@example.com');
   return dialog;
+}
+
+/** Draws the page of an owner who has typed Zoe's address in the dialog and chosen Admin, on a stand-in that takes the invitation. */
+async function invitingZoeAsAdmin(): Promise<StandInShell> {
+  const shell = await membersDrawn({}, pageOf(null));
+  shell.replies(INVITE, answered(201));
+  await invitingZoe();
+  await userEvent.click(screen.getByRole('radio', { name: 'Admin' }));
+  return shell;
 }
 
 test('invitations_019_the_dialog_asks_for_an_address_which_has_focus_and_lets_an_owner_choose_between_two_roles', async () => {
@@ -100,11 +110,17 @@ test('invitations_019_a_deployment_without_email_says_so_and_its_button_doesnt_s
   expect(within(dialog).queryByRole('button', { name: 'Send invitation' })).toBeNull();
 });
 
+test('invitations_019_member_can_be_chosen_again_after_admin', async () => {
+  const shell = await invitingZoeAsAdmin();
+
+  await userEvent.click(screen.getByRole('radio', { name: 'Member' }));
+  await userEvent.click(sendsIt());
+
+  expect(shell.requestsOf(INVITE)).toEqual([invites('zoe@example.com', 'member')]);
+});
+
 test('invitations_019_a_role_that_is_below_the_persons_own_no_more_is_given_no_more', async () => {
-  const shell = await membersDrawn({}, pageOf(null));
-  shell.replies(INVITE, answered(201));
-  await invitingZoe();
-  await userEvent.click(screen.getByRole('radio', { name: 'Admin' }));
+  const shell = await invitingZoeAsAdmin();
   shell.replies(BY_ID, workspaceRead(acmeAs('admin')));
 
   await sends(shell, workspaceUpdated(ACME.id));
@@ -209,7 +225,7 @@ test('invitations_021_who_is_a_member_already_and_an_address_that_the_api_refuse
     [refusedFields, 'Enter a valid email address.'],
   ] as const) {
     const shell = await membersDrawn({}, pageOf(null));
-    shell.replies(INVITE, refusal, answered(201));
+    shell.replies(INVITE, refusal, { kind: 'waits' });
     await invitingZoe();
 
     await userEvent.click(sendsIt());
@@ -217,8 +233,10 @@ test('invitations_021_who_is_a_member_already_and_an_address_that_the_api_refuse
     expectRightUnder(await screen.findByText(line), address());
     expect(address().getAttribute('aria-invalid')).toBe('true');
     expect([document.activeElement, address().value]).toEqual([address(), 'zoe@example.com']);
+    expect(screen.queryByText(/Couldn't send the invitation/)).toBeNull();
     await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(screen.queryByText(line)).toBeNull());
+    expect(screen.queryByText(line)).toBeNull();
+    expect(address().getAttribute('aria-invalid')).toBeNull();
     undrawAndRemoveStandInShell();
   }
 });

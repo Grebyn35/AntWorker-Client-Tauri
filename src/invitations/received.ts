@@ -18,7 +18,7 @@ import {
 import { useFrames, useSession } from '../startup';
 import { useOpenWorkspace } from '../workspaces';
 import { PAGE } from './count';
-import { type Asks, idOf } from './live';
+import { type Asks, idOf, named } from './live';
 import { say } from './words';
 
 /** The operation that reads the person's own invitations. */
@@ -43,9 +43,10 @@ const OWN: LiveKind<ReceivedInvitation, Asks> = {
       ...(search === '' ? {} : { search }),
       ...(cursor === null ? {} : { cursor }),
     };
-    return (await send({ operation: RECEIVED, query })).body;
+    const { body } = await send({ operation: RECEIVED, query });
+    return { ...body, items: body.items.map(named) };
   },
-  idOf: ({ id }) => idOf(id),
+  idOf: ({ id }) => id,
   one: null,
   fits: () => true,
 };
@@ -75,8 +76,8 @@ interface Answering {
 }
 
 /** The names under which the answers to the invitation `id` are under way. */
-const accepting = (id: string): string => `accept ${idOf(id)}`;
-const declining = (id: string): string => `decline ${idOf(id)}`;
+const accepting = (id: string): string => `accept ${id}`;
+const declining = (id: string): string => `decline ${id}`;
 
 /** Whether `failure` of an acceptance says that the invitation is void: that it was withdrawn or answered elsewhere, or that it ran out. */
 const isVoid = (failure: SendFailure): boolean =>
@@ -158,19 +159,19 @@ export function useReceived({ changes, onAnswered, onOpened }: Answering): Recei
   // What the API said of each that the person answered here, by its ID.
   const [became, setBecame] = useState<ReadonlyMap<string, Answer>>(new Map());
   const becomes = (id: string, answer: Answer): void =>
-    setBecame((before) => new Map(before).set(idOf(id), answer));
+    setBecame((before) => new Map(before).set(id, answer));
   const holdsAgain = useCallback(
     (id: string) => setBecame((before) => new Map([...before].filter(([each]) => each !== id))),
     [],
   );
   const underWay = (id: string): Answer | null =>
     changing.has(accepting(id)) ? 'accepting' : changing.has(declining(id)) ? 'declining' : null;
-  const answerOf = (id: string): Answer | null => became.get(idOf(id)) ?? underWay(id);
+  const answerOf = (id: string): Answer | null => became.get(id) ?? underWay(id);
   useReceivedFrames(live, answerOf, holdsAgain);
   /** Takes that the invitation `id` was answered, `answer`, whose row goes, and takes no answer as it does. */
   const goes = (id: string, answer: Answer): void => {
     becomes(id, answer);
-    live.gone(idOf(id));
+    live.gone(id);
   };
 
   const accept = async ({ id, workspace_id }: ReceivedInvitation): Promise<void> => {

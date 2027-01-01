@@ -150,8 +150,8 @@ const RANKED: readonly Role[] = ['owner', 'admin', 'member'];
 
 /**
  * The roles that rank below the person's own in the open workspace, from the highest, and none where no
- * workspace is open: those that they may give, and whose holders they may act on. It is asked in what
- * `HeldWorkspace` draws, and throws in what it doesn't draw.
+ * workspace is open (WORKSPACES-059): those that they may give, and whose holders they may act on. It is asked
+ * in what `HeldWorkspace` draws, and throws in what it doesn't draw.
  */
 export function useRolesBelow(): readonly Role[] {
   const read = useOpenWorkspace();

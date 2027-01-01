@@ -179,9 +179,6 @@ type DrawsBeside = (props: BesideProps) => ReactNode;
 /** The page alone, of a window in which no other area shows anything on it. */
 const Alone: DrawsBeside = ({ children }) => children({ tab: null, action: null });
 
-/** The two tabs of the page, by the keys by which React Aria tells them apart. */
-type TabKey = 'members' | 'other';
-
 /** What the two tabs take. */
 interface PageTabsProps {
   readonly other: OtherTab;
@@ -193,15 +190,9 @@ interface PageTabsProps {
 
 /** The tab of the members, which is chosen as the page shows, and the other, each over what it shows. */
 function PageTabs({ other, focus, children }: PageTabsProps) {
-  const [chosen, choose] = useState<TabKey>('members');
   const list = useLosesFocus<HTMLDivElement>(focus);
   return (
-    <Tabs
-      variant="secondary"
-      selectedKey={chosen}
-      onSelectionChange={(key) => choose(key === 'other' ? 'other' : 'members')}
-      className="gap-5"
-    >
+    <Tabs variant="secondary" defaultSelectedKey="members" className="gap-5">
       <Tabs.ListContainer>
         <Tabs.List ref={list} aria-label={say.members}>
           <Tabs.Tab id="members" className="w-auto">

@@ -26,6 +26,8 @@ import {
 } from '../../tests/window/invitations';
 import { FAILURES } from '../../tests/window/list';
 import { toastOf } from '../../tests/window/page';
+import { aSession } from '../../tests/window/start';
+import { reduceMotion } from '../../tests/window/system';
 import { sends } from '../../tests/window/table';
 import { expectToastOf } from '../../tests/window/toasts';
 import { workspaceRead } from '../../tests/window/window_frame_reads';
@@ -60,8 +62,11 @@ test('invitations_028_accept_works_until_the_workspace_is_open_and_then_the_popo
   expectWorking(answerButton('Accept', 'Northwind'), true);
   expectDisabled(answerButton('Decline', 'Northwind'), true);
   expectWorking(answerButton('Accept', 'Acme Holdings'), false);
-  // The frame of the person's own joining, which comes before the workspace is read, takes no row.
+  // The frame of the person's own joining, which comes before the workspace is read, has no row go.
+  const lists = shell.requestsOf(RECEIVED).length;
+  shell.replies(RECEIVED, pageOf(null, HOLDINGS));
   await sends(shell, joinedHere());
+  expect(shell.requestsOf(RECEIVED)).toHaveLength(lists + 1);
   await act(async () => shell.answerWaiting(ACCEPT, ACCEPTED));
   expect(shell.requestsOf(BY_ID)).toEqual([{ operation: BY_ID, path: { workspace_id: NORTHWIND.id } }]);
   expectWorking(answerButton('Accept', 'Northwind'), true);
@@ -76,11 +81,14 @@ test('invitations_028_who_is_a_member_already_has_the_workspace_opened_too', asy
   const shell = await popoverOf([TO_NORTHWIND]);
   shell.replies(ACCEPT, { kind: 'refusal', status: 409, code: 'invitations.already_member' });
   shell.replies(BY_ID, workspaceRead(NORTHWIND));
+  const reads = shell.requestsOf(RECEIVED).length;
 
   await presses('Accept');
 
   await waitFor(() => expect(open()).toBe('Northwind'));
   expect(screen.queryByRole('alertdialog')).toBeNull();
+  // Counted again, since one fewer waits.
+  expect(shell.requestsOf(RECEIVED)).toHaveLength(reads + 1);
 });
 
 test('invitations_028_an_acceptance_that_is_under_way_goes_on_as_the_popover_closes_and_shows_where_it_opens_again', async () => {
@@ -118,6 +126,7 @@ test('invitations_028_where_the_workspace_couldnt_be_read_a_toast_says_so_and_th
 test('invitations_029_one_that_no_longer_holds_says_so_in_its_row_until_the_popover_opens_again', async () => {
   for (const refusal of [NO_SUCH, EXPIRED]) {
     const shell = await popoverOf([TO_NORTHWIND, HOLDINGS]);
+    reduceMotion();
     shell.replies(ACCEPT, refusal);
     const reads = shell.requestsOf(RECEIVED).length;
 
@@ -147,25 +156,30 @@ test('invitations_029_one_that_no_longer_holds_says_so_in_its_row_until_the_popo
 
 test('invitations_029_one_that_is_withdrawn_while_it_is_accepted_stays_until_its_row_says_so', async () => {
   const shell = await popoverOf([TO_NORTHWIND]);
+  reduceMotion();
   shell.replies(ACCEPT, { kind: 'waits' });
   await presses('Accept');
 
   await sends(shell, invitationFrame('invitation.withdrawn', TO_NORTHWIND));
+  expectWorking(answerButton('Accept', 'Northwind'), true);
   await act(async () => shell.answerWaiting(ACCEPT, NO_SUCH));
 
   expect(screen.getByText('This invitation is no longer valid.')).toBeDefined();
 });
 
-test('invitations_029_one_that_was_sent_again_holds_again', async () => {
-  const shell = await popoverOf([TO_NORTHWIND]);
+test('invitations_029_one_that_was_sent_again_holds_again_and_no_other', async () => {
+  const shell = await popoverOf([TO_NORTHWIND, HOLDINGS]);
   shell.replies(ACCEPT, EXPIRED);
   await presses('Accept');
-  await screen.findByText('This invitation is no longer valid.');
+  await userEvent.click(answerButton('Accept', 'Acme Holdings'));
+  await waitFor(() => expect(screen.getAllByText('This invitation is no longer valid.')).toHaveLength(2));
 
   await sends(shell, invitationFrame('invitation.received', TO_NORTHWIND));
 
   await waitFor(() => expect(answerButton('Accept', 'Northwind')).toBeDefined());
-  expect(screen.queryByText('This invitation is no longer valid.')).toBeNull();
+  expect(screen.getByText('This invitation is no longer valid.').closest('li')?.textContent).toContain(
+    'Acme Holdings',
+  );
 });
 
 test('invitations_029_where_the_popover_has_closed_a_toast_says_that_it_no_longer_holds', async () => {
@@ -181,6 +195,44 @@ test('invitations_029_where_the_popover_has_closed_a_toast_says_that_it_no_longe
   expect(within(toast).getByText('This invitation is no longer valid.')).toBeDefined();
 });
 
+test('invitations_027_the_ids_of_the_persons_invitations_and_sessions_are_the_same_whatever_the_case', async () => {
+  const shell = await popoverOf([TO_NORTHWIND, HOLDINGS]);
+  reduceMotion();
+  const inCapitals = (of: typeof HOLDINGS) => ({ ...of, id: of.id.toUpperCase() });
+  const lists = shell.requestsOf(RECEIVED).length;
+  const own = joinedHere();
+  await sends(shell, {
+    ...own,
+    data: { ...own.data, session_id: aSession.id.toUpperCase() },
+  } as typeof own);
+  // The count's alone.
+  expect(shell.requestsOf(RECEIVED)).toHaveLength(lists + 1);
+
+  await sends(shell, invitationFrame('invitation.withdrawn', inCapitals(HOLDINGS)));
+  expect(workspacesNow()).toEqual(['Northwind']);
+  shell.replies(ACCEPT, EXPIRED);
+  await presses('Accept');
+  await screen.findByText('This invitation is no longer valid.');
+  await sends(shell, invitationFrame('invitation.received', inCapitals(TO_NORTHWIND)));
+
+  expect(screen.queryByText('This invitation is no longer valid.')).toBeNull();
+  // It was there before, so its row doesn't come anew.
+  expect(answerButton('Accept', 'Northwind').closest('li')?.className).not.toContain('motion-row-in');
+  const again = { ...HOLDINGS, id: '7c6d5e4f-8091-4a2b-9c3d-4e5f60718293' };
+  shell.replies(RECEIVED, pageOf(null, again, TO_NORTHWIND));
+  await sends(shell, invitationFrame('invitation.received', inCapitals(again)));
+  expect(answerButton('Accept', 'Acme Holdings').closest('li')?.className).toContain('motion-row-in');
+});
+
+test('invitations_027_a_frame_names_an_invitation_whose_id_was_read_in_capitals', async () => {
+  const shell = await popoverOf([{ ...TO_NORTHWIND, id: TO_NORTHWIND.id.toUpperCase() }, HOLDINGS]);
+  reduceMotion();
+
+  await sends(shell, invitationFrame('invitation.withdrawn', TO_NORTHWIND));
+
+  expect(workspacesNow()).toEqual(['Acme Holdings']);
+});
+
 test('invitations_030_decline_asks_nothing_more_and_its_row_goes_with_focus_on_the_next_one', async () => {
   const shell = await popoverOf([TO_NORTHWIND, HOLDINGS]);
   shell.replies(DECLINE, { kind: 'waits' });
@@ -193,6 +245,7 @@ test('invitations_030_decline_asks_nothing_more_and_its_row_goes_with_focus_on_t
   ]);
   expectWorking(answerButton('Decline', 'Northwind'), true);
   expectDisabled(answerButton('Accept', 'Northwind'), true);
+  expectWorking(answerButton('Decline', 'Acme Holdings'), false);
   vi.useFakeTimers();
   await act(async () => shell.answerWaiting(DECLINE, NOTHING));
   expectWorking(answerButton('Decline', 'Northwind'), true);
@@ -206,13 +259,18 @@ test('invitations_030_decline_asks_nothing_more_and_its_row_goes_with_focus_on_t
 
 test('invitations_030_one_that_was_gone_already_is_declined_as_the_person_asked_and_the_popover_takes_the_last_ones_focus', async () => {
   const shell = await popoverOf([TO_NORTHWIND]);
-  shell.replies(DECLINE, NO_SUCH);
-
+  reduceMotion();
+  shell.replies(DECLINE, { kind: 'waits' });
   await presses('Decline');
+  vi.useFakeTimers();
 
-  expect(await screen.findByText('Nothing is waiting for you.')).toBeDefined();
+  await act(async () => shell.answerWaiting(DECLINE, NO_SUCH));
+
+  expect(screen.getByText('Nothing is waiting for you.')).toBeDefined();
   expect(screen.queryByRole('alertdialog')).toBeNull();
-  await waitFor(() => expect(document.activeElement).toBe(popover()));
+  // In the turn in which the row goes, and not in a later frame, in which React Aria would look for what holds it.
+  expect(document.activeElement).toBe(popover());
+  vi.useRealTimers();
   await userEvent.keyboard('{Escape}');
   await waitFor(() => expect(document.activeElement).toBe(bell()));
 });

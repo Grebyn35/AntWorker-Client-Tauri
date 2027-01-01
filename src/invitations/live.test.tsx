@@ -1,21 +1,30 @@
 import { screen, waitFor } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test, vi } from 'vitest';
 import { moveClock } from '../../tests/window/clock';
 import {
+  acmeAs,
+  actionsButtonOf,
   askedOf,
+  CHANGE,
+  choosesIn,
   emailsNow,
   emailsShown,
   INVITATION,
   INVITATIONS,
+  INVITE,
   INVITEE,
   invitationFrame,
   invitationRead,
   invitationsOf,
+  inviting,
   NO_SUCH,
   pageOf,
+  roleButtonOf,
   rowOf,
   SAM,
+  SEND_AGAIN,
   searchFor,
   tabDrawn,
   ZOE,
@@ -24,7 +33,7 @@ import { MIA, memberFrame } from '../../tests/window/members';
 import { opened } from '../../tests/window/start';
 import { reduceMotion } from '../../tests/window/system';
 import { sends, wordsIn } from '../../tests/window/table';
-import { SIDE_PROJECT } from '../../tests/window/workspaces';
+import { ACME, SIDE_PROJECT } from '../../tests/window/workspaces';
 
 test('invitations_010_one_that_is_created_is_read_and_its_row_comes_by_when_it_was_created', async () => {
   const shell = await invitationsOf([ZOE, SAM]);
@@ -111,7 +120,45 @@ test('invitations_013_a_frame_of_another_workspace_changes_nothing_and_ids_are_t
   );
   expect([emailsNow(), shell.sent.length]).toEqual([['zoe@example.com'], sent]);
   const inCapitals = { id: ZOE.id.toUpperCase(), workspace_id: ZOE.workspace_id.toUpperCase() };
+  shell.replies(INVITATION, invitationRead(ZOE, { role: 'admin' }));
+  await sends(shell, invitationFrame('invitation.updated', inCapitals));
+  expect(wordsIn('Invitations')[0]?.[1]).toBe('Admin');
   await sends(shell, invitationFrame('invitation.cancelled', inCapitals));
+
+  expect(await screen.findByText('No invitations waiting')).toBeDefined();
+});
+
+test('invitations_013_each_answer_names_an_invitation_whose_id_was_read_in_capitals', async () => {
+  const inCapitals = { ...ZOE, id: ZOE.id.toUpperCase() };
+  const shell = await invitationsOf([inCapitals]);
+  const shows = (role: string): void => expect(wordsIn('Invitations').map((row) => row[1])).toEqual([role]);
+
+  shell.replies(INVITATION, invitationRead(inCapitals, { role: 'admin' }));
+  await sends(shell, invitationFrame('invitation.updated', ZOE));
+  shows('Admin');
+  shell.replies(SEND_AGAIN, invitationRead(inCapitals));
+  await choosesIn(actionsButtonOf(ZOE), 'Send again');
+  await waitFor(() => shows('Member'));
+  shell.replies(INVITATION, invitationRead(inCapitals));
+  shell.replies(CHANGE, invitationRead(inCapitals, { role: 'admin' }));
+  await choosesIn(roleButtonOf(ZOE), 'Admin');
+  await waitFor(() => shows('Admin'));
+  shell.replies(INVITE, invitationRead(inCapitals));
+  await inviting();
+  await userEvent.keyboard('zoe@example.com{Enter}');
+
+  await waitFor(() => shows('Member'));
+});
+
+test('invitations_013_a_frame_names_a_workspace_whose_id_was_read_in_capitals', async () => {
+  const shell = await tabDrawn(
+    { workspace: { ...acmeAs('owner'), id: ACME.id.toUpperCase() } },
+    pageOf(null, ZOE),
+  );
+  await emailsShown(1);
+  reduceMotion();
+
+  await sends(shell, invitationFrame('invitation.cancelled', ZOE));
 
   expect(await screen.findByText('No invitations waiting')).toBeDefined();
 });
