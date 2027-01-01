@@ -1,0 +1,143 @@
+import { screen, waitFor, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { act } from 'react';
+import { expect, test, vi } from 'vitest';
+import { INTERNAL_ERROR } from '../../tests/window/answers';
+import { moveClock } from '../../tests/window/clock';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import {
+  ACCEPT,
+  answerButton,
+  DECLINE,
+  HOLDINGS,
+  invitationFrame,
+  NO_SUCH,
+  NOTHING,
+  noWorkspaceDrawn,
+  pageOf,
+  RECEIVED,
+  TO_NORTHWIND,
+  WITH_INVITATIONS,
+  workspacesNow,
+} from '../../tests/window/invitations';
+import { SECOND } from '../../tests/window/list';
+import { expectInOrder, expectStillBars } from '../../tests/window/page';
+import { sends } from '../../tests/window/table';
+import { workspaceRead } from '../../tests/window/window_frame_reads';
+import { BY_ID } from '../../tests/window/workspace_again';
+import { NORTHWIND } from '../../tests/window/workspaces';
+import type { Capabilities } from '../contract';
+
+/** What a deployment offers that has invitations, and lets nobody create a workspace. */
+const NO_CREATION: Capabilities = { ...WITH_INVITATIONS, features: { email: true, invitations: true } };
+
+/** The line under the page's title. */
+const line = (): string | null | undefined =>
+  screen.getByRole('heading', { level: 1 }).nextElementSibling?.textContent;
+
+test('invitations_032_the_invitations_that_wait_stand_under_the_button_that_creates_a_workspace_with_no_end', async () => {
+  await noWorkspaceDrawn(WITH_INVITATIONS, pageOf(null, HOLDINGS, TO_NORTHWIND));
+
+  await waitFor(() => expect(workspacesNow()).toEqual(['Acme Holdings', 'Northwind']));
+  expect(line()).toBe('Create one, or accept an invitation.');
+  expectInOrder(
+    screen.getByRole('button', { name: 'Create workspace' }),
+    screen.getByRole('heading', { level: 2, name: 'Invitations' }),
+    answerButton('Accept', 'Acme Holdings'),
+  );
+  expect(screen.getByText('Adam Admin invited you as a member.')).toBeDefined();
+  expect(screen.queryByText(/Expires/)).toBeNull();
+  expect(screen.queryByRole('searchbox')).toBeNull();
+});
+
+test('invitations_032_where_nobody_may_create_one_the_line_names_the_invitation_alone', async () => {
+  await noWorkspaceDrawn(NO_CREATION, pageOf(null, HOLDINGS));
+
+  await waitFor(() => expect(line()).toBe('Accept an invitation to join one.'));
+  expect(screen.queryByRole('button', { name: 'Create workspace' })).toBeNull();
+});
+
+test('invitations_032_where_none_waits_or_the_deployment_has_none_the_page_says_its_own', async () => {
+  for (const [offered, says] of [
+    [WITH_INVITATIONS, 'Create one to get started.'],
+    [NO_CREATION, 'Ask the person who runs this to add you to a workspace.'],
+  ] as const) {
+    await noWorkspaceDrawn(offered, pageOf(null));
+    await waitFor(() => expect(line()).toBe(says));
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    expect(screen.queryByText('Nothing is waiting for you.')).toBeNull();
+    undrawAndRemoveStandInShell();
+  }
+  const without = { ...WITH_INVITATIONS, features: { email: true, workspace_creation: true } };
+  const shell = await noWorkspaceDrawn(without, pageOf(null, HOLDINGS));
+  expect([line(), shell.requestsOf(RECEIVED)]).toEqual(['Create one to get started.', []]);
+});
+
+test('invitations_033_while_they_are_read_bars_stand_under_the_title_and_nothing_can_be_pressed', async () => {
+  const shell = await noWorkspaceDrawn(WITH_INVITATIONS, { kind: 'waits' });
+
+  expectStillBars(screen.getByRole('heading', { level: 1 }).parentElement as Element);
+  expect(screen.queryByRole('button', { name: 'Create workspace' })).toBeNull();
+  expect(screen.queryByText('Create one to get started.')).toBeNull();
+  await act(async () => shell.answerWaiting(RECEIVED, pageOf(null, HOLDINGS)));
+
+  expect(screen.getByRole('button', { name: 'Create workspace' })).toBeDefined();
+});
+
+test('invitations_033_where_the_read_fails_the_note_stands_in_their_place_beside_what_the_page_has_of_its_own', async () => {
+  const shell = await noWorkspaceDrawn(WITH_INVITATIONS, INTERNAL_ERROR);
+
+  expect(await screen.findByText("Couldn't load your invitations")).toBeDefined();
+  expect(line()).toBe('Create one to get started.');
+  expect(screen.getByRole('button', { name: 'Create workspace' })).toBeDefined();
+  shell.replies(RECEIVED, pageOf(null, HOLDINGS));
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+  await waitFor(() => expect(workspacesNow()).toEqual(['Acme Holdings']));
+});
+
+test('invitations_032_accept_opens_the_workspace_and_one_that_no_longer_holds_says_so_beside_its_words', async () => {
+  const shell = await noWorkspaceDrawn(WITH_INVITATIONS, pageOf(null, HOLDINGS, TO_NORTHWIND));
+  await waitFor(() => expect(workspacesNow()).toHaveLength(2));
+  shell.replies(ACCEPT, NO_SUCH, {
+    kind: 'success',
+    status: 200,
+    body: { workspace_id: NORTHWIND.id, role: 'admin' },
+  });
+  shell.replies(BY_ID, workspaceRead(NORTHWIND));
+  await userEvent.click(answerButton('Accept', 'Acme Holdings'));
+  const said = await screen.findByText('This invitation is no longer valid.');
+  expect(within(said.closest('li') as HTMLElement).getByText('Acme Holdings')).toBeDefined();
+
+  await userEvent.click(answerButton('Accept', 'Northwind'));
+
+  expect(await screen.findByRole('heading', { name: 'Northwind' })).toBeDefined();
+});
+
+test('invitations_032_once_the_last_one_is_declined_the_page_says_its_own_again', async () => {
+  const shell = await noWorkspaceDrawn(WITH_INVITATIONS, pageOf(null, HOLDINGS));
+  await waitFor(() => expect(workspacesNow()).toHaveLength(1));
+  shell.replies(DECLINE, { kind: 'waits' });
+  await userEvent.click(answerButton('Decline', 'Acme Holdings'));
+  vi.useFakeTimers();
+
+  await act(async () => shell.answerWaiting(DECLINE, NOTHING));
+  expect(line()).toBe('Create one, or accept an invitation.');
+  moveClock(400);
+
+  expect(line()).toBe('Create one to get started.');
+  expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+});
+
+test('invitations_032_one_that_comes_joins_the_page_and_more_than_a_page_has_a_search_and_load_more', async () => {
+  const shell = await noWorkspaceDrawn(WITH_INVITATIONS, pageOf(null));
+  await waitFor(() => expect(line()).toBe('Create one to get started.'));
+  shell.replies(RECEIVED, pageOf(SECOND, HOLDINGS));
+
+  await sends(shell, invitationFrame('invitation.received', HOLDINGS));
+
+  await waitFor(() => expect(workspacesNow()).toEqual(['Acme Holdings']));
+  const field = screen.getByRole('searchbox', { name: 'Search invitations by workspace' });
+  expectInOrder(screen.getByRole('heading', { level: 2 }), field, answerButton('Accept', 'Acme Holdings'));
+  expect(screen.getByRole('button', { name: 'Load more' })).toBeDefined();
+});

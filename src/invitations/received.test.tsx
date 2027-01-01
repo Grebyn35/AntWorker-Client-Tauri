@@ -1,0 +1,248 @@
+import { screen, waitFor, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { act } from 'react';
+import { expect, test, vi } from 'vitest';
+import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
+import { moveClock } from '../../tests/window/clock';
+import { expectDisabled, expectWorking } from '../../tests/window/controls';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import {
+  ACCEPT,
+  answerButton,
+  bell,
+  DECLINE,
+  HOLDINGS,
+  invitationFrame,
+  joinedHere,
+  NO_SUCH,
+  NOTHING,
+  opensTheBell,
+  pageOf,
+  popover,
+  popoverOf,
+  RECEIVED,
+  TO_NORTHWIND,
+  workspacesNow,
+} from '../../tests/window/invitations';
+import { FAILURES } from '../../tests/window/list';
+import { toastOf } from '../../tests/window/page';
+import { sends } from '../../tests/window/table';
+import { expectToastOf } from '../../tests/window/toasts';
+import { workspaceRead } from '../../tests/window/window_frame_reads';
+import { BY_ID } from '../../tests/window/workspace_again';
+import { NORTHWIND } from '../../tests/window/workspaces';
+
+/** The answer of 200 to an acceptance of the invitation to Northwind. */
+const ACCEPTED = {
+  kind: 'success',
+  status: 200,
+  body: { workspace_id: NORTHWIND.id, role: 'admin' },
+} as const;
+
+/** The answer that says that an invitation ran out. */
+const EXPIRED = { kind: 'refusal', status: 422, code: 'invitations.expired' } as const;
+
+/** Presses `name` in the row of the invitation to Northwind. */
+const presses = (name: 'Accept' | 'Decline'): Promise<void> =>
+  userEvent.click(answerButton(name, 'Northwind'));
+
+/** The name of the workspace that is open. */
+const open = (): string | null => screen.getByRole('heading', { level: 1, hidden: true }).textContent;
+
+test('invitations_028_accept_works_until_the_workspace_is_open_and_then_the_popover_closes', async () => {
+  const shell = await popoverOf([HOLDINGS, TO_NORTHWIND]);
+  shell.replies(ACCEPT, { kind: 'waits' });
+  shell.replies(BY_ID, { kind: 'waits' });
+
+  await presses('Accept');
+
+  expect(shell.requestsOf(ACCEPT)).toEqual([{ operation: ACCEPT, path: { invitation_id: TO_NORTHWIND.id } }]);
+  expectWorking(answerButton('Accept', 'Northwind'), true);
+  expectDisabled(answerButton('Decline', 'Northwind'), true);
+  expectWorking(answerButton('Accept', 'Acme Holdings'), false);
+  // The frame of the person's own joining, which comes before the workspace is read, takes no row.
+  await sends(shell, joinedHere());
+  await act(async () => shell.answerWaiting(ACCEPT, ACCEPTED));
+  expect(shell.requestsOf(BY_ID)).toEqual([{ operation: BY_ID, path: { workspace_id: NORTHWIND.id } }]);
+  expectWorking(answerButton('Accept', 'Northwind'), true);
+  expect([popover() !== null, open()]).toEqual([true, 'Acme']);
+  await act(async () => shell.answerWaiting(BY_ID, workspaceRead(NORTHWIND)));
+
+  await waitFor(() => expect(popover()).toBeNull());
+  expect(open()).toBe('Northwind');
+});
+
+test('invitations_028_who_is_a_member_already_has_the_workspace_opened_too', async () => {
+  const shell = await popoverOf([TO_NORTHWIND]);
+  shell.replies(ACCEPT, { kind: 'refusal', status: 409, code: 'invitations.already_member' });
+  shell.replies(BY_ID, workspaceRead(NORTHWIND));
+
+  await presses('Accept');
+
+  await waitFor(() => expect(open()).toBe('Northwind'));
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+test('invitations_028_an_acceptance_that_is_under_way_goes_on_as_the_popover_closes_and_shows_where_it_opens_again', async () => {
+  const shell = await popoverOf([TO_NORTHWIND]);
+  shell.replies(ACCEPT, { kind: 'waits' });
+  shell.replies(BY_ID, workspaceRead(NORTHWIND));
+  await presses('Accept');
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(popover()).toBeNull());
+
+  await opensTheBell();
+  await screen.findByText(/invited you/);
+  expectWorking(answerButton('Accept', 'Northwind'), true);
+  await act(async () => shell.answerWaiting(ACCEPT, ACCEPTED));
+
+  await waitFor(() => expect(open()).toBe('Northwind'));
+  await waitFor(() => expect(popover()).toBeNull());
+});
+
+test('invitations_028_where_the_workspace_couldnt_be_read_a_toast_says_so_and_the_row_goes', async () => {
+  const shell = await popoverOf([HOLDINGS, TO_NORTHWIND]);
+  shell.replies(ACCEPT, ACCEPTED);
+  shell.replies(BY_ID, { kind: 'waits' });
+  await presses('Accept');
+  vi.useFakeTimers();
+
+  await act(async () => shell.answerWaiting(BY_ID, INTERNAL_ERROR));
+
+  expect(toastOf("Couldn't open the workspace")).toBeDefined();
+  expectWorking(answerButton('Accept', 'Northwind'), true);
+  moveClock(400);
+  expect([workspacesNow(), open()]).toEqual([['Acme Holdings'], 'Acme']);
+});
+
+test('invitations_029_one_that_no_longer_holds_says_so_in_its_row_until_the_popover_opens_again', async () => {
+  for (const refusal of [NO_SUCH, EXPIRED]) {
+    const shell = await popoverOf([TO_NORTHWIND, HOLDINGS]);
+    shell.replies(ACCEPT, refusal);
+    const reads = shell.requestsOf(RECEIVED).length;
+
+    await presses('Accept');
+
+    const said = await screen.findByText('This invitation is no longer valid.');
+    expect(said.getAttribute('role')).toBe('alert');
+    const row = said.closest('li') as HTMLElement;
+    expect([within(row).queryByRole('button'), within(row).getByText('Northwind')]).toEqual([
+      null,
+      expect.anything(),
+    ]);
+    await waitFor(() => expect(document.activeElement).toBe(answerButton('Accept', 'Acme Holdings')));
+    // Counted again, since one fewer waits.
+    expect(shell.requestsOf(RECEIVED)).toHaveLength(reads + 1);
+    await sends(shell, invitationFrame('invitation.withdrawn', TO_NORTHWIND));
+    expect(workspacesNow()).toEqual(['Northwind', 'Acme Holdings']);
+    shell.replies(RECEIVED, pageOf(null, HOLDINGS));
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(popover()).toBeNull());
+    await opensTheBell();
+    await waitFor(() => expect(workspacesNow()).toEqual(['Acme Holdings']));
+    expect(screen.queryByText('This invitation is no longer valid.')).toBeNull();
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('invitations_029_one_that_is_withdrawn_while_it_is_accepted_stays_until_its_row_says_so', async () => {
+  const shell = await popoverOf([TO_NORTHWIND]);
+  shell.replies(ACCEPT, { kind: 'waits' });
+  await presses('Accept');
+
+  await sends(shell, invitationFrame('invitation.withdrawn', TO_NORTHWIND));
+  await act(async () => shell.answerWaiting(ACCEPT, NO_SUCH));
+
+  expect(screen.getByText('This invitation is no longer valid.')).toBeDefined();
+});
+
+test('invitations_029_one_that_was_sent_again_holds_again', async () => {
+  const shell = await popoverOf([TO_NORTHWIND]);
+  shell.replies(ACCEPT, EXPIRED);
+  await presses('Accept');
+  await screen.findByText('This invitation is no longer valid.');
+
+  await sends(shell, invitationFrame('invitation.received', TO_NORTHWIND));
+
+  await waitFor(() => expect(answerButton('Accept', 'Northwind')).toBeDefined());
+  expect(screen.queryByText('This invitation is no longer valid.')).toBeNull();
+});
+
+test('invitations_029_where_the_popover_has_closed_a_toast_says_that_it_no_longer_holds', async () => {
+  const shell = await popoverOf([TO_NORTHWIND]);
+  shell.replies(ACCEPT, { kind: 'waits' });
+  await presses('Accept');
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(popover()).toBeNull());
+
+  await act(async () => shell.answerWaiting(ACCEPT, EXPIRED));
+
+  const toast = toastOf("Couldn't accept the invitation");
+  expect(within(toast).getByText('This invitation is no longer valid.')).toBeDefined();
+});
+
+test('invitations_030_decline_asks_nothing_more_and_its_row_goes_with_focus_on_the_next_one', async () => {
+  const shell = await popoverOf([TO_NORTHWIND, HOLDINGS]);
+  shell.replies(DECLINE, { kind: 'waits' });
+  const reads = shell.requestsOf(RECEIVED).length;
+
+  await presses('Decline');
+
+  expect(shell.requestsOf(DECLINE)).toEqual([
+    { operation: DECLINE, path: { invitation_id: TO_NORTHWIND.id } },
+  ]);
+  expectWorking(answerButton('Decline', 'Northwind'), true);
+  expectDisabled(answerButton('Accept', 'Northwind'), true);
+  vi.useFakeTimers();
+  await act(async () => shell.answerWaiting(DECLINE, NOTHING));
+  expectWorking(answerButton('Decline', 'Northwind'), true);
+  expect(shell.requestsOf(RECEIVED)).toHaveLength(reads + 1);
+  moveClock(400);
+
+  expect(workspacesNow()).toEqual(['Acme Holdings']);
+  expect(document.activeElement).toBe(answerButton('Accept', 'Acme Holdings'));
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+test('invitations_030_one_that_was_gone_already_is_declined_as_the_person_asked_and_the_popover_takes_the_last_ones_focus', async () => {
+  const shell = await popoverOf([TO_NORTHWIND]);
+  shell.replies(DECLINE, NO_SUCH);
+
+  await presses('Decline');
+
+  expect(await screen.findByText('Nothing is waiting for you.')).toBeDefined();
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  await waitFor(() => expect(document.activeElement).toBe(popover()));
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(document.activeElement).toBe(bell()));
+});
+
+test('invitations_031_a_failure_of_each_kind_says_what_was_tried_and_the_row_takes_an_answer_again', async () => {
+  for (const [operation, name, title] of [
+    [ACCEPT, 'Accept', "Couldn't accept the invitation"],
+    [DECLINE, 'Decline', "Couldn't decline the invitation"],
+  ] as const) {
+    for (const failure of FAILURES) {
+      const shell = await popoverOf([TO_NORTHWIND]);
+      shell.replies(operation, failure);
+
+      await presses(name);
+      await settled();
+
+      expectWorking(answerButton(name, 'Northwind'), false);
+      expect([open(), workspacesNow()]).toEqual(['Acme', ['Northwind']]);
+      await expectToastOf(failure, title);
+      undrawAndRemoveStandInShell();
+    }
+  }
+});
+
+test('invitations_031_after_too_many_requests_the_toast_says_when_to_try_again', async () => {
+  const shell = await popoverOf([TO_NORTHWIND]);
+  shell.replies(ACCEPT, TOO_MANY);
+
+  await presses('Accept');
+
+  const toast = await waitFor(() => toastOf("Couldn't accept the invitation"));
+  expect(toast.textContent).toMatch(/You can try again in /);
+});

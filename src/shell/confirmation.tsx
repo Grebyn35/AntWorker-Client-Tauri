@@ -26,6 +26,8 @@ interface ConfirmationProps {
   readonly line: string;
   /** The words of the button that acts. */
   readonly confirm: string;
+  /** The words of the button that backs out, which name what is kept where the action's own name is Cancel (UI-07): `Cancel` where none are given. */
+  readonly keep?: string;
   /**
    * Does what the person confirmed, and gives what follows once the confirmation has closed, such as the
    * toast of what was done. Rejects with a {@link SendFailure}.
@@ -126,7 +128,7 @@ function Question({ working, setWorking, drawn, onDone, act, ...says }: Question
       </AlertDialog.Body>
       <AlertDialog.Footer>
         <Button slot="close" variant="secondary" isDisabled={working} autoFocus>
-          {say.cancel}
+          {says.keep ?? say.cancel}
         </Button>
         <Button
           variant={says.losesForGood ? 'danger' : 'primary'}

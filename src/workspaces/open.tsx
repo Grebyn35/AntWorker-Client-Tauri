@@ -6,23 +6,32 @@
 // where it went (WORKSPACES-015), or where the person left or deleted it. Its reads are `Reads`, of
 // `reads.ts`.
 
-import { createContext, type ReactNode, use, useEffect, useLayoutEffect, useState } from 'react';
+import { createContext, type ReactNode, use, useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { type OperationName, operations, type Permission } from '../contract';
-import { type Changes, useChanges } from '../shell';
+import { type OperationName, operations, type Permission, type Role } from '../contract';
+import { type Changes, send, useChanges } from '../shell';
 import { useFrames } from '../startup';
 import type { OpenState } from './held';
 import { Reads } from './reads';
 
 /**
  * Where the read of the workspace that opens is, what sends it again, as where it failed, what opens another
- * (`choose`), and what reads, changes and ends the open one, as {@link Reads} says of each.
+ * (`choose`, `openById`), and what reads, changes and ends the open one, as {@link Reads} says of each.
  */
 type OpenRead = OpenState &
   Pick<Reads, 'again' | 'choose' | 'now' | 'readOne' | 'change' | 'ends'> & {
+    /**
+     * Opens the workspace `id`, which the person joined, as by accepting an invitation to it: reads it, and has it
+     * be the open one, as `choose` does, and read again, since a frame that changed it during that read named no
+     * workspace that was open (WORKSPACES-057). Rejects with the read's failure.
+     */
+    readonly openById: (id: string) => Promise<void>;
     /** What the page Settings began that is under way, by a name that holds the workspace's ID, also where the page has gone since. */
     readonly changes: Changes;
   };
+
+/** The operation that reads a workspace by its ID. */
+const BY_ID = 'GET /v1/workspaces/{workspace_id}';
 
 /** The read of the workspace that opens, which `HeldWorkspace` holds. */
 const Held = createContext<OpenRead | null>(null);
@@ -99,7 +108,14 @@ export function HeldWorkspace({ children }: { readonly children: ReactNode }) {
   useFrames('membership.created', reads.frame);
   const changes = useChanges();
   const { again, choose, now, readOne, change, ends } = reads;
-  const given = { ...read, again, choose, now, readOne, change, ends, changes };
+  const openById = useCallback(
+    async (id: string): Promise<void> => {
+      const { body } = await send({ operation: BY_ID, path: { workspace_id: id } });
+      choose(body, true);
+    },
+    [choose],
+  );
+  const given = { ...read, again, choose, openById, now, readOne, change, ends, changes };
   return <Held value={given}>{children}</Held>;
 }
 
@@ -127,4 +143,18 @@ export function useMaySend(): (operation: WorkspaceOperation) => boolean {
   const read = useOpenWorkspace();
   const permissions = read.state === 'read' ? (read.open?.permissions ?? []) : [];
   return (operation) => permissions.includes(operations[operation].permission);
+}
+
+/** The roles, from the highest rank to the lowest, as the contract orders them. */
+const RANKED: readonly Role[] = ['owner', 'admin', 'member'];
+
+/**
+ * The roles that rank below the person's own in the open workspace, from the highest, and none where no
+ * workspace is open: those that they may give, and whose holders they may act on. It is asked in what
+ * `HeldWorkspace` draws, and throws in what it doesn't draw.
+ */
+export function useRolesBelow(): readonly Role[] {
+  const read = useOpenWorkspace();
+  const role = read.state === 'read' ? read.open?.role : undefined;
+  return role === undefined ? [] : RANKED.slice(RANKED.indexOf(role) + 1);
 }

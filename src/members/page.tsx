@@ -1,10 +1,11 @@
 // The page Members of the open workspace: its title, the search and the role filter, and the list
 // of the workspace's members, a page at a time (`App-01-Members.dc.html`,
 // `App-02-Members-states.dc.html`, MEMBERS-001 to MEMBERS-009), which follows the frames of the
-// stream.
+// stream, with the tab and the button that the window's composition file gives it beside them
+// (MEMBERS-018).
 
-import { useRef, useState } from 'react';
-import { SearchField, SegmentedControl, Skeleton, Table } from '../components';
+import { type ReactNode, useRef, useState } from 'react';
+import { SearchField, SegmentedControl, Skeleton, Table, Tabs } from '../components';
 import type { Member, Role } from '../contract';
 import type { Page } from '../navigation';
 import {
@@ -15,11 +16,14 @@ import {
   ListFoot,
   ListSearching,
   type ListShown,
+  type LostFocus,
   type Moving,
   NoneMatch,
   NothingFound,
   PicturesWithin,
   useListFocus,
+  useLosesFocus,
+  useLostFocus,
 } from '../shell';
 import { useSession } from '../startup';
 import { useMaySend, useOpenWorkspace } from '../workspaces';
@@ -144,24 +148,108 @@ function Place({ list, shown, clearSearch, clearFilter, focus, ...props }: Place
   );
 }
 
-/** What the page Members takes: the ID of the workspace whose members it shows, and the ID of the person who reads it. */
+/** A tab of the page beside the one of the members, which another area shows there. */
+interface OtherTab {
+  readonly words: string;
+  /** What stands beside the words, such as how many it holds, or `null`. */
+  readonly count: string | null;
+  /** What shows while the tab is chosen. */
+  readonly panel: ReactNode;
+}
+
+/** What another area shows on the page. */
+interface Beside {
+  /** Its tab, or `null` where it has none for the person. */
+  readonly tab: OtherTab | null;
+  /** The page's main button, or `null`. */
+  readonly action: ReactNode;
+}
+
+/** What that area's part takes, which draws the page with what it has for it. */
+interface BesideProps {
+  readonly workspace: { readonly id: string; readonly name: string };
+  /** Gives focus to the search field of the members, where it shows. */
+  readonly giveFocus: () => void;
+  readonly children: (beside: Beside) => ReactNode;
+}
+
+/** What draws the page Members with what another area shows on it, which the window's composition file gives (ARCH-12). */
+type DrawsBeside = (props: BesideProps) => ReactNode;
+
+/** The page alone, of a window in which no other area shows anything on it. */
+const Alone: DrawsBeside = ({ children }) => children({ tab: null, action: null });
+
+/** The two tabs of the page, by the keys by which React Aria tells them apart. */
+type TabKey = 'members' | 'other';
+
+/** What the two tabs take. */
+interface PageTabsProps {
+  readonly other: OtherTab;
+  /** What holds the focus that a tab takes with it, as the two go where the person may not see the other any more (UI-10). */
+  readonly focus: LostFocus;
+  /** What the tab of the members shows. */
+  readonly children: ReactNode;
+}
+
+/** The tab of the members, which is chosen as the page shows, and the other, each over what it shows. */
+function PageTabs({ other, focus, children }: PageTabsProps) {
+  const [chosen, choose] = useState<TabKey>('members');
+  const list = useLosesFocus<HTMLDivElement>(focus);
+  return (
+    <Tabs
+      variant="secondary"
+      selectedKey={chosen}
+      onSelectionChange={(key) => choose(key === 'other' ? 'other' : 'members')}
+      className="gap-5"
+    >
+      <Tabs.ListContainer>
+        <Tabs.List ref={list} aria-label={say.members}>
+          <Tabs.Tab id="members" className="w-auto">
+            {say.members}
+            <Tabs.Indicator />
+          </Tabs.Tab>
+          <Tabs.Tab id="other" className="w-auto">
+            {/* A space stands between the two, which a screen reader hears as one name. */}
+            <span>
+              {other.count === null ? other.words : `${other.words} `}
+              {other.count === null ? null : <span className="text-ink-2 tabular-nums">{other.count}</span>}
+            </span>
+            <Tabs.Indicator />
+          </Tabs.Tab>
+        </Tabs.List>
+      </Tabs.ListContainer>
+      <Tabs.Panel id="members" className="p-0">
+        {children}
+      </Tabs.Panel>
+      <Tabs.Panel id="other" className="p-0">
+        {other.panel}
+      </Tabs.Panel>
+    </Tabs>
+  );
+}
+
+/** What the page Members takes: the workspace whose members it shows, the ID of the person who reads it, and what draws it with what another area shows there. */
 interface MembersProps {
-  readonly workspace: string;
+  readonly workspace: BesideProps['workspace'];
   readonly you: string;
+  readonly draws: DrawsBeside;
 }
 
 /**
  * The page Members: its title, over the search field and the role filter, and over the list of the
  * members of `workspace`, which it reads as it is drawn. While the list's place shows bars
  * (SHELL-092), bars stand in the place of all but the title, so that nothing on the page can be
- * pressed (UI-08), and what takes their place fades in.
+ * pressed (UI-08), and what takes their place fades in, but where the page shows another area's tab: that
+ * tab, and the page's button, stay from the first time on that the members' place showed something else.
  */
-function Members({ workspace, you }: MembersProps) {
-  const { list, moving } = useMembers(workspace);
+function Members({ workspace, you, draws: Draws }: MembersProps) {
+  const { list, moving } = useMembers(workspace.id);
   const [words, setWords] = useState('');
   const [role, setRole] = useState<Role | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const focus = useListFocus(field);
+  const giveFocus = (): void => field.current?.focus();
+  const tabFocus = useLostFocus(giveFocus);
   const searchFor = (next: string): void => {
     setWords(next);
     list.search(next);
@@ -173,25 +261,17 @@ function Members({ workspace, you }: MembersProps) {
   // The button that clears goes with what it stood in, so focus goes to the list's first control.
   const cleared = (clear: () => void) => () => {
     clear();
-    field.current?.focus();
+    giveFocus();
   };
   const { shown } = list;
-  const title = (
-    <header className="flex min-h-9 items-center">
-      <h1 className="type-title m-0">{say.members}</h1>
-    </header>
-  );
-  if (shown.kind === 'bars') {
-    return (
-      <>
-        {title}
-        <LoadingBars />
-      </>
-    );
+  const [hasShown, setHasShown] = useState(false);
+  if (!hasShown && shown.kind !== 'bars') {
+    setHasShown(true);
   }
-  return (
-    <>
-      {title}
+  const content =
+    shown.kind === 'bars' ? (
+      <LoadingBars />
+    ) : (
       <div className="motion-fade-in flex flex-col gap-5">
         <div className="flex flex-wrap items-center gap-3">
           <SearchField
@@ -219,7 +299,25 @@ function Members({ workspace, you }: MembersProps) {
           focus={focus}
         />
       </div>
-    </>
+    );
+  return (
+    <Draws workspace={workspace} giveFocus={giveFocus}>
+      {({ tab, action }) => (
+        <>
+          <header className="flex min-h-9 items-center justify-between gap-4">
+            <h1 className="type-title m-0">{say.members}</h1>
+            {hasShown && action !== null ? <span className="motion-fade-in flex">{action}</span> : null}
+          </header>
+          {tab === null || !hasShown ? (
+            content
+          ) : (
+            <PageTabs other={tab} focus={tabFocus}>
+              {content}
+            </PageTabs>
+          )}
+        </>
+      )}
+    </Draws>
   );
 }
 
@@ -227,23 +325,24 @@ function Members({ workspace, you }: MembersProps) {
  * The page Members of the open workspace, for the window's frame's section `Workspace`, or `null`
  * where no workspace is open, or where its permissions don't let the person read its members
  * (MEMBERS-001). The page of another workspace is another page: its list, its search, its filter and
- * the pictures of its members go as another workspace opens (MEMBERS-009, ARCH-13).
+ * the pictures of its members go as another workspace opens (MEMBERS-009, ARCH-13). `draws`, where it is
+ * given, draws it with what another area shows there (MEMBERS-018).
  */
-export function useMembersPage(): Page | null {
+export function useMembersPage(draws: DrawsBeside = Alone): Page | null {
   const read = useOpenWorkspace();
   const session = useSession();
   const maySend = useMaySend();
   if (read.state !== 'read' || read.open === null || session.kind !== 'signed_in' || !maySend(MEMBERS)) {
     return null;
   }
-  const { id } = read.open;
+  const { id, name } = read.open;
   return {
     key: 'members',
     icon: 'Group',
     words: say.members,
     page: (
       <PicturesWithin key={id}>
-        <Members workspace={id} you={session.session.user_id} />
+        <Members workspace={{ id, name }} you={session.session.user_id} draws={draws} />
       </PicturesWithin>
     ),
   };

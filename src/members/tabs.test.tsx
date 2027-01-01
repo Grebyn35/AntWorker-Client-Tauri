@@ -1,0 +1,95 @@
+import { screen, waitFor } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { act, useState } from 'react';
+import { expect, test } from 'vitest';
+import { INTERNAL_ERROR } from '../../tests/window/answers';
+import { ADAM, field, MEMBERS, membersRead, namesShown, OLIVIA, searchFor } from '../../tests/window/members';
+import { expectInOrder, expectStillBars } from '../../tests/window/page';
+import type { Reply, StandInShell } from '../../tests/window/shell';
+import { pageDrawnFor } from '../../tests/window/workspace_page';
+import { useMembersPage } from './index';
+
+/** Has the other area show its tab no more, as where the person may not open it any longer. */
+let hide: () => void;
+
+/** What another area shows on the page: a tab `Notes`, which counts three, and a button that gives focus to the members' search field. */
+function Notes({
+  workspace,
+  giveFocus,
+  children,
+}: Parameters<Parameters<typeof useMembersPage>[0] & object>[0]) {
+  const [shows, setShows] = useState(true);
+  hide = () => setShows(false);
+  return children({
+    tab: shows ? { words: 'Notes', count: '3', panel: <p>{`The notes of ${workspace.name}`}</p> } : null,
+    action: (
+      <button type="button" onClick={giveFocus}>
+        To the members
+      </button>
+    ),
+  });
+}
+
+/** Draws the page with {@link Notes}, whose reads of the members give `replies`, in turn. */
+const withNotes = (...replies: Reply[]): Promise<StandInShell> =>
+  pageDrawnFor({ usePage: () => useMembersPage(Notes), list: MEMBERS }, {}, ...replies);
+
+const tabs = (): (string | null)[] => screen.queryAllByRole('tab').map((tab) => tab.textContent);
+
+test('members_018_the_page_shows_another_areas_tab_after_its_own_and_its_button_beside_the_title', async () => {
+  await withNotes(membersRead(ADAM, OLIVIA));
+  await namesShown(2);
+
+  expect(tabs().slice(0, 2)).toEqual(['Members', 'Notes 3']);
+  expect(screen.getByRole('tab', { name: 'Members' }).getAttribute('aria-selected')).toBe('true');
+  const title = screen.getByRole('heading', { name: 'Members' });
+  const button = screen.getByRole('button', { name: 'To the members' });
+  expect(button.closest('header')).toBe(title.closest('header'));
+  expectInOrder(title, button, screen.getByRole('tab', { name: 'Members' }), field());
+  expect(screen.queryByText('The notes of Acme')).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'To the members' }));
+  expect(document.activeElement).toBe(field());
+});
+
+test('members_018_each_tab_shows_its_own_and_the_members_stay_as_they_were_while_the_other_shows', async () => {
+  const shell = await withNotes(membersRead(ADAM, OLIVIA), membersRead(ADAM));
+  await namesShown(2);
+  await searchFor('adam');
+  await namesShown(1);
+
+  await userEvent.click(screen.getByRole('tab', { name: 'Notes 3' }));
+  expect(screen.getByText('The notes of Acme')).toBeDefined();
+  expect(screen.queryByRole('grid')).toBeNull();
+  await userEvent.click(screen.getByRole('tab', { name: 'Members' }));
+
+  expect(await namesShown(1)).toEqual(['Adam Admin']);
+  expect(field().value).toBe('adam');
+  expect(shell.requestsOf(MEMBERS)).toHaveLength(2);
+});
+
+test('members_018_until_the_members_were_read_once_neither_shows_and_then_both_stay', async () => {
+  const shell = await withNotes({ kind: 'waits' });
+  expectStillBars(screen.getByRole('main'));
+  expect([tabs(), screen.queryByRole('button')]).toEqual([[], null]);
+
+  await act(async () => shell.answerWaiting(MEMBERS, INTERNAL_ERROR));
+  expect(tabs()).toEqual(['Members', 'Notes 3', 'All', 'Owner', 'Admin', 'Member']);
+  shell.replies(MEMBERS, { kind: 'waits' });
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+  expectStillBars(screen.getByRole('main'));
+  expect(tabs()).toEqual(['Members', 'Notes 3']);
+  expect(screen.getByRole('button', { name: 'To the members' })).toBeDefined();
+});
+
+test('members_018_where_the_other_tab_goes_no_tab_shows_and_its_focus_goes_to_the_search_field', async () => {
+  await withNotes(membersRead(ADAM, OLIVIA));
+  await namesShown(2);
+  await userEvent.click(screen.getByRole('tab', { name: 'Notes 3' }));
+
+  act(() => hide());
+
+  expect(await namesShown(2)).toEqual(['Adam Admin', 'Olivia OwnerYou']);
+  expect(screen.queryByRole('tabpanel')).toBeNull();
+  await waitFor(() => expect(document.activeElement).toBe(field()));
+});

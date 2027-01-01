@@ -148,6 +148,8 @@ interface FormProps {
   /** Whether the line says that something failed, so that a screen reader hears it as it shows (UI-10). */
   readonly isAlert?: boolean;
   readonly requests: Requests;
+  /** The line of a wait after `request.rate_limited`, which takes how far off its end is, where the dialog's board gives one of its own. */
+  readonly tooMany?: (until: string) => string;
   /** The words of the button that sends the form, and what that does. */
   readonly submit: string;
   readonly onSubmit: () => void;
@@ -167,6 +169,7 @@ export function DialogForm({
   line,
   isAlert,
   requests,
+  tooMany = say.tooManyTries,
   submit,
   onSubmit,
   button,
@@ -190,7 +193,7 @@ export function DialogForm({
             {line}
           </p>
           {children}
-          {until === null ? null : <WaitLine until={until} words={say.tooManyTries} />}
+          {until === null ? null : <WaitLine until={until} words={tooMany} />}
           {failed === null ? null : <FailureLine {...failed} />}
         </Modal.Body>
         <Modal.Footer>

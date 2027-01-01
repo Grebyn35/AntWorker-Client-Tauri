@@ -1,0 +1,157 @@
+import { screen, waitFor } from '@testing-library/dom';
+import { act } from 'react';
+import { expect, test } from 'vitest';
+import { INTERNAL_ERROR } from '../../tests/window/answers';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import {
+  acmeAs,
+  INVITATIONS,
+  INVITEE,
+  invitationFrame,
+  membersDrawn,
+  pageOf,
+  tab,
+  WITH_INVITATIONS,
+  ZOE,
+} from '../../tests/window/invitations';
+import { SECOND } from '../../tests/window/list';
+import { MIA, memberFrame } from '../../tests/window/members';
+import { capabilities, opened } from '../../tests/window/start';
+import { sends } from '../../tests/window/table';
+import { workspaceRead, workspaceUpdated } from '../../tests/window/window_frame_reads';
+import { BY_ID } from '../../tests/window/workspace_again';
+import { ACME, SIDE_PROJECT } from '../../tests/window/workspaces';
+import type { WorkspaceItem } from '../contract';
+
+/** Acme, whose owner may do all but what `permission` allows. */
+const acmeWithout = (permission: string): WorkspaceItem => {
+  const acme = acmeAs('owner');
+  return { ...acme, permissions: acme.permissions.filter((held) => held !== permission) };
+};
+
+/** What the tab shows beside its words, or `null` where it shows nothing. */
+const count = (): string | null => / (.+)$/.exec(tab().textContent ?? '')?.[1] ?? null;
+
+test('invitations_001_the_page_members_has_the_tab_where_the_deployment_has_invitations_and_the_person_may_read_them', async () => {
+  const shell = await membersDrawn({}, pageOf(null, ZOE));
+
+  expect(screen.getAllByRole('tab').map((each) => each.textContent)).toContain('Invitations 1');
+  expect(shell.requestsOf(INVITATIONS)).toHaveLength(1);
+});
+
+test('invitations_001_without_the_feature_or_the_permission_the_page_has_no_tabs_and_reads_no_invitation', async () => {
+  for (const of of [
+    { capabilities },
+    { capabilities: { ...WITH_INVITATIONS, features: { email: true, invitations: false } } },
+    { workspace: acmeWithout('invitations.read') },
+  ]) {
+    const shell = await membersDrawn(of, pageOf(null, ZOE));
+
+    expect(screen.queryByRole('tab', { name: /Invitations/ })).toBeNull();
+    expect(screen.queryByRole('tabpanel')).toBeNull();
+    expect(shell.requestsOf(INVITATIONS)).toEqual([]);
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('invitations_002_the_tab_counts_the_first_page_and_says_that_there_are_more_where_it_has_a_next_one', async () => {
+  const fifty = Array.from({ length: 50 }, (_, at) => ({
+    ...ZOE,
+    id: `3f2e1d0c-5b4a-4938-8271-6f5e4d3c2b${10 + at}`,
+    email: `person${at}@example.com`,
+  }));
+  const shell = await membersDrawn({}, { kind: 'waits' });
+  expect(count()).toBeNull();
+
+  await act(async () => shell.answerWaiting(INVITATIONS, pageOf(SECOND, ...fifty)));
+  expect(count()).toBe('50+');
+  shell.replies(INVITATIONS, pageOf(null, ...fifty));
+  await sends(shell, invitationFrame('invitation.cancelled', ZOE));
+
+  expect(count()).toBe('50');
+  expect(shell.requestsOf(INVITATIONS)[0]).toEqual({
+    operation: INVITATIONS,
+    path: { workspace_id: ACME.id },
+    query: { limit: 50 },
+  });
+});
+
+test('invitations_002_the_invitations_are_counted_again_as_one_comes_or_goes_and_none_shows_no_count', async () => {
+  const shell = await membersDrawn({}, pageOf(null, ZOE));
+  for (const [frame, left] of [
+    [invitationFrame('invitation.created', INVITEE), [ZOE, INVITEE]],
+    [invitationFrame('invitation.cancelled', INVITEE), [ZOE]],
+    [invitationFrame('invitation.created', INVITEE), [ZOE, INVITEE]],
+    [invitationFrame('invitation.declined', INVITEE), [ZOE]],
+    [opened(true), [ZOE, INVITEE]],
+    [memberFrame('member.joined', MIA), []],
+  ] as const) {
+    shell.replies(INVITATIONS, pageOf(null, ...left));
+    await sends(shell, frame);
+    expect(count()).toBe(left.length === 0 ? null : String(left.length));
+  }
+  const reads = shell.requestsOf(INVITATIONS).length;
+
+  await sends(shell, opened(false), invitationFrame('invitation.created', ZOE, SIDE_PROJECT.id));
+
+  expect(shell.requestsOf(INVITATIONS)).toHaveLength(reads);
+});
+
+test('invitations_002_one_read_counts_at_a_time_and_one_that_was_asked_for_during_it_follows_it', async () => {
+  const shell = await membersDrawn({}, { kind: 'waits' });
+
+  await sends(
+    shell,
+    invitationFrame('invitation.created', ZOE),
+    invitationFrame('invitation.created', INVITEE),
+  );
+  expect(shell.requestsOf(INVITATIONS)).toHaveLength(1);
+  await act(async () => shell.answerWaiting(INVITATIONS, pageOf(null, ZOE)));
+  expect([count(), shell.requestsOf(INVITATIONS).length]).toEqual([null, 2]);
+  await act(async () => shell.answerWaiting(INVITATIONS, pageOf(null, ZOE, INVITEE)));
+
+  expect([count(), shell.requestsOf(INVITATIONS).length]).toEqual(['2', 2]);
+});
+
+test('invitations_002_a_read_that_fails_leaves_the_count_and_says_nothing_and_the_next_frame_has_it_read_again', async () => {
+  const shell = await membersDrawn({}, INTERNAL_ERROR);
+  expect(count()).toBeNull();
+  shell.replies(INVITATIONS, pageOf(null, ZOE), INTERNAL_ERROR);
+
+  await sends(shell, invitationFrame('invitation.created', ZOE));
+  expect(count()).toBe('1');
+  await sends(shell, invitationFrame('invitation.created', INVITEE));
+
+  expect(count()).toBe('1');
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+test('invitations_003_invite_people_shows_only_where_the_person_may_invite_someone', async () => {
+  for (const of of [
+    { capabilities },
+    { workspace: acmeWithout('invitations.create') },
+    // Nobody ranks below a member.
+    { workspace: { ...acmeAs('owner'), role: 'member' as const } },
+  ]) {
+    await membersDrawn(of, pageOf(null));
+    expect(screen.queryByRole('button', { name: 'Invite people' })).toBeNull();
+    undrawAndRemoveStandInShell();
+  }
+  await membersDrawn({ workspace: acmeWithout('invitations.read') }, pageOf(null));
+  expect(screen.getByRole('button', { name: 'Invite people' })).toBeDefined();
+});
+
+test('invitations_001_where_the_permission_goes_the_tab_goes_and_the_members_show', async () => {
+  const shell = await membersDrawn({}, pageOf(null, ZOE));
+  act(() => tab().focus());
+  await act(async () => tab().click());
+  await screen.findByRole('grid', { name: 'Invitations' });
+  shell.replies(BY_ID, workspaceRead(acmeWithout('invitations.read')));
+
+  await sends(shell, workspaceUpdated(ACME.id));
+
+  expect(await screen.findByRole('grid', { name: 'Members' })).toBeDefined();
+  expect(screen.queryByRole('tab', { name: /Invitations/ })).toBeNull();
+  const field = screen.getByRole('searchbox', { name: 'Search members' });
+  await waitFor(() => expect(document.activeElement).toBe(field));
+});

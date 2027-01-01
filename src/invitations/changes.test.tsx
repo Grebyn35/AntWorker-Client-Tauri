@@ -1,0 +1,291 @@
+import { screen, waitFor, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { act } from 'react';
+import { expect, test, vi } from 'vitest';
+import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
+import { moveClock } from '../../tests/window/clock';
+import { expectDisabled, expectWorking } from '../../tests/window/controls';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import {
+  acmeAs,
+  actionsButtonOf,
+  askedOf,
+  CANCEL,
+  CHANGE,
+  choosesIn,
+  emailsNow,
+  emailsShown,
+  field,
+  INVITATION,
+  INVITATIONS,
+  INVITEE,
+  inDays,
+  invitationFrame,
+  invitationRead,
+  invitationsOf,
+  NO_SUCH,
+  NOTHING,
+  pageOf,
+  roleButtonOf,
+  rowOf,
+  rowsShown,
+  SEND_AGAIN,
+  tabDrawn,
+  ZOE,
+} from '../../tests/window/invitations';
+import { FAILURES } from '../../tests/window/list';
+import { toastOf } from '../../tests/window/page';
+import { reduceMotion } from '../../tests/window/system';
+import { sends, wordsIn } from '../../tests/window/table';
+import { expectToastOf } from '../../tests/window/toasts';
+import type { Permission } from '../contract';
+
+/** The role that each row shows, in their order. */
+const rolesNow = (): (string | undefined)[] => wordsIn('Invitations').map((row) => row[1]);
+
+/** The rows of the menu that `button` opens, closed again. */
+async function menuOf(button: HTMLElement | null): Promise<(string | null)[]> {
+  await userEvent.click(button as HTMLElement);
+  const menu = await screen.findByRole('menu');
+  const rows = [...menu.querySelectorAll('[role^="menuitem"]')].map((row) => row.textContent);
+  await userEvent.keyboard('{Escape}');
+  return rows;
+}
+
+test('invitations_014_an_owner_may_change_send_again_and_cancel_each_and_an_admin_those_below_an_admin_with_no_other_role', async () => {
+  const both = pageOf(null, ZOE, INVITEE);
+  await tabDrawn({ role: 'owner' }, both);
+  await rowsShown(2);
+  expect(await menuOf(roleButtonOf(ZOE))).toEqual(['Admin', 'Member']);
+  expect(await menuOf(actionsButtonOf(INVITEE))).toEqual(['Send again', 'Cancel invitation']);
+  undrawAndRemoveStandInShell();
+
+  await tabDrawn({ role: 'admin' }, both);
+  await rowsShown(2);
+  expect([roleButtonOf(ZOE), roleButtonOf(INVITEE), actionsButtonOf(INVITEE)]).toEqual([null, null, null]);
+  expect(await menuOf(actionsButtonOf(ZOE))).toEqual(['Send again', 'Cancel invitation']);
+  expect(rolesNow()).toEqual(['Member', 'Admin']);
+  undrawAndRemoveStandInShell();
+
+  await tabDrawn({ role: 'member' }, both);
+  await rowsShown(2);
+  expect([roleButtonOf(ZOE), actionsButtonOf(ZOE)]).toEqual([null, null]);
+});
+
+test('invitations_014_each_action_shows_only_with_its_permission', async () => {
+  const without = async (...gone: Permission[]) => {
+    const acme = acmeAs('owner');
+    const permissions = acme.permissions.filter((held) => !gone.includes(held as Permission));
+    await tabDrawn({ workspace: { ...acme, permissions } }, pageOf(null, ZOE));
+    await rowsShown(1);
+    const offered = [
+      roleButtonOf(ZOE) !== null,
+      actionsButtonOf(ZOE) === null ? [] : await menuOf(actionsButtonOf(ZOE)),
+    ];
+    undrawAndRemoveStandInShell();
+    return offered;
+  };
+
+  expect(await without('invitations.update')).toEqual([false, ['Send again', 'Cancel invitation']]);
+  expect(await without('invitations.create')).toEqual([true, ['Cancel invitation']]);
+  expect(await without('invitations.cancel')).toEqual([true, ['Send again']]);
+  expect(await without('invitations.create', 'invitations.cancel')).toEqual([true, []]);
+});
+
+test('invitations_015_a_choice_of_another_role_reads_the_invitation_and_changes_that_version_and_the_row_shows_the_answer', async () => {
+  const shell = await invitationsOf([ZOE, INVITEE]);
+  shell.replies(INVITATION, invitationRead(ZOE, {}, 7));
+  shell.replies(CHANGE, { kind: 'waits' });
+
+  await choosesIn(roleButtonOf(ZOE), 'Admin');
+
+  await waitFor(() =>
+    expect(shell.requestsOf(CHANGE)).toEqual([
+      askedOf(CHANGE, ZOE, { body: { role: 'admin' }, if_match: '"7"' }),
+    ]),
+  );
+  const button = roleButtonOf(ZOE) as HTMLElement;
+  expectWorking(button, true);
+  expectDisabled(actionsButtonOf(ZOE) as HTMLElement, true);
+  expectWorking(roleButtonOf(INVITEE) as HTMLElement, false);
+  expect(rolesNow()[0]).toBe('Member');
+  await act(async () => shell.answerWaiting(CHANGE, invitationRead(ZOE, { role: 'admin' }, 8)));
+
+  expect(rolesNow()).toEqual(['Admin', 'Admin']);
+  expectWorking(roleButtonOf(ZOE) as HTMLElement, false);
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+test('invitations_015_the_role_that_an_invitation_offers_is_ticked_and_a_choice_of_it_sends_nothing', async () => {
+  const shell = await invitationsOf([ZOE]);
+  await userEvent.click(roleButtonOf(ZOE) as HTMLElement);
+  const menu = await screen.findByRole('menu', { name: 'Member, role offered to zoe@example.com' });
+  const ticked = within(menu).getAllByRole('menuitemradio', { checked: true });
+  expect(ticked.map((row) => row.textContent)).toEqual(['Member']);
+
+  await userEvent.click(ticked[0] as HTMLElement);
+  await settled();
+
+  expect(shell.requestsOf(INVITATION)).toEqual([]);
+});
+
+test('invitations_015_where_someone_changed_the_role_meanwhile_nothing_is_changed_and_the_row_shows_it', async () => {
+  const shell = await invitationsOf([{ ...INVITEE, role: 'member' }]);
+  shell.replies(INVITATION, invitationRead(INVITEE));
+
+  await choosesIn(roleButtonOf(INVITEE), 'Admin');
+
+  await waitFor(() => expect(rolesNow()).toEqual(['Admin']));
+  expect(shell.requestsOf(CHANGE)).toEqual([]);
+});
+
+test('invitations_015_where_the_version_was_changed_since_the_invitation_is_read_again_and_nothing_is_said', async () => {
+  const shell = await invitationsOf([ZOE]);
+  shell.replies(INVITATION, invitationRead(ZOE), invitationRead(ZOE, { email: 'zoe@new.example' }));
+  shell.replies(CHANGE, { kind: 'refusal', status: 412, code: 'request.precondition_failed' });
+
+  await choosesIn(roleButtonOf(ZOE), 'Admin');
+
+  expect(await screen.findByText('zoe@new.example')).toBeDefined();
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+test('invitations_016_send_again_sends_it_and_the_row_shows_its_new_end_and_who_sent_it_with_a_toast', async () => {
+  const shell = await invitationsOf([{ ...ZOE, expires_at: inDays(-1) }]);
+  shell.replies(SEND_AGAIN, { kind: 'waits' });
+
+  await choosesIn(actionsButtonOf(ZOE), 'Send again');
+
+  expect(shell.requestsOf(SEND_AGAIN)).toEqual([askedOf(SEND_AGAIN, ZOE)]);
+  expectWorking(actionsButtonOf(ZOE) as HTMLElement, true);
+  expectDisabled(roleButtonOf(ZOE) as HTMLElement, true);
+  await act(async () =>
+    shell.answerWaiting(
+      SEND_AGAIN,
+      invitationRead(ZOE, { expires_at: inDays(6.9), inviter_id: INVITEE.inviter_id }),
+    ),
+  );
+
+  expect(toastOf('Invitation sent again')).toBeDefined();
+  await waitFor(() => expect(wordsIn('Invitations')[0]?.slice(2, 4)).toEqual(['Olivia Owner', 'in 7 days']));
+  expectWorking(actionsButtonOf(ZOE) as HTMLElement, false);
+});
+
+test('invitations_017_a_failure_of_each_kind_of_a_change_of_role_or_a_send_again_says_what_was_tried', async () => {
+  for (const [operation, chooses, title] of [
+    [INVITATION, () => choosesIn(roleButtonOf(ZOE), 'Admin'), "Couldn't change the role"],
+    [CHANGE, () => choosesIn(roleButtonOf(ZOE), 'Admin'), "Couldn't change the role"],
+    [SEND_AGAIN, () => choosesIn(actionsButtonOf(ZOE), 'Send again'), "Couldn't send the invitation again"],
+  ] as const) {
+    for (const failure of FAILURES) {
+      const shell = await invitationsOf([ZOE]);
+      shell.replies(INVITATION, invitationRead(ZOE));
+      shell.replies(operation, failure);
+
+      await chooses();
+
+      await expectToastOf(failure, title);
+      expect(rolesNow()).toEqual(['Member']);
+      undrawAndRemoveStandInShell();
+    }
+  }
+});
+
+test('invitations_017_after_too_many_requests_the_toast_says_when_to_try_again_and_the_menu_takes_a_press', async () => {
+  const shell = await invitationsOf([ZOE]);
+  shell.replies(SEND_AGAIN, TOO_MANY);
+
+  await choosesIn(actionsButtonOf(ZOE), 'Send again');
+
+  const toast = await waitFor(() => toastOf("Couldn't send the invitation again"));
+  expect(toast.textContent).toMatch(/You can try again in /);
+  expect(await menuOf(actionsButtonOf(ZOE))).toEqual(['Send again', 'Cancel invitation']);
+});
+
+test('invitations_017_where_it_has_gone_its_row_goes_too', async () => {
+  for (const [operation, chooses, title] of [
+    [INVITATION, () => choosesIn(roleButtonOf(ZOE), 'Admin'), "Couldn't change the role"],
+    [SEND_AGAIN, () => choosesIn(actionsButtonOf(ZOE), 'Send again'), "Couldn't send the invitation again"],
+  ] as const) {
+    const shell = await invitationsOf([ZOE], pageOf(null));
+    reduceMotion();
+    shell.replies(operation, NO_SUCH);
+
+    await chooses();
+
+    expect(await screen.findByText('No invitations waiting')).toBeDefined();
+    expect(toastOf(title)).toBeDefined();
+    // The count's, since one fewer waits.
+    expect(shell.requestsOf(INVITATIONS)).toHaveLength(3);
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('invitations_018_cancel_asks_first_by_a_confirmation_whose_keep_invitation_has_focus_and_cancels_nothing', async () => {
+  const shell = await invitationsOf([ZOE]);
+
+  await choosesIn(actionsButtonOf(ZOE), 'Cancel invitation');
+
+  const asked = await screen.findByRole('alertdialog', { name: 'Cancel the invitation to zoe@example.com?' });
+  expect(within(asked).getByText('It stops working at once. You can invite them again later.')).toBeDefined();
+  const keep = within(asked).getByRole('button', { name: 'Keep invitation' });
+  expect(document.activeElement).toBe(keep);
+  await userEvent.click(keep);
+
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(actionsButtonOf(ZOE)));
+  expect(shell.requestsOf(CANCEL)).toEqual([]);
+});
+
+/** Has a person cancel Zoe's invitation of two, which the API answers with `answer`, and fails unless its row goes, a toast says so, and the search field has focus then. */
+async function expectCancelledBy(answer: typeof NOTHING | typeof NO_SUCH): Promise<void> {
+  const shell = await invitationsOf([ZOE, INVITEE], pageOf(null, INVITEE));
+  shell.replies(CANCEL, { kind: 'waits' });
+  await choosesIn(actionsButtonOf(ZOE), 'Cancel invitation');
+  await userEvent.click(await screen.findByRole('button', { name: 'Cancel invitation' }));
+  vi.useFakeTimers();
+
+  await act(async () => shell.answerWaiting(CANCEL, answer));
+
+  expect(toastOf('Invitation cancelled')).toBeDefined();
+  expect(rowOf(ZOE).className).toContain('motion-row-out');
+  expect(actionsButtonOf(ZOE)).toBeNull();
+  moveClock(1_000);
+  expect(emailsNow()).toEqual(['invitee@example.com']);
+  expect(document.activeElement).toBe(field());
+  expect(shell.requestsOf(CANCEL)).toEqual([askedOf(CANCEL, ZOE)]);
+  // The third is the count's.
+  expect(shell.requestsOf(INVITATIONS)).toHaveLength(3);
+}
+
+test('invitations_018_once_it_is_cancelled_its_row_goes_a_toast_says_so_and_the_search_field_has_focus', async () => {
+  await expectCancelledBy(NOTHING);
+});
+
+test('invitations_018_one_that_was_gone_already_is_cancelled_as_the_person_asked', async () => {
+  await expectCancelledBy(NO_SUCH);
+});
+
+test('invitations_018_a_cancellation_that_fails_says_so_in_the_confirmation_and_the_invitation_stays', async () => {
+  const shell = await invitationsOf([ZOE]);
+  shell.replies(CANCEL, INTERNAL_ERROR);
+  await choosesIn(actionsButtonOf(ZOE), 'Cancel invitation');
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Cancel invitation' }));
+
+  const asked = screen.getByRole('alertdialog', { name: 'Cancel the invitation to zoe@example.com?' });
+  expect((await within(asked).findByRole('alert')).textContent).toContain("Couldn't cancel the invitation");
+  await userEvent.click(within(asked).getByRole('button', { name: 'Keep invitation' }));
+  await waitFor(() => expect(actionsButtonOf(ZOE)).not.toBeNull());
+});
+
+test('invitations_011_the_focus_of_a_menu_whose_row_goes_goes_to_the_search_field', async () => {
+  const shell = await invitationsOf([ZOE, INVITEE]);
+  reduceMotion();
+  act(() => actionsButtonOf(ZOE)?.focus());
+
+  await sends(shell, invitationFrame('invitation.cancelled', ZOE));
+
+  expect(await emailsShown(1)).toEqual(['invitee@example.com']);
+  expect(document.activeElement).not.toBe(document.body);
+});

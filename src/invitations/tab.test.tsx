@@ -1,0 +1,201 @@
+import { screen, waitFor, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { act } from 'react';
+import { expect, test, vi } from 'vitest';
+import { INTERNAL_ERROR } from '../../tests/window/answers';
+import { moveClock } from '../../tests/window/clock';
+import { expectTheNextTryAgainToTakeFocus } from '../../tests/window/controls';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import {
+  acmeAs,
+  actionsButtonOf,
+  emailsShown,
+  field,
+  INVITATION,
+  INVITATIONS,
+  INVITEE,
+  inDays,
+  invitationFrame,
+  invitationRead,
+  invitationsOf,
+  pageOf,
+  rowOf,
+  rowsShown,
+  SAM,
+  searchFor,
+  tabDrawn,
+  ZOE,
+} from '../../tests/window/invitations';
+import { FAILURES, SECOND } from '../../tests/window/list';
+import { ADAM, MEMBER, NO_SUCH as NO_MEMBER } from '../../tests/window/members';
+import { expectInOrder, expectNoBars, expectRightUnder, expectStillBars } from '../../tests/window/page';
+import { columnsOf, sends, wordsIn } from '../../tests/window/table';
+import { ACME } from '../../tests/window/workspaces';
+
+/** The read of a page of the invitations of Acme, with `asked` in its query. */
+const pageAsked = (asked: object = {}) => ({
+  operation: INVITATIONS,
+  path: { workspace_id: ACME.id },
+  query: { limit: 50, ...asked },
+});
+
+test('invitations_004_the_tab_shows_a_row_of_each_invitation_in_the_answers_order', async () => {
+  const shell = await invitationsOf([ZOE, INVITEE]);
+
+  await waitFor(() =>
+    expect(wordsIn('Invitations').map((row) => row.slice(0, 4))).toEqual([
+      ['zoe@example.com', 'Member', 'Adam Admin', 'in 6 days'],
+      ['invitee@example.com', 'Admin', 'Olivia Owner', 'in 2 days'],
+    ]),
+  );
+  const columns = columnsOf(screen.getByRole('grid', { name: 'Invitations' }));
+  expect(columns).toEqual(['Email', 'Role', 'Invited by', 'Expires', 'Actions']);
+  expect(shell.requestsOf(INVITATIONS)).toEqual([pageAsked(), pageAsked()]);
+});
+
+test('invitations_005_who_left_or_whose_account_is_gone_is_someone_who_left_and_each_inviter_is_read_once', async () => {
+  const shell = await tabDrawn({}, { kind: 'waits' });
+  shell.replies(MEMBER, NO_MEMBER);
+  const nobodys = { ...INVITEE, inviter_id: null };
+  const inCapitals = { ...SAM, inviter_id: ADAM.user_id.toUpperCase() };
+
+  await act(async () => shell.answerNewestWaiting(INVITATIONS, pageOf(null, ZOE, nobodys, inCapitals)));
+
+  await rowsShown(3);
+  await waitFor(() =>
+    expect(wordsIn('Invitations').map((row) => row[2])).toEqual(Array(3).fill('Someone who left')),
+  );
+  expect(shell.requestsOf(MEMBER)).toHaveLength(1);
+});
+
+test('invitations_005_a_bar_stands_while_an_inviter_is_read_and_nothing_where_the_read_fails', async () => {
+  const shell = await tabDrawn({}, { kind: 'waits' });
+  shell.replies(MEMBER, { kind: 'waits' });
+  await act(async () => shell.answerNewestWaiting(INVITATIONS, pageOf(null, ZOE)));
+  await emailsShown(1);
+  expectStillBars(rowOf(ZOE));
+
+  await act(async () => shell.answerWaiting(MEMBER, INTERNAL_ERROR));
+
+  expectNoBars(rowOf(ZOE));
+  expect(wordsIn('Invitations')[0]?.[2]).toBe('');
+});
+
+test('invitations_006_how_far_off_the_end_is_changes_as_time_passes_until_it_says_expired_with_no_request', async () => {
+  const shell = await invitationsOf([ZOE]);
+  vi.useFakeTimers();
+  const soon = new Date(Date.now() + 150_000).toISOString();
+  shell.replies(INVITATION, invitationRead(ZOE, { expires_at: soon }));
+  await sends(shell, invitationFrame('invitation.updated', ZOE));
+  const requests = shell.sent.length;
+  const end = (): string | undefined => wordsIn('Invitations')[0]?.[3];
+  expect(end()).toBe('in 3 minutes');
+
+  moveClock(60_000);
+  expect(end()).toBe('in 2 minutes');
+  moveClock(89_999);
+  expect(end()).toBe('in 1 minute');
+  moveClock(1);
+
+  expect(end()).toBe('Expired');
+  expect(shell.sent).toHaveLength(requests);
+});
+
+test('invitations_006_one_whose_end_has_passed_says_expired_and_can_still_be_sent_again', async () => {
+  await invitationsOf([{ ...ZOE, expires_at: inDays(-1) }, INVITEE]);
+
+  expect(wordsIn('Invitations').map((row) => row[3])).toEqual(['Expired', 'in 2 days']);
+  await userEvent.click(actionsButtonOf(ZOE) as HTMLElement);
+  expect(await screen.findByRole('menuitem', { name: 'Send again' })).toBeDefined();
+});
+
+test('invitations_007_while_the_first_page_is_read_bars_stand_in_the_tab_and_nothing_in_it_can_be_pressed', async () => {
+  const shell = await tabDrawn({}, { kind: 'waits' });
+
+  const grid = screen.getByRole('grid', { name: 'Invitations, loading' });
+  expect(within(grid).getAllByText('Loading')).toHaveLength(3);
+  expectStillBars(screen.getByRole('tabpanel'));
+  expect(within(screen.getByRole('tabpanel')).queryByRole('button')).toBeNull();
+  expect(screen.queryByRole('searchbox')).toBeNull();
+
+  await act(async () => shell.answerNewestWaiting(INVITATIONS, pageOf(null, ZOE)));
+  expect(await emailsShown(1)).toEqual(['zoe@example.com']);
+  expectNoBars(screen.getByRole('tabpanel').querySelector('.motion-fade-in') as Element);
+});
+
+test('invitations_007_a_failure_of_each_kind_shows_the_note_whose_try_again_reads_the_first_page_again', async () => {
+  for (const failure of FAILURES) {
+    const shell = await tabDrawn({}, failure);
+    const note = await screen.findByText("Couldn't load the invitations");
+    expectInOrder(field(), note);
+    shell.replies(INVITATIONS, pageOf(null, ZOE));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await emailsShown(1)).toEqual(['zoe@example.com']);
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('invitations_007_the_focus_of_try_again_goes_to_the_one_that_shows_again_and_then_to_the_search_field', async () => {
+  const shell = await tabDrawn({}, INTERNAL_ERROR);
+  await expectTheNextTryAgainToTakeFocus();
+  shell.replies(INVITATIONS, pageOf(null, ZOE));
+
+  await userEvent.keyboard('{Enter}');
+
+  await emailsShown(1);
+  expect(document.activeElement).toBe(field());
+});
+
+test('invitations_008_load_more_adds_the_next_page_and_focus_goes_to_its_first_row', async () => {
+  const shell = await tabDrawn({}, pageOf(SECOND, ZOE), pageOf(null, INVITEE, SAM));
+  await emailsShown(1);
+  act(() => screen.getByRole('button', { name: 'Load more' }).focus());
+
+  await userEvent.keyboard('{Enter}');
+
+  expect(await emailsShown(3)).toEqual(['zoe@example.com', 'invitee@example.com', 'sam@example.com']);
+  expect(shell.requestsOf(INVITATIONS).at(-1)).toEqual(pageAsked({ cursor: SECOND }));
+  await waitFor(() => expect(document.activeElement).toBe(rowOf(INVITEE)));
+  expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+});
+
+test('invitations_008_a_search_reads_the_first_page_with_it_and_one_that_finds_none_says_so', async () => {
+  const shell = await invitationsOf([ZOE, INVITEE], pageOf(null), pageOf(null, ZOE, INVITEE));
+
+  await searchFor('olga');
+
+  const none = await screen.findByText('No invitations match “olga”');
+  expect(none.closest('[role="status"]')).not.toBeNull();
+  expect(shell.requestsOf(INVITATIONS).at(-1)).toEqual(pageAsked({ search: 'olga' }));
+  expect(screen.queryByText('No invitations waiting')).toBeNull();
+
+  // The search field's own button that clears it has the same name.
+  await userEvent.click(screen.getByText('Clear search', { selector: 'button' }));
+
+  expect(field().value).toBe('');
+  expect(document.activeElement).toBe(field());
+  expect(await emailsShown(2)).toEqual(['zoe@example.com', 'invitee@example.com']);
+});
+
+test('invitations_009_where_none_waits_the_tab_says_what_will_show_there_and_offers_to_invite', async () => {
+  await tabDrawn({}, pageOf(null));
+
+  const title = await screen.findByText('No invitations waiting');
+  expectRightUnder(screen.getByText('People you invite show here until they answer.'), title);
+  const buttons = screen.getAllByRole('button', { name: 'Invite people' });
+  expect(buttons).toHaveLength(2);
+
+  await userEvent.click(buttons[1] as HTMLElement);
+
+  expect(await screen.findByRole('dialog', { name: 'Invite someone to Acme' })).toBeDefined();
+});
+
+test('invitations_009_who_may_invite_nobody_reads_the_title_alone', async () => {
+  await tabDrawn({ workspace: acmeAs('member') }, pageOf(null));
+
+  expect(await screen.findByText('No invitations waiting')).toBeDefined();
+  expect(screen.queryByText('People you invite show here until they answer.')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Invite people' })).toBeNull();
+});

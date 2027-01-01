@@ -277,6 +277,18 @@ test('shell_159_an_answer_whose_request_went_before_a_frame_or_a_read_changes_no
   expect(rowsNow()).toEqual(['Ada, member', 'motion-row-out Member 4, member']);
 });
 
+test('shell_158_a_read_that_was_sent_before_a_change_gives_nothing_over_the_answer_to_the_change', async () => {
+  const shell = await membersDrawn(page([member(5)]));
+  shell.replies(ONE, { kind: 'waits' });
+  await says(() => drawn.live.changed(member(5).user_id, false));
+  const at = drawn.live.sends();
+  await says(() => drawn.live.answered(member(5, { name: 'Ada' }), at));
+
+  await act(async () => shell.answerWaiting(ONE, readAs(member(5, { name: 'Older' }))));
+
+  expect(rowsNow()).toEqual(['Ada, member']);
+});
+
 test('shell_159_while_a_search_holds_the_answer_that_made_an_item_has_the_first_page_read_again_and_one_that_a_row_shows_changes_in_it', async () => {
   const shell = await membersDrawn(page([member(5)]), page([member(5)]), { kind: 'waits' });
   act(() => drawn.list.search('member5'));

@@ -7,6 +7,7 @@ import { createElement, type ReactNode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { followRegion, WindowLocale } from './components';
 import type { Profile } from './contract';
+import { Bell, BesideMembers, OnNoWorkspace } from './invitations';
 import { useMembersPage } from './members';
 import { type Page, type Pages, showChosen, WindowFrame } from './navigation';
 import { ChangeEmail, HeldAccount, useAccountRead, useProfilePage } from './profile';
@@ -78,7 +79,9 @@ function pagesOf(...given: readonly (Page | null)[]): Page[] {
  * `null`, which says that the workspace `went` went where it is given, whose workspace's control
  * opens another through `choose`, with `signOut`, `sign_in`'s. Its pages are those that the areas
  * give it, each in its place (NAVIGATION-003), and a product's own and those of the workspace only
- * while one is open, so that No workspace shows where none is (WORKSPACES-003).
+ * while one is open, so that No workspace shows where none is (WORKSPACES-003). What `invitations` has goes
+ * where the boards draw it: in the page Members, on No workspace, and behind the bell, where the deployment has
+ * invitations.
  */
 function Drawn({
   account,
@@ -93,9 +96,15 @@ function Drawn({
   readonly choose: (workspace: OpenWorkspace, changed: boolean) => void;
   readonly signOut: () => Promise<SendFailure | null>;
 }): ReactNode {
+  const { features } = useCapabilities();
   const pages: Pages = {
     own: pagesOf(),
-    workspace: pagesOf(useMembersPage(), useWorkspaceFilesPage(), useAuditLogPage(), useSettingsPage()),
+    workspace: pagesOf(
+      useMembersPage(BesideMembers),
+      useWorkspaceFilesPage(),
+      useAuditLogPage(),
+      useSettingsPage(),
+    ),
     everyWorkspace: pagesOf(),
     account: pagesOf(useProfilePage(), useSecurityPage(), useDevicesPage(), useYourFilesPage()),
   };
@@ -110,11 +119,14 @@ function Drawn({
       ...(account.avatar_url === undefined ? {} : { avatar_url: account.avatar_url }),
     },
     signOut,
+    // A deployment with nothing that could wait for the person has no bell.
+    ...(features.invitations === true ? { action: createElement(Bell, null) } : {}),
     ...(open === null
       ? {
           noPage: createElement(NoWorkspace, {
             went,
             onCreated: (workspace: OpenWorkspace) => choose(workspace, false),
+            withInvitations: OnNoWorkspace,
           }),
         }
       : {}),

@@ -213,16 +213,17 @@ export interface ListFocus {
  * What a list holds of the focus of its buttons that go: focus that its foot's button lost goes to
  * the first row that a page added, or the last row where it added none, as the list says which
  * ({@link ListFocus.addedRow}), and where it draws none, to `field`, the list's search
- * field, or its first filter where it has none, and focus that its note's `Try again` lost, or the button that clears its search or its filter,
+ * field, or its first filter where it has none, or a function that gives focus to its first control, and focus that its note's `Try again` lost, or the button that clears its search or its filter,
  * goes to `field`, each once it shows. The two are held apart, since a note that takes the rows' place
  * takes back nothing that the foot's button lost.
  */
-export function useListFocus(field: RefObject<HTMLElement | null>): ListFocus {
+export function useListFocus(field: RefObject<HTMLElement | null> | (() => void)): ListFocus {
   const added = useRef<HTMLElement | null>(null);
-  const note = useLostFocus(() => field.current?.focus());
+  const toField = typeof field === 'function' ? field : () => field.current?.focus();
+  const note = useLostFocus(toField);
   const foot = useLostFocus(() => {
     if (added.current === null) {
-      field.current?.focus();
+      toField();
     } else {
       // The list stays where the person has scrolled it: React Aria brings the row in sight after a
       // key, and leaves it after a pointer.

@@ -52,7 +52,7 @@ An area is the unit that a spec covers ([spec README](spec/README.md)). The area
 | `your_files` | Account: your files | | |
 | `workspaces` | Workspaces | | |
 | `members` | Members | `DELETE /v1/workspaces/{workspace_id}/members/{user_id}`<br>`PATCH /v1/workspaces/{workspace_id}/members/{user_id}` | |
-| `invitations` | Invitations | `GET /v1/users/me/invitations`<br>`POST /v1/users/me/invitations/{invitation_id}/accept`<br>`POST /v1/users/me/invitations/{invitation_id}/decline`<br>`GET /v1/workspaces/{workspace_id}/invitations`<br>`POST /v1/workspaces/{workspace_id}/invitations`<br>`DELETE /v1/workspaces/{workspace_id}/invitations/{invitation_id}`<br>`GET /v1/workspaces/{workspace_id}/invitations/{invitation_id}`<br>`PATCH /v1/workspaces/{workspace_id}/invitations/{invitation_id}`<br>`POST /v1/workspaces/{workspace_id}/invitations/{invitation_id}/resend` | `invitation.cancelled`<br>`invitation.created`<br>`invitation.declined`<br>`invitation.received`<br>`invitation.revised`<br>`invitation.turned_down`<br>`invitation.updated`<br>`invitation.withdrawn` |
+| `invitations` | Invitations | | |
 | `workspace_files` | Workspace files | | |
 | `superadmin` | Superadmin | `GET /v1/superadmin/workspaces`<br>`POST /v1/superadmin/workspaces`<br>`DELETE /v1/superadmin/workspaces/{workspace_id}`<br>`POST /v1/superadmin/workspaces/{workspace_id}/transfer`<br>`GET /v1/users/me/superadmin` | `superadmin.added`<br>`superadmin.removed` |
 

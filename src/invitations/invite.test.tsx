@@ -1,0 +1,278 @@
+import { screen, waitFor, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { act } from 'react';
+import { expect, test } from 'vitest';
+import { TOO_MANY } from '../../tests/window/answers';
+import { expectNoPressTaken, expectWaiting, expectWorking, waitLine } from '../../tests/window/controls';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import {
+  acmeAs,
+  emailsNow,
+  emailsShown,
+  INVITATIONS,
+  INVITE,
+  INVITEE,
+  invitationsOf,
+  inviting,
+  membersDrawn,
+  pageOf,
+  tab,
+  tabDrawn,
+  WITH_INVITATIONS,
+  ZOE,
+} from '../../tests/window/invitations';
+import { FAILURES } from '../../tests/window/list';
+import { expectRightUnder, toastOf } from '../../tests/window/page';
+import { expectToGoWithTheSession } from '../../tests/window/settings';
+import { sends } from '../../tests/window/table';
+import { expectToastOf } from '../../tests/window/toasts';
+import { workspaceRead, workspaceUpdated } from '../../tests/window/window_frame_reads';
+import { BY_ID } from '../../tests/window/workspace_again';
+import { ACME } from '../../tests/window/workspaces';
+import { followRegion } from '../components';
+
+/** The field of the address in the dialog. */
+const address = (): HTMLInputElement => screen.getByRole('textbox', { name: 'Email' }) as HTMLInputElement;
+
+/** The button that sends the invitation. */
+const sendsIt = (): HTMLElement => screen.getByRole('button', { name: 'Send invitation' });
+
+/** The answer that gives Zoe's invitation: of 201, as it was created, or of 200, as it was renewed. */
+const answered = (status: 200 | 201) =>
+  ({ kind: 'success', status, body: { ...ZOE, expires_at: '2026-12-11T10:00:00Z' }, etag: '"1"' }) as const;
+
+/** The request that invites `email` as `role`. */
+const invites = (email: string, role: string) => ({
+  operation: INVITE,
+  path: { workspace_id: ACME.id },
+  body: { email, role },
+});
+
+/** Has a person open the dialog and type Zoe's address in it. */
+async function invitingZoe(): Promise<HTMLElement> {
+  const dialog = await inviting();
+  await userEvent.keyboard('zoe@example.com');
+  return dialog;
+}
+
+test('invitations_019_the_dialog_asks_for_an_address_which_has_focus_and_lets_an_owner_choose_between_two_roles', async () => {
+  await membersDrawn({}, pageOf(null));
+
+  const dialog = await inviting();
+
+  expect(within(dialog).getByText('They get an email with the invitation.')).toBeDefined();
+  expect(document.activeElement).toBe(address());
+  expect([address().placeholder, address().type, address().value]).toEqual(['name@example.com', 'email', '']);
+  const roles = within(dialog).getByRole('radiogroup', { name: 'Role' });
+  expect(
+    within(roles)
+      .getAllByRole('radio')
+      .map((radio) => radio.closest('label')?.textContent),
+  ).toEqual(['Admin', 'Member']);
+  expect((within(roles).getByRole('radio', { name: 'Member' }) as HTMLInputElement).checked).toBe(true);
+  expect(within(roles).getByText('Can manage members, invitations and settings.')).toBeDefined();
+  expect(within(roles).getByText('Can take part, without managing anything.')).toBeDefined();
+  expect(within(dialog).queryByText('They join as a member.')).toBeNull();
+});
+
+test('invitations_019_an_admin_reads_which_role_it_is_and_invites_a_member', async () => {
+  const shell = await membersDrawn({ role: 'admin' }, pageOf(null));
+  shell.replies(INVITE, answered(201));
+
+  const dialog = await invitingZoe();
+  expectRightUnder(within(dialog).getByText('They join as a member.'), address());
+  expect(within(dialog).queryByRole('radiogroup')).toBeNull();
+  await userEvent.keyboard('{Enter}');
+
+  expect(shell.requestsOf(INVITE)).toEqual([invites('zoe@example.com', 'member')]);
+});
+
+test('invitations_019_a_deployment_without_email_says_so_and_its_button_doesnt_say_send', async () => {
+  const capabilities = { ...WITH_INVITATIONS, features: { email: false, invitations: true } };
+  await membersDrawn({ capabilities }, pageOf(null));
+
+  const dialog = await inviting();
+
+  const line =
+    'No email is sent in this deployment. They find the invitation under the bell once they sign in with this address.';
+  expect(within(dialog).getByText(line)).toBeDefined();
+  expect(within(dialog).getByRole('button', { name: 'Invite' })).toBeDefined();
+  expect(within(dialog).queryByRole('button', { name: 'Send invitation' })).toBeNull();
+});
+
+test('invitations_019_a_role_that_is_below_the_persons_own_no_more_is_given_no_more', async () => {
+  const shell = await membersDrawn({}, pageOf(null));
+  shell.replies(INVITE, answered(201));
+  await invitingZoe();
+  await userEvent.click(screen.getByRole('radio', { name: 'Admin' }));
+  shell.replies(BY_ID, workspaceRead(acmeAs('admin')));
+
+  await sends(shell, workspaceUpdated(ACME.id));
+
+  expect(await screen.findByText('They join as a member.')).toBeDefined();
+  await userEvent.click(sendsIt());
+  expect(shell.requestsOf(INVITE)).toEqual([invites('zoe@example.com', 'member')]);
+});
+
+test('invitations_020_send_invitation_sends_the_address_as_typed_and_the_role_and_the_dialog_waits', async () => {
+  const shell = await membersDrawn({}, pageOf(null));
+  shell.replies(INVITE, { kind: 'waits' });
+  const dialog = await inviting();
+  await userEvent.keyboard('Zoe@Example.com');
+  await userEvent.click(within(dialog).getByRole('radio', { name: 'Admin' }));
+
+  await userEvent.click(sendsIt());
+
+  const sent = [invites('Zoe@Example.com', 'admin')];
+  expect(shell.requestsOf(INVITE)).toEqual(sent);
+  expectWorking(sendsIt(), true);
+  expectWaiting(address(), true);
+  expect(within(dialog).getByRole('button', { name: 'Cancel' }).hasAttribute('disabled')).toBe(true);
+  expect((within(dialog).getByRole('radio', { name: 'Member' }) as HTMLInputElement).disabled).toBe(true);
+  await userEvent.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog')).toBe(dialog);
+  await expectNoPressTaken(userEvent.setup(), sendsIt(), () => shell.requestsOf(INVITE), sent);
+});
+
+test('invitations_020_an_invitation_that_was_sent_joins_the_list_with_a_toast_that_says_until_when_it_lasts', async () => {
+  followRegion('SE');
+  const shell = await invitationsOf([INVITEE], pageOf(null, ZOE, INVITEE));
+  shell.replies(INVITE, answered(201));
+  await invitingZoe();
+
+  await userEvent.click(sendsIt());
+
+  await waitFor(() => expect(toastOf('Invitation sent')).toBeDefined());
+  expect(screen.getByText('zoe@example.com has until 11 Dec 2026 to accept.')).toBeDefined();
+  expect(await emailsShown(2)).toEqual(['zoe@example.com', 'invitee@example.com']);
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  // Joined by the answer, with no read but the count's.
+  expect(shell.requestsOf(INVITATIONS)).toHaveLength(3);
+  await waitFor(() => expect(tab().textContent).toBe('Invitations 2'));
+  followRegion(null);
+});
+
+test('invitations_020_an_address_that_was_invited_already_has_its_invitation_renewed_and_the_toast_says_so', async () => {
+  followRegion('SE');
+  const shell = await invitationsOf([ZOE]);
+  shell.replies(INVITE, answered(200));
+  await invitingZoe();
+
+  await userEvent.click(sendsIt());
+
+  await waitFor(() => expect(toastOf('Invitation renewed')).toBeDefined());
+  const line = 'zoe@example.com was already invited. They now have until 11 Dec 2026.';
+  expect(screen.getByText(line)).toBeDefined();
+  expect(emailsNow()).toEqual(['zoe@example.com']);
+  followRegion(null);
+});
+
+test('invitations_020_the_toast_goes_with_the_session', async () => {
+  const shell = await membersDrawn({}, pageOf(null));
+  shell.replies(INVITE, answered(201));
+  await invitingZoe();
+  await userEvent.click(sendsIt());
+
+  await expectToGoWithTheSession(shell, 'Invitation sent');
+});
+
+test('invitations_020_focus_goes_back_to_the_button_that_opened_the_dialog_or_to_the_search_field_where_it_has_gone', async () => {
+  const shell = await tabDrawn({}, pageOf(null), pageOf(null, ZOE));
+  await screen.findByText('No invitations waiting');
+  const [main, first] = screen.getAllByRole('button', { name: 'Invite people' });
+  await userEvent.click(main as HTMLElement);
+  await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(document.activeElement).toBe(main));
+  shell.replies(INVITE, answered(201));
+
+  await userEvent.click(first as HTMLElement);
+  await screen.findByRole('dialog');
+  await userEvent.keyboard('zoe@example.com{Enter}');
+
+  await emailsShown(1);
+  const field = screen.getByRole('searchbox', { name: 'Search invitations' });
+  await waitFor(() => expect(document.activeElement).toBe(field));
+});
+
+test('invitations_021_who_is_a_member_already_and_an_address_that_the_api_refuses_are_said_beside_the_field', async () => {
+  const refusedFields = {
+    kind: 'refusal',
+    status: 400,
+    code: 'request.invalid_fields',
+    errors: [{ field: '/email', code: 'invalid' }],
+  } as const;
+  for (const [refusal, line] of [
+    [
+      { kind: 'refusal', status: 409, code: 'invitations.already_member' },
+      'This person is already a member of Acme.',
+    ],
+    [refusedFields, 'Enter a valid email address.'],
+  ] as const) {
+    const shell = await membersDrawn({}, pageOf(null));
+    shell.replies(INVITE, refusal, answered(201));
+    await invitingZoe();
+
+    await userEvent.click(sendsIt());
+
+    expectRightUnder(await screen.findByText(line), address());
+    expect(address().getAttribute('aria-invalid')).toBe('true');
+    expect([document.activeElement, address().value]).toEqual([address(), 'zoe@example.com']);
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(screen.queryByText(line)).toBeNull());
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('invitations_022_after_too_many_the_dialog_says_when_in_its_own_words_and_the_button_waits', async () => {
+  const shell = await membersDrawn({}, pageOf(null));
+  shell.replies(INVITE, { ...TOO_MANY, retry_after: 1_200 });
+  await invitingZoe();
+
+  await userEvent.click(sendsIt());
+
+  await waitFor(() => expectWaiting(sendsIt(), true));
+  expect(waitLine().textContent).toBe(
+    "You've sent many invitations in a short time. Try again in 20 minutes.",
+  );
+  expect(address().value).toBe('zoe@example.com');
+});
+
+test('invitations_022_any_other_failure_is_said_in_the_dialog_or_by_the_toast_of_no_connection', async () => {
+  for (const failure of FAILURES) {
+    const shell = await membersDrawn({}, pageOf(null));
+    shell.replies(INVITE, failure);
+    const dialog = await invitingZoe();
+
+    await userEvent.click(sendsIt());
+
+    if (failure.kind === 'no_answer') {
+      await expectToastOf(failure, "Couldn't send the invitation");
+    } else if (failure.kind !== 'answered') {
+      expect((await within(dialog).findByRole('alert')).textContent).toContain(
+        "Couldn't send the invitation",
+      );
+    }
+    await waitFor(() => expectWorking(sendsIt(), false));
+    expect(address().value).toBe('zoe@example.com');
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('invitations_003_invite_people_stands_beside_the_title_on_either_tab_and_goes_with_the_permission_and_its_dialog', async () => {
+  const shell = await tabDrawn({}, pageOf(null, ZOE));
+  await emailsShown(1);
+  const button = screen.getByRole('button', { name: 'Invite people' });
+  expect(button.closest('header')?.querySelector('h1')?.textContent).toBe('Members');
+  await userEvent.click(screen.getByRole('tab', { name: 'Members' }));
+  expect(screen.getByRole('button', { name: 'Invite people' })).toBe(button);
+  await inviting();
+  shell.replies(BY_ID, workspaceRead(acmeAs('member')));
+
+  await act(async () => undefined);
+  await sends(shell, workspaceUpdated(ACME.id));
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(screen.queryByRole('button', { name: 'Invite people' })).toBeNull();
+  const members = screen.getByRole('searchbox', { name: 'Search members' });
+  await waitFor(() => expect(document.activeElement).toBe(members));
+});

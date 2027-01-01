@@ -6,6 +6,7 @@
 //! it is given none, into [`INTO`]: in the light and the dark theme, at [`WIDE`], and at the window's
 //! smallest size at the zooms of [`ZOOMS`].
 
+mod invitations;
 mod members;
 mod profile;
 mod security;
@@ -21,10 +22,11 @@ use app_support::{App, Driver, SignIn, repository};
 use serde_json::json;
 
 /// The screens of each area.
-const AREAS: [&[Screen]; 7] = [
+const AREAS: [&[Screen]; 8] = [
     sign_in::SCREENS,
     workspaces::SCREENS,
     members::SCREENS,
+    invitations::SCREENS,
     workspace_files::SCREENS,
     profile::SCREENS,
     security::SCREENS,

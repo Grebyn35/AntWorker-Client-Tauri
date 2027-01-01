@@ -15,6 +15,8 @@ export {
   readWorkspaceAgain,
   useMaySend,
   useOpenWorkspace,
+  useRolesBelow,
 } from './open';
 export { type SomeoneNamed, usePeople } from './people';
 export { useSettingsPage } from './settings';
+export { Tile } from './tile';

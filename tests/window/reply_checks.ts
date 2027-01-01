@@ -1,7 +1,7 @@
 // What the stand-in for the shell checks of a reply that a window test gives it, against the copy of
 // the contract (TEST-04): that the copy documents the answer for the operation, and that a page of
-// the person's workspaces, of their own files or of their sessions, or of a workspace's members or files, is
-// one that the request it answers can get.
+// the person's workspaces, of their own files, invitations or sessions, or of a workspace's members, files or
+// invitations, is one that the request it answers can get.
 
 import { checkAnswered, checkEtag, checkRefusal, checkSuccess } from './contract';
 import type { Reply, SessionReply } from './shell';
@@ -12,7 +12,9 @@ const LISTS: ReadonlySet<string> = new Set([
   LIST,
   MEMBERS,
   FILES,
+  'GET /v1/workspaces/{workspace_id}/invitations',
   'GET /v1/users/me/files',
+  'GET /v1/users/me/invitations',
   'GET /v1/users/me/sessions',
 ]);
 
@@ -54,19 +56,21 @@ export function checkSession(reply: SessionReply): void {
 /** An item of a page of one of the lists, as far as {@link pageAsked} reads it. */
 interface Item {
   readonly name?: string;
+  /** The name of the workspace that an invitation of the person's own is to. */
+  readonly workspace_name?: string;
   /** The name that the device of a session gave, or `null` where it gave none. */
   readonly device_name?: string | null;
   readonly email?: string;
   readonly role?: string;
   /** When the person joined a workspace, or when a member did. */
   readonly joined_at?: string;
-  /** When a file was uploaded, or a session began. */
+  /** When a file was uploaded, an invitation of a workspace was created, or a session began. */
   readonly created_at?: string;
-  /** The workspace of a file. */
+  /** The workspace of a file, or of an invitation. */
   readonly workspace_id?: string;
 }
 
-/** The time by which the list of `item` is ordered: when it was joined, or, of a file, uploaded, or, of a session, begun. */
+/** The time by which the list of `item` is ordered: when it was joined, or, of a file, uploaded, of an invitation of a workspace, created, or, of a session, begun. An invitation of the person's own holds none. */
 function timeOf({ joined_at, created_at }: Item): string | undefined {
   return joined_at ?? created_at;
 }
@@ -123,16 +127,17 @@ function isAfter(one: string, other: string): boolean {
 
 /**
  * Gives what takes the reply to `input`, a request that the window sends now, and checks a page of
- * the person's workspaces, of their own files or of their sessions, or of a workspace's members or files,
- * in it against what the copy says of the reads' order, "the latest joined first", of files "the latest
- * uploaded first" and of sessions "the latest started first", and of their parameters. A page is one that the request
+ * the person's workspaces, of their own files, invitations or sessions, or of a workspace's members, files or
+ * invitations, in it against what the copy says of the reads' order, "the latest joined first", of files "the latest
+ * uploaded first", of a workspace's invitations "the latest created first" and of sessions "the latest started
+ * first", and of their parameters. A page is one that the request
  * can't get where:
  *
  * - it holds more than the request's `limit`;
- * - it holds an item whose name, that of a session's device among them, and whose email where it has one,
+ * - it holds an item whose name, that of a session's device and of an invitation's workspace among them, and whose email where it has one,
  *   doesn't contain the request's `search`, ignoring case, or whose role isn't the request's `role`;
- * - it holds a file of another workspace than the one that the request's path names;
- * - an item joined, was uploaded, or began, after the one above it, or after the last of the page whose `next_cursor` the
+ * - it holds a file, or an invitation, of another workspace than the one that the request's path names;
+ * - an item joined, was uploaded, was created, or began, after the one above it, or after the last of the page whose `next_cursor` the
  *   request names, as the test had given that page when the window sent the request.
  *
  * The window takes the page as it is, and the reason waits for {@link impossiblePages}, of which
@@ -158,9 +163,10 @@ export function pageAsked(input: unknown): (reply: Reply) => void {
     }
     items.forEach((item, index) => {
       const { email = '', role: its, workspace_id: of } = item;
-      const name = item.name ?? item.device_name ?? '';
-      if (of !== undefined && of.toLowerCase() !== path?.workspace_id?.toLowerCase()) {
-        wrong(`${name} is a file of another workspace`);
+      const name = item.name ?? item.workspace_name ?? item.device_name ?? email;
+      const whose = path?.workspace_id?.toLowerCase();
+      if (whose !== undefined && of !== undefined && of.toLowerCase() !== whose) {
+        wrong(`${name} is of another workspace`);
       }
       if (!name.toLowerCase().includes(words) && !email.toLowerCase().includes(words)) {
         wrong(`${name} doesn't contain the search`);

@@ -166,7 +166,41 @@ test('test_04_a_page_of_a_workspaces_files_that_holds_one_of_another_is_refused'
 
   const why = await whyRefused({ operation: FILES, path: { workspace_id: ACME.id } }, elsewhere);
 
-  expect(why).toContain('logo.png is a file of another workspace');
+  expect(why).toContain('logo.png is of another workspace');
+});
+
+test('test_04_a_page_of_invitations_that_its_request_cant_get_is_refused', async () => {
+  const all = {
+    operation: 'GET /v1/workspaces/{workspace_id}/invitations',
+    path: { workspace_id: ACME.id },
+  } as const;
+  const to = (name: string, day: number, workspace = ACME.id) => ({
+    id: `3f2e1d0c-00${day}-4938-8271-6f5e4d3c2b1a`,
+    workspace_id: workspace,
+    email: `${name}@example.com`,
+    role: 'member',
+    created_at: `2026-12-${day}T10:00:00Z`,
+    expires_at: '2026-12-31T10:00:00Z',
+    inviter_id: null,
+  });
+  const ofNorthwind = {
+    id: '6b5c4d3e-7f80-491a-8b2c-3d4e5f607182',
+    workspace_id: SIDE_PROJECT.id,
+    workspace_name: 'Northwind',
+    role: 'admin',
+    expires_at: '2026-12-31T10:00:00Z',
+    inviter_name: null,
+  };
+  const own = { operation: 'GET /v1/users/me/invitations' } as const;
+
+  expect([
+    await whyRefused({ ...all, query: { search: 'ZOE' } }, to('zoe', 20)),
+    await whyRefused({ ...own, query: { search: 'north' } }, ofNorthwind),
+  ]).toEqual([null, null]);
+  expect(await whyRefused(all, to('sam', 10), to('zoe', 20))).toContain('came after the one above');
+  expect(await whyRefused(all, to('zoe', 20, SIDE_PROJECT.id))).toContain('is of another workspace');
+  expect(await whyRefused({ ...all, query: { search: 'sam' } }, to('zoe', 20))).toContain("doesn't contain");
+  expect(await whyRefused({ ...own, query: { search: 'acme' } }, ofNorthwind)).toContain("doesn't contain");
 });
 
 test('test_04_a_page_of_a_persons_sessions_that_its_request_cant_get_is_refused', async () => {

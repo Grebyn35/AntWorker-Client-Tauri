@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Members ([the plan](../plan.md#the-areas)): who belongs to a workspace, and at which role. This spec covers what is built of the area: the page Members of the open workspace, with the list of its members, a page at a time, with a search and a filter by role, which changes as the stream's frames arrive. What the person may change of a member is not built yet, so the page is read only.
+Members ([the plan](../plan.md#the-areas)): who belongs to a workspace, and at which role. This spec covers what is built of the area: the page Members of the open workspace, with the list of its members, a page at a time, with a search and a filter by role, which changes as the stream's frames arrive, and the two tabs of the page, of which another area shows the second. What the person may change of a member is not built yet, so the list is read only.
 
 ## Contract
 
@@ -23,9 +23,9 @@ Members ([the plan](../plan.md#the-areas)): who belongs to a workspace, and at w
 
 | Board | Behaviors |
 |---|---|
-| `App-01-Members.dc.html` | MEMBERS-002: the title, the table `Members` with its columns `Name`, `Email`, `Role` and `Joined`, and a row of each member, with `You` beside the person's own name. MEMBERS-003: the initials. MEMBERS-005: `Load more`. MEMBERS-006: the search field `Search members`. MEMBERS-007: the role filter, `All`, `Owner`, `Admin` and `Member`. Its role menus, the rows' menus, the tabs and `Invite people` are not built yet |
+| `App-01-Members.dc.html` | MEMBERS-002: the title, the table `Members` with its columns `Name`, `Email`, `Role` and `Joined`, and a row of each member, with `You` beside the person's own name. MEMBERS-003: the initials. MEMBERS-005: `Load more`. MEMBERS-006: the search field `Search members`. MEMBERS-007: the role filter, `All`, `Owner`, `Admin` and `Member`. MEMBERS-018: the tabs, and `Invite people`, which are `invitations`' to fill. Its role menus and the rows' menus are not built yet |
 | `App-02-Members-states.dc.html` | MEMBERS-002: "As a member", "The same list, read only: no role menus and no row menus". MEMBERS-004: "Loading" and "Could not load". MEMBERS-005: "More to load", "Loading more" and "Couldn't load more". MEMBERS-006: "Searching". MEMBERS-008: "Nothing matches the search". MEMBERS-010 and MEMBERS-014: "A row that arrives live shows only if it matches". Its states "As an admin" and "The two menus, open" are not built yet |
-| `App-04-Invitations-states.dc.html` | MEMBERS-002: "Fork without invitations", where "Members has no tabs at all, and no Invite people" |
+| `App-04-Invitations-states.dc.html` | MEMBERS-018: "Fork without invitations", where "Members has no tabs at all, and no Invite people" |
 | `App-08-Audit-log-states.dc.html` | MEMBERS-008: "Nothing matches the filters", from which the owner's words of a role that nobody has are taken, as the Design says |
 | `Nav-05-Screens.dc.html` | MEMBERS-001: Members, in "This workspace", only with `members.read` |
 | `Nav-01-Map.dc.html`, `Nav-03-Sidebar.dc.html` | MEMBERS-001: the entry `Members` of the section `Workspace`, with its icon |
@@ -33,7 +33,7 @@ Members ([the plan](../plan.md#the-areas)): who belongs to a workspace, and at w
 | `Inv-08-Members.dc.html` | MEMBERS-002: "Lists the members: name, email, role and the day they joined". MEMBERS-006 and MEMBERS-007: "Member list, with search and a role filter". MEMBERS-010 to MEMBERS-013: the five frames, and `GET …/members/{user_id}`, which "Re-reads one row on its event" |
 | `Desk-02-Keyboard.dc.html` | MEMBERS-004: "Focus comes back", to the `Try again` of a note that shows again, and otherwise "to the first control of its list", the search field. MEMBERS-008: the same, to the search field, once the button that cleared the search or the filter has gone |
 | `Motion-02-Moments.dc.html` | MEMBERS-011: "A row leaves", which "fades, then the gap closes", and with reduced motion "is gone at once". MEMBERS-010: "A row arrives while you watch". Design: "A value changes in place" and "Loading becomes content" |
-| `Motion-03-Workspace-live.dc.html` | MEMBERS-010 and MEMBERS-011: "Someone joins", whose row comes, and a row that goes, with "Reduce motion" too. MEMBERS-007 and MEMBERS-009: "the role filter", with `All` chosen again as another workspace opens. Its rows' menus, `Remove` and the tabs are not built yet, and the search of the switcher is not this spec's |
+| `Motion-03-Workspace-live.dc.html` | MEMBERS-010 and MEMBERS-011: "Someone joins", whose row comes, and a row that goes, with "Reduce motion" too. MEMBERS-007 and MEMBERS-009: "the role filter", with `All` chosen again as another workspace opens. MEMBERS-018: the tabs. Its rows' menus and `Remove` are not built yet, and the search of the switcher is not this spec's |
 | `Dlg-11-Pages-that-load.dc.html` | A general board, through UI-08: MEMBERS-004: the title and the bars while the page loads, when "nothing can be pressed" |
 
 ## Behaviors
@@ -44,6 +44,7 @@ Members ([the plan](../plan.md#the-areas)): who belongs to a workspace, and at w
 |---|---|---|---|
 | MEMBERS-001 | The window's composition file gives the window's frame the page Members, whose entry `Members` stands in the section `Workspace` (NAVIGATION-003), while a workspace is open in which the person may send `GET /v1/workspaces/{workspace_id}/members` (WORKSPACES-024). Where they may not, and where they are in no workspace, it gives the window's frame no such page, and the area reads no member | ARCH-12, UI-04 | `members_001_` |
 | MEMBERS-009 | Where another workspace opens, the page shows the members of that one, which it reads as MEMBERS-002 says, with the search field empty and `All` chosen, and the pictures of the members of the workspace that was open go, as SHELL-099 says | ARCH-13 | `members_009_` |
+| MEMBERS-018 | Where the window's composition file gives the page what draws it with what another area shows there, as `invitations`' tab and button (INVITATIONS-001, INVITATIONS-003), the page shows that area's button beside its title, and under the two a row of two tabs, `Members`, which is chosen as the page shows, and the area's, of its words with what it gives to stand beside them, such as how many it counts. Each tab shows its own under the row, and the list of the members stays as it was, with its search and its filter, while the other shows. Until the first read of the members has ended, neither the tabs nor the button shows, and from then on both stay, also while bars stand in the list's place (MEMBERS-004). Where the area gives no tab, the page shows the members with no row of tabs, and the focus that a tab held as they went goes to the search field | ARCH-12, UI-02, UI-08, UI-10 | `members_018_` |
 
 ### The list
 
@@ -74,7 +75,9 @@ Members ([the plan](../plan.md#the-areas)): who belongs to a workspace, and at w
 
 **The page** is in `src/members/page.tsx`. `useMembersPage` gives the window's composition file the page and its entry, as `navigation`'s `Page`, or none, by the open workspace of `workspaces` and its answer to whether the person may read the members. The page is drawn anew for each workspace, by the workspace's ID as React's `key`, so that its list, its search and its role go with the workspace that they were of (ARCH-13), and stands in `shell`'s `PicturesWithin`, with which the pictures of its members go. The window's frame draws the page of its open entry alone, so the list is read again where the person comes back to the page from another.
 
-**The list** is read by `shell`'s `useList` (the `shell` spec's Design, The pages of a list), whose filter is the role. The page of 50 is the contract's default for `limit`, which the page sends.
+**The tabs** are the components' `Tabs` of the variant `secondary`, as `Desk-03-Built-from.dc.html` has them, in the page that `useMembersPage` is given what to draw with (MEMBERS-018). That part of the other area, `invitations`' `BesideMembers`, takes the page as what it draws, and draws it with its tab and its button, so that what it holds lasts as long as the page does, and neither area names the other. The list of the members is read by the page itself, and not by its tab, so that it stays while the other shows. `Motion-02-Moments.dc.html` has the line glide to the chosen tab, which the component does.
+
+**The list** is read by `shell`'s `useLiveList` (the `shell` spec's Design, The pages of a list), whose filter is the role. The page of 50 is the contract's default for `limit`, which the page sends.
 
 **The table** is in `src/members/table.tsx`: the components' `Table`, whose rows are 35 pixels high at least, with four columns: the role's and the day's at the boards' 150 and 130 pixels, or at 22% and 19% of the table where that is less, and the name's and the email address's, which share the rest. Where the page is so narrow that a name and an address would have less than 110 pixels each, the table scrolls sideways inside its card. The boards' fifth column holds the rows' menus, and comes with them. A name and an address that their column doesn't hold wrap, where the boards cut a name with an ellipsis, since the owner chose that a page that is narrower than the boards draw wraps its words (the `navigation` spec's Design). The words of a row are the kit's type for tables, with the email address and the day in `ink-2`. `You` is the components' chip, which stands under the name where the column holds no room beside it.
 
