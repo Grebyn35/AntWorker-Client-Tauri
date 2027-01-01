@@ -4,7 +4,6 @@
 
 import { useCallback, useState } from 'react';
 import { Popover, Sidebar, Tooltip } from '../components';
-import { useOpening } from '../shell';
 import { useHeldInvitations } from './held';
 import { useReceived } from './received';
 import { ReceivedList } from './received_rows';
@@ -27,7 +26,6 @@ function Notifications({ isOpen, close }: { readonly isOpen: boolean; readonly c
  */
 export function Bell() {
   const [isOpen, setOpen] = useState(false);
-  const opening = useOpening(isOpen);
   const { waiting, countAgain } = useHeldInvitations();
   const close = useCallback(() => setOpen(false), []);
   const name = waiting === null ? say.notifications : say.waiting(waiting);
@@ -48,7 +46,7 @@ export function Bell() {
         <Tooltip.Content placement="right">{name}</Tooltip.Content>
       </Tooltip>
       <Popover.Content placement="top start" className="w-[336px]">
-        <Popover.Dialog key={opening} aria-label={say.notifications} className="flex flex-col p-1.5">
+        <Popover.Dialog aria-label={say.notifications} className="flex flex-col p-1.5">
           <Notifications isOpen={isOpen} close={close} />
         </Popover.Dialog>
       </Popover.Content>

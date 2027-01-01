@@ -90,7 +90,6 @@ export { CellBar, ListCard, ListFoot, ListRows, ListSearching, NoneMatch, Nothin
 export { type LiveKind, type LiveList, useLiveList } from './live_rows';
 export { write } from './logger';
 export { NameSection } from './name_section';
-export { useOpening } from './opening';
 export { PersonPicture } from './person_picture';
 export { PictureSection } from './picture_section';
 export { HeldPictures, PicturesWithin, usePicture } from './pictures';

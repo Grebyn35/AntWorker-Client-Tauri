@@ -28,7 +28,7 @@ import {
   ZOE,
 } from '../../tests/window/invitations';
 import { FAILURES, SECOND } from '../../tests/window/list';
-import { ADAM, MEMBER, memberRead, NO_SUCH as NO_MEMBER } from '../../tests/window/members';
+import { ADAM, MEMBER, memberFrame, memberRead, NO_SUCH as NO_MEMBER } from '../../tests/window/members';
 import {
   expectInOrder,
   expectNoBars,
@@ -37,6 +37,7 @@ import {
   expectStillBars,
 } from '../../tests/window/page';
 import { AVATAR_PATH } from '../../tests/window/pictures';
+import { reduceMotion } from '../../tests/window/system';
 import { columnsOf, sends, wordsIn } from '../../tests/window/table';
 import { ACME } from '../../tests/window/workspaces';
 
@@ -231,6 +232,24 @@ test('invitations_008_searching_stands_beside_the_field_while_the_search_is_read
   expect(screen.queryByText('Searching')).toBeNull();
 });
 
+test('shell_161_where_the_last_row_goes_over_a_foot_the_focus_goes_to_the_table', async () => {
+  for (const holds of [() => rowOf(ZOE), () => roleButtonOf(ZOE)]) {
+    const shell = await tabDrawn({}, pageOf(SECOND, ZOE));
+    await emailsShown(1);
+    reduceMotion();
+    act(() => holds()?.focus());
+    expect(document.activeElement).toBe(holds());
+
+    await sends(shell, invitationFrame('invitation.cancelled', ZOE));
+
+    expect(screen.getByRole('button', { name: 'Load more' })).toBeDefined();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('grid', { name: 'Invitations' })),
+    );
+    undrawAndRemoveStandInShell();
+  }
+});
+
 test('invitations_008_a_page_with_no_row_and_a_next_one_has_load_more_under_it', async () => {
   const shell = await tabDrawn({}, pageOf(SECOND), pageOf(null, SAM));
 
@@ -287,10 +306,33 @@ test('invitations_009_the_focus_of_its_button_goes_to_the_search_field_as_an_inv
   expect(document.activeElement).toBe(field());
 });
 
+test('invitations_009_the_focus_of_its_button_goes_to_the_try_again_of_a_note_that_takes_its_place', async () => {
+  const shell = await tabDrawn({}, pageOf(null));
+  await screen.findByText('No invitations waiting');
+  act(() => screen.getAllByRole('button', { name: 'Invite people' })[1]?.focus());
+  shell.replies(INVITATIONS, INTERNAL_ERROR);
+
+  await sends(shell, memberFrame('member.joined', ADAM));
+
+  const again = await screen.findByRole('button', { name: 'Try again' });
+  await waitFor(() => expect(document.activeElement).toBe(again));
+});
+
 test('invitations_009_who_may_invite_nobody_reads_the_title_alone', async () => {
   await tabDrawn({ workspace: acmeAs('member') }, pageOf(null));
 
   expect(await screen.findByText('No invitations waiting')).toBeDefined();
   expect(screen.queryByText('People you invite show here until they answer.')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Invite people' })).toBeNull();
+});
+
+test('shell_161_the_focus_of_an_invitations_row_goes_to_the_search_field_as_a_note_takes_the_rows_place', async () => {
+  const shell = await invitationsOf([ZOE], { kind: 'waits' });
+  await searchFor('sam');
+  act(() => rowOf(ZOE).focus());
+
+  await act(async () => shell.answerWaiting(INVITATIONS, INTERNAL_ERROR));
+
+  await screen.findByText("Couldn't load the invitations");
+  await waitFor(() => expect(document.activeElement).toBe(field()));
 });

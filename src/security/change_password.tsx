@@ -3,6 +3,7 @@
 // (SECURITY-017 to SECURITY-021).
 
 import { type RefObject, useEffect, useRef, useState } from 'react';
+import { useOpening } from '../components';
 import type { SecondFactorsResponse } from '../contract';
 import {
   DialogForm,
@@ -15,7 +16,6 @@ import {
   toastDone,
   useLosesFocus,
   useLostFocus,
-  useOpening,
   useRequests,
 } from '../shell';
 import { CodeField, type CodeKind, PasswordField, refusedPassword } from '../sign_in';

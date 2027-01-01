@@ -11,6 +11,7 @@ import {
   Radio,
   RadioGroup,
   TextField,
+  useOpening,
 } from '../components';
 import type { Invitation, Role } from '../contract';
 import {
@@ -25,7 +26,6 @@ import {
   useDrawn,
   useLosesFocus,
   useLostFocus,
-  useOpening,
   useRequests,
 } from '../shell';
 import { useCapabilities, useUntilSessionEnds } from '../startup';

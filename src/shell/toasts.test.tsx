@@ -331,6 +331,8 @@ test('shell_059_a_line_that_the_area_gives_stands_in_the_place_of_the_one_that_s
     [REFUSED, `It is done. ${REFERENCE}.`, true],
     [{ kind: 'undocumented' }, 'It is done. No reference.', false],
     [{ ...REFUSED, ...TOO_MANY }, 'It is done. No reference.', false],
+    [{ kind: 'answered', code: 'request.feature_disabled' }, 'It is done. No reference.', false],
+    [{ kind: 'no_answer' }, 'It is done. No reference.', false],
   ] as const) {
     let close: () => void = () => undefined;
     act(() => {

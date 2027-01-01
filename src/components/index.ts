@@ -102,6 +102,7 @@ export { language, words } from './language';
 export { Link } from './link';
 export { WindowLocale } from './locale';
 export { reducesMotion } from './motion';
+export { useOpening } from './opening';
 export { AlertDialog, Dropdown, Modal, Popover, Toast } from './overlays';
 export { QrCode } from './qr-code';
 export { SearchField } from './search-field';

@@ -4,7 +4,8 @@
 // are a status (UI-10), the toasts and the two dialogs, whose close buttons are named in the
 // area's words (UI-03, ADR-0029) and carry a tooltip (UI-10), and the menu, whose focus starts on
 // its first row (`Desk-02-Keyboard.dc.html`), with the line between its rows. The dialogs, the menu and
-// the popover take no press while they fade out (COMPONENTS-052). The tooltip is HeroUI's part as it is,
+// the popover take no press while they fade out (COMPONENTS-052), and the menu and the popover that open again
+// meanwhile are drawn anew (COMPONENTS-056). The tooltip is HeroUI's part as it is,
 // which the area's index file gives.
 
 import {
@@ -22,8 +23,10 @@ import {
   Tooltip,
   toast,
 } from '@heroui/react';
-import { useEffect } from 'react';
+import { use, useEffect } from 'react';
+import { OverlayTriggerStateContext } from 'react-aria-components';
 import { ModalSteps } from './modal-steps';
+import { useOpening } from './opening';
 import { Spinner } from './spinner';
 import { say } from './words';
 
@@ -262,11 +265,20 @@ AlertDialog.Icon = HeroAlertDialog.Icon;
 AlertDialog.CloseTrigger = AlertDialogCloseTrigger;
 
 /**
+ * The number of the last opening of the menu or of the popover around what calls this, by which what it holds is
+ * drawn anew, with its focus where it starts, also where it opens again while it fades out (COMPONENTS-056):
+ * React Aria keeps what fades out, and leaves the focus where the closing gave it.
+ */
+function useOpeningAround(): number {
+  return useOpening(use(OverlayTriggerStateContext)?.isOpen === true);
+}
+
+/**
  * The rows of a menu, the first of which has focus as the menu opens, also where a pointer opens it,
  * where React Aria's menu has focus itself (COMPONENTS-049).
  */
 function DropdownMenu(props: Parameters<typeof HeroDropdown.Menu>[0]) {
-  return <HeroDropdown.Menu autoFocus="first" {...props} />;
+  return <HeroDropdown.Menu key={useOpeningAround()} autoFocus="first" {...props} />;
 }
 
 /** What a menu stands in, which takes no press while it fades out ({@link useNoPressWhileFading}). */
@@ -302,9 +314,15 @@ function PopoverContent(props: Parameters<typeof HeroPopover.Content>[0]) {
   return <HeroPopover.Content {...props} />;
 }
 
+/** The dialog that a popover is, which each opening draws anew ({@link useOpeningAround}). */
+function PopoverDialog(props: Parameters<typeof HeroPopover.Dialog>[0]) {
+  return <HeroPopover.Dialog key={useOpeningAround()} {...props} />;
+}
+
 /**
  * What opens over the page beside the control that opens it (COMPONENTS-013): HeroUI's `Popover` and its
- * parts, with HeroUI's properties, but for what it holds, which is {@link PopoverContent}.
+ * parts, with HeroUI's properties, but for what it holds, which is {@link PopoverContent} and
+ * {@link PopoverDialog}.
  */
 export function Popover(props: Parameters<typeof HeroPopover>[0]) {
   return <HeroPopover {...props} />;
@@ -312,6 +330,6 @@ export function Popover(props: Parameters<typeof HeroPopover>[0]) {
 Popover.Root = Popover;
 Popover.Trigger = HeroPopover.Trigger;
 Popover.Content = PopoverContent;
-Popover.Dialog = HeroPopover.Dialog;
+Popover.Dialog = PopoverDialog;
 Popover.Arrow = HeroPopover.Arrow;
 Popover.Heading = HeroPopover.Heading;

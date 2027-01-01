@@ -4,8 +4,8 @@
 // it, and Verify your email, which the window's composition file gives it.
 
 import type { FormEvent, ReactNode } from 'react';
-import { Button, FieldError, Icons, Input, Label, Link, Modal, TextField } from '../components';
-import { FailureLine, useOpening, WaitLine } from '../shell';
+import { Button, FieldError, Icons, Input, Label, Link, Modal, TextField, useOpening } from '../components';
+import { FailureLine, WaitLine } from '../shell';
 import { type Change, useChange } from './change_of_email';
 import { say } from './words';
 

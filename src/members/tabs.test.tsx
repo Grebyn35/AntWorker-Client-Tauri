@@ -148,7 +148,8 @@ test('members_019_as_the_tabs_go_the_focus_of_the_lists_own_buttons_goes_on_as_t
   undrawAndRemoveStandInShell();
 
   await withNotes(INTERNAL_ERROR);
-  act(() => screen.getByRole('button', { name: 'Try again' }).focus());
+  const again = await screen.findByRole('button', { name: 'Try again' });
+  act(() => again.focus());
   act(() => hide());
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Try again' })));
   expect(shell.requestsOf(MEMBERS)).toHaveLength(2);

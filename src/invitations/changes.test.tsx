@@ -8,6 +8,7 @@ import { expectDisabled, expectWorking } from '../../tests/window/controls';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   acmeAs,
+  acmeWithout,
   actionsButtonOf,
   askedOf,
   CANCEL,
@@ -88,9 +89,7 @@ test('invitations_014_an_owner_may_change_send_again_and_cancel_each_and_an_admi
 
 test('invitations_014_each_action_shows_only_with_its_permission', async () => {
   const without = async (...gone: Permission[]) => {
-    const acme = acmeAs('owner');
-    const permissions = acme.permissions.filter((held) => !gone.includes(held as Permission));
-    await tabDrawn({ workspace: { ...acme, permissions } }, pageOf(null, ZOE));
+    await tabDrawn({ workspace: acmeWithout(...gone) }, pageOf(null, ZOE));
     await rowsShown(1);
     const offered = [
       roleButtonOf(ZOE) !== null,
@@ -175,6 +174,7 @@ test('invitations_015_where_someone_changed_the_role_meanwhile_nothing_is_change
 
   await waitFor(() => expect(rolesNow()).toEqual(['Admin']));
   expect(shell.requestsOf(CHANGE)).toEqual([]);
+  expect(screen.queryByRole('alertdialog')).toBeNull();
 });
 
 test('invitations_015_where_the_version_was_changed_since_the_invitation_is_read_again_and_nothing_is_said', async () => {
@@ -341,9 +341,7 @@ test('invitations_018_the_confirmation_goes_where_the_person_may_cancel_it_no_mo
   const shell = await invitationsOf([ZOE]);
   await choosesIn(actionsButtonOf(ZOE), 'Cancel invitation');
   await screen.findByRole('alertdialog');
-  const acme = acmeAs('owner');
-  const permissions = acme.permissions.filter((held) => held !== 'invitations.cancel');
-  shell.replies(BY_ID, workspaceRead({ ...acme, permissions }), workspaceRead(acme));
+  shell.replies(BY_ID, workspaceRead(acmeWithout('invitations.cancel')), workspaceRead(acmeAs('owner')));
 
   await sends(shell, workspaceUpdated(ACME.id));
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
@@ -375,54 +373,6 @@ test('invitations_018_a_cancellation_that_fails_says_so_in_the_confirmation_and_
   expect((await within(asked).findByRole('alert')).textContent).toContain("Couldn't cancel the invitation");
   await userEvent.click(within(asked).getByRole('button', { name: 'Keep invitation' }));
   await waitFor(() => expect(actionsButtonOf(ZOE)).not.toBeNull());
-});
-
-test('shell_161_the_focus_of_a_row_goes_to_the_search_field_as_the_last_row_goes', async () => {
-  const shell = await invitationsOf([ZOE]);
-  reduceMotion();
-  act(() => rowOf(ZOE).focus());
-
-  await sends(shell, invitationFrame('invitation.cancelled', ZOE));
-
-  await screen.findByText('No invitations waiting');
-  await waitFor(() => expect(document.activeElement).toBe(field()));
-});
-
-test('invitations_011_the_focus_of_a_menus_button_goes_to_the_search_field_as_the_last_row_goes', async () => {
-  const shell = await invitationsOf([ZOE]);
-  reduceMotion();
-  act(() => actionsButtonOf(ZOE)?.focus());
-
-  await sends(shell, invitationFrame('invitation.cancelled', ZOE));
-
-  await screen.findByText('No invitations waiting');
-  await waitFor(() => expect(document.activeElement).toBe(field()));
-});
-
-test('invitations_011_the_focus_of_a_menus_button_goes_to_a_cell_of_the_table_where_a_row_is_left', async () => {
-  const shell = await invitationsOf([ZOE, INVITEE]);
-  act(() => actionsButtonOf(ZOE)?.focus());
-  vi.useFakeTimers();
-
-  await sends(shell, invitationFrame('invitation.cancelled', ZOE));
-  moveClock(400);
-  // And whatever comes once the row has gone.
-  moveClock(1_000);
-
-  expect(emailsNow()).toEqual(['invitee@example.com']);
-  expect(rowOf(INVITEE).contains(document.activeElement)).toBe(true);
-});
-
-test('invitations_011_a_menu_that_is_open_as_its_row_goes_gives_the_search_field_the_focus', async () => {
-  const shell = await invitationsOf([ZOE, INVITEE]);
-  reduceMotion();
-  await userEvent.click(roleButtonOf(ZOE) as HTMLElement);
-  await screen.findByRole('menu');
-
-  await sends(shell, invitationFrame('invitation.cancelled', ZOE));
-
-  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
-  await waitFor(() => expect(document.activeElement).toBe(field()));
 });
 
 test('invitations_018_the_confirmation_goes_where_the_invitation_comes_to_offer_a_role_that_isnt_below_the_persons', async () => {

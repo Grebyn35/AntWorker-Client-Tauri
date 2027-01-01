@@ -3,7 +3,7 @@
 // `POST /v1/workspaces/{workspace_id}/transfer`, WORKSPACES-041 to WORKSPACES-045).
 
 import { type ReactNode, useRef, useState } from 'react';
-import { Button, EmptyState, ListBox, Modal, SearchField, Skeleton } from '../components';
+import { Button, EmptyState, ListBox, Modal, SearchField, Skeleton, useOpening } from '../components';
 import type { Member } from '../contract';
 import {
   DialogFrame,
@@ -25,7 +25,6 @@ import {
   useLosesFocus,
   useLostFocus,
   useOpened,
-  useOpening,
   useRequests,
   WaitLine,
 } from '../shell';

@@ -1,6 +1,6 @@
 // The parts that every list draws alike, of what `useList` holds: its foot, with `Load more`, the
-// line `Searching`, the card and the bars of its place, and what stands there where nothing was found
-// (`App-02-Members-states.dc.html`, UI-08, ADR-0060).
+// line `Searching`, what tells where the focus of its rows goes, the card and the bars of its place, and
+// what stands there where nothing was found (`App-02-Members-states.dc.html`, UI-08, ADR-0060).
 
 import { type ReactNode, useCallback } from 'react';
 import { Button, EmptyState, type IconName, Icons, Skeleton, Spinner } from '../components';

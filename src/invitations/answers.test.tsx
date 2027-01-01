@@ -75,6 +75,19 @@ test('invitations_028_where_the_read_of_the_workspace_was_answered_elsewhere_no_
   await expectNoToast();
 });
 
+test('invitations_028_where_that_read_got_no_answer_the_toast_says_all_the_same_that_the_person_joined', async () => {
+  const shell = await popoverOf([TO_NORTHWIND]);
+  shell.replies(ACCEPT, ACCEPTED);
+  shell.replies(BY_ID, { kind: 'no_answer' });
+
+  await presses('Accept');
+
+  const toast = await waitFor(() => toastOf("Couldn't open the workspace"));
+  const line = "You've joined Northwind. Open it from the workspace switcher.";
+  expect(within(toast).getByText(line)).toBeDefined();
+  expect(screen.queryByText('No connection')).toBeNull();
+});
+
 test('invitations_028_the_toast_of_a_workspace_that_couldnt_be_read_goes_with_the_session', async () => {
   const shell = await popoverOf([TO_NORTHWIND]);
   shell.replies(ACCEPT, ACCEPTED);

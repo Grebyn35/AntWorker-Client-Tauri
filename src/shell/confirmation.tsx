@@ -3,11 +3,10 @@
 // button that acts, with what became of it where it failed.
 
 import { type RefObject, useState } from 'react';
-import { AlertDialog, Button, type IconName, Icons } from '../components';
+import { AlertDialog, Button, type IconName, Icons, useOpening } from '../components';
 import type { SendFailure } from './bridge';
 import { useDrawn } from './drawn';
 import { FailureLine, type LineFailure } from './failure_line';
-import { useOpening } from './opening';
 import { toastFailure } from './toasts';
 import { useWait, WaitLine } from './wait';
 import { say } from './words';

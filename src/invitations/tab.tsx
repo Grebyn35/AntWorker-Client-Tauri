@@ -161,7 +161,7 @@ function Place({
     place = (
       <ListCard>
         {shown.asks.search === '' ? (
-          <NoneWaiting onInvite={onInvite} focus={rowFocus} />
+          <NoneWaiting onInvite={onInvite} focus={focus.note} />
         ) : (
           <NoneMatch title={say.noneMatch(shown.asks.search)} onClear={clearSearch} focus={focus} />
         )}

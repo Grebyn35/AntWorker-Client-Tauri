@@ -2,6 +2,7 @@
 // `POST /v1/users/me/identities/password` (SECURITY-022 to SECURITY-024).
 
 import { useRef, useState } from 'react';
+import { useOpening } from '../components';
 import type { Identities } from '../contract';
 import {
   DialogForm,
@@ -11,7 +12,6 @@ import {
   type SendFailure,
   send,
   toastDone,
-  useOpening,
   useRequests,
 } from '../shell';
 import { PasswordField, refusedPassword } from '../sign_in';

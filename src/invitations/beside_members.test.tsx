@@ -6,6 +6,7 @@ import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   acmeAs,
+  acmeWithout,
   actionsButtonOf,
   choosesIn,
   INVITATIONS,
@@ -27,13 +28,6 @@ import { sends } from '../../tests/window/table';
 import { workspaceRead, workspaceUpdated } from '../../tests/window/window_frame_reads';
 import { BY_ID } from '../../tests/window/workspace_again';
 import { ACME, SIDE_PROJECT } from '../../tests/window/workspaces';
-import type { WorkspaceItem } from '../contract';
-
-/** Acme, whose owner may do all but what `permission` allows. */
-const acmeWithout = (permission: string): WorkspaceItem => {
-  const acme = acmeAs('owner');
-  return { ...acme, permissions: acme.permissions.filter((held) => held !== permission) };
-};
 
 /** What the tab shows beside its words, or `null` where it shows nothing. */
 const count = (): string | null => / (.+)$/.exec(tab().textContent ?? '')?.[1] ?? null;
@@ -237,6 +231,22 @@ test('invitations_003_where_the_tab_still_reads_its_list_its_search_field_takes_
     await waitFor(() => expect(document.activeElement).toBe(field));
     undrawAndRemoveStandInShell();
   }
+});
+
+test('members_019_a_dialog_that_stays_as_the_tab_goes_gives_the_members_search_field_the_focus_as_it_closes', async () => {
+  const shell = await tabDrawn({}, pageOf(null));
+  await screen.findByText('No invitations waiting');
+  await userEvent.click(screen.getAllByRole('button', { name: 'Invite people' })[1] as HTMLElement);
+  const dialog = await screen.findByRole('dialog', { name: 'Invite someone to Acme' });
+  shell.replies(BY_ID, workspaceRead(acmeWithout('invitations.read')));
+
+  await sends(shell, workspaceUpdated(ACME.id));
+
+  await waitFor(() => expect(screen.queryByText('No invitations waiting')).toBeNull());
+  expect(screen.getByRole('dialog')).toBe(dialog);
+  await userEvent.keyboard('{Escape}');
+  const members = screen.getByLabelText('Search members');
+  await waitFor(() => expect(document.activeElement).toBe(members));
 });
 
 test('invitations_001_where_the_tab_goes_what_held_the_focus_in_it_or_opened_from_it_gives_it_to_the_members_search_field', async () => {

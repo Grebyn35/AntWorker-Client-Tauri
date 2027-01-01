@@ -193,3 +193,15 @@ test('security_044_sign_out_everywhere_else_follows_the_sessions_that_begin_and_
 
   await waitFor(() => expect(offersOthers()).toBe(true));
 });
+
+test('shell_161_the_focus_of_a_devices_row_goes_to_the_search_field_as_the_last_row_goes', async () => {
+  const shell = await devicesShown(sessionsRead(PHONE, THIS), sessionsRead(PHONE));
+  await searchFor('phone');
+  await waitFor(() => expect(devicesNow()).toEqual(['Phone']));
+  reduceMotion();
+  act(() => rowOf(PHONE)?.focus());
+
+  await sends(shell, sessionFrame('session.ended', PHONE));
+
+  await waitFor(() => expect(document.activeElement).toBe(field()));
+});

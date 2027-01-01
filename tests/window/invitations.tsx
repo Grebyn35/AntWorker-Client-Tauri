@@ -12,6 +12,7 @@ import type {
   Capabilities,
   Frame,
   Invitation,
+  Permission,
   ReceivedInvitation,
   Role,
   WorkspaceItem,
@@ -63,6 +64,12 @@ export const acmeAs = (role: Role): WorkspaceItem => ({
   role,
   permissions: role === 'member' ? MANAGES.slice(0, 3) : MANAGES,
 });
+
+/** Acme, whose owner may do all but what the permissions `gone` allow. */
+export const acmeWithout = (...gone: readonly Permission[]): WorkspaceItem => {
+  const acme = acmeAs('owner');
+  return { ...acme, permissions: acme.permissions.filter((held) => !gone.some((each) => each === held)) };
+};
 
 /** The time `days` days from the one that the clock of the test shows, as the API writes one. */
 export const inDays = (days: number): string => new Date(Date.now() + days * 86_400_000).toISOString();

@@ -11,6 +11,7 @@ import {
   FailureNote,
   ListCard,
   ListFoot,
+  ListRows,
   ListSearching,
   type LostFocus,
   NoneMatch,
@@ -167,15 +168,17 @@ function Place({ devices, focus, rowFocus, clearSearch, onSignOut }: PlaceProps)
   }
   const read = shown.kind === 'rows' ? shown : null;
   return (
-    <DeviceRows
-      sessions={rows}
-      moving={moving}
-      added={read?.added ?? null}
-      addedRow={focus.addedRow}
-      focus={rowFocus}
-      onSignOut={onSignOut}
-      foot={(read?.next_cursor ?? null) === null ? null : <ListFoot list={list} focus={focus.foot} />}
-    />
+    <ListRows focus={rowFocus}>
+      <DeviceRows
+        sessions={rows}
+        moving={moving}
+        added={read?.added ?? null}
+        addedRow={focus.addedRow}
+        focus={rowFocus}
+        onSignOut={onSignOut}
+        foot={(read?.next_cursor ?? null) === null ? null : <ListFoot list={list} focus={focus.foot} />}
+      />
+    </ListRows>
   );
 }
 

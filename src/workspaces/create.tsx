@@ -2,8 +2,8 @@
 // `POST /v1/workspaces` (WORKSPACES-047 to WORKSPACES-049).
 
 import { useRef, useState } from 'react';
-import { FieldError, Input, Label, TextField } from '../components';
-import { DialogForm, DialogFrame, type SendFailure, send, useDrawn, useOpening, useRequests } from '../shell';
+import { FieldError, Input, Label, TextField, useOpening } from '../components';
+import { DialogForm, DialogFrame, type SendFailure, send, useDrawn, useRequests } from '../shell';
 import type { OpenWorkspace } from './held';
 import { refusedName } from './refused_name';
 import { say } from './words';

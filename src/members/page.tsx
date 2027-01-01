@@ -96,6 +96,8 @@ interface PlaceProps {
   readonly clearSearch: () => void;
   readonly clearFilter: () => void;
   readonly focus: ListFocus;
+  /** What holds the focus that a row takes with it. */
+  readonly rowFocus: LostFocus;
 }
 
 /**
@@ -103,7 +105,7 @@ interface PlaceProps {
  * (MEMBERS-004), what says that the search or the role finds nobody, with the button that clears
  * it (MEMBERS-008), or the table, over its foot (MEMBERS-002, MEMBERS-005).
  */
-function Place({ list, shown, clearSearch, clearFilter, focus, ...props }: PlaceProps) {
+function Place({ list, shown, clearSearch, clearFilter, focus, rowFocus, ...props }: PlaceProps) {
   if (shown.kind === 'failed') {
     return (
       <ListCard>
@@ -145,7 +147,7 @@ function Place({ list, shown, clearSearch, clearFilter, focus, ...props }: Place
     </Table.Footer>
   );
   return (
-    <ListRows focus={focus.note}>
+    <ListRows focus={rowFocus}>
       <Rows
         {...props}
         members={rows}
@@ -305,6 +307,7 @@ function Members({ workspace, you, draws: Draws }: MembersProps) {
           clearSearch={cleared(() => searchFor(''))}
           clearFilter={cleared(() => filterBy(null))}
           focus={focus}
+          rowFocus={underFocus}
         />
       </OnceRead>
     );

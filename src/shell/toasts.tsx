@@ -70,8 +70,9 @@ export function Toasts() {
  * refusal of `request.rate_limited` that holds a `Retry-After` (SHELL-064), or the one toast that
  * says there is no connection (SHELL-060). A failure of the kind `answered` shows nothing, but one
  * of `request.feature_disabled`. Where what the person asked for is done all the same, `line` gives the line
- * that says so, in the place of one that says that nothing was changed, with the trace reference of a refusal,
- * or `null`. Gives back what closes a toast of `title`, and changes nothing where none shows it.
+ * that says so in the place of each of these, with the trace reference of a refusal, or `null`, also where no
+ * answer came, whose toast would say that nothing was changed. Gives back what closes a toast of `title`, and
+ * changes nothing where none shows it.
  */
 export function toastFailure(
   title: string,
@@ -91,9 +92,12 @@ export function toastFailure(
       return failed(title, line?.(null) ?? say.tryAgain, null);
     case 'answered':
       return failure.code === 'request.feature_disabled'
-        ? failed(title, say.noLongerAvailable, null)
+        ? failed(title, line?.(null) ?? say.noLongerAvailable, null)
         : () => undefined;
     case 'no_answer':
+      if (line !== undefined) {
+        return failed(title, line(null), null);
+      }
       if (noConnection === null) {
         noConnection = toast.danger(say.noConnection, {
           description: say.checkConnection,

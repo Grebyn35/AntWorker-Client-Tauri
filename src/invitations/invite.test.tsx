@@ -146,6 +146,8 @@ test('invitations_020_send_invitation_sends_the_address_as_typed_and_the_role_an
   const sent = [invites('Zoe@Example.com', 'admin')];
   expect(shell.requestsOf(INVITE)).toEqual(sent);
   expectWorking(sendsIt(), true);
+  // And keeps the focus that its press gave it.
+  expect(document.activeElement).toBe(sendsIt());
   expectWaiting(address(), true);
   expect(within(dialog).getByRole('button', { name: 'Cancel' }).hasAttribute('disabled')).toBe(true);
   expect((within(dialog).getByRole('radio', { name: 'Member' }) as HTMLInputElement).disabled).toBe(true);

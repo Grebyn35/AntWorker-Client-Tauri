@@ -4,7 +4,7 @@
 // old (SECURITY-033).
 
 import { type RefObject, useEffect, useRef, useState } from 'react';
-import { Button, Modal } from '../components';
+import { Button, Modal, useOpening } from '../components';
 import type { SetupResponse } from '../contract';
 import {
   DialogForm,
@@ -14,7 +14,6 @@ import {
   refusedAs,
   type SendFailure,
   send,
-  useOpening,
   useRequests,
 } from '../shell';
 import { CodesToSave, refusesTheCode, SetupCode, SetupToScan } from '../sign_in';

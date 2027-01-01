@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
+import { INTERNAL_ERROR } from '../../tests/window/answers';
 import {
   ADAM,
   choose,
@@ -23,6 +24,7 @@ import {
   rowOf,
   rowsShown,
   SECOND,
+  searchFor,
   sends,
   transferredTo,
   ZOE,
@@ -181,5 +183,17 @@ test('shell_161_the_focus_of_a_members_row_goes_to_the_search_field_as_the_last_
 
   await sends(shell, roleChanged(ADAM, 'member'));
 
+  await waitFor(() => expect(document.activeElement).toBe(field()));
+});
+
+test('shell_161_the_focus_of_a_members_row_goes_to_the_search_field_as_a_note_takes_the_rows_place', async () => {
+  const shell = await membersOf([MIA, ADAM]);
+  shell.replies(MEMBERS, { kind: 'waits' });
+  await searchFor('zoe');
+  act(() => rowOf(ADAM)?.focus());
+
+  await act(async () => shell.answerWaiting(MEMBERS, INTERNAL_ERROR));
+
+  await screen.findByText("Couldn't load the members");
   await waitFor(() => expect(document.activeElement).toBe(field()));
 });

@@ -462,3 +462,21 @@ test('file_list_011_a_file_whose_id_the_api_gave_in_capitals_goes_once_the_perso
   await act(async () => shell.answerWaiting(DELETE_OWN, DELETED));
   await waitFor(() => expect(filesNow()).toEqual(['logo.png']));
 });
+
+test('file_list_019_where_a_button_goes_and_its_row_stays_the_search_field_takes_the_focus', async () => {
+  const download = (): HTMLElement | null => screen.queryByRole('button', { name: 'Download Q3 report.pdf' });
+  for (const [button, may] of [
+    [() => menuButtonOf(OWN_REPORT), { delete: false }],
+    [download, { download: false }],
+  ] as const) {
+    await filesOfTwo();
+    await userEvent.click(field());
+    await tabTo(button() as HTMLElement);
+
+    letsThem(may);
+
+    expect(button()).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(field()));
+    undrawAndRemoveStandInShell();
+  }
+});
