@@ -49,11 +49,8 @@ interface Lost {
  * it shows ({@link useTakesFocusBack}).
  *
  * Until an element takes it, the dialog that the button stood in holds it, from the turn in which the
- * button goes, so that Esc closes that dialog (SHELL-160). Chromium 159 tells of the focus that an
- * element takes with it from the page, after which React Aria gives it to the dialog's first control in
- * the next frame, in a popover its hidden one that closes it, and WebKitGTK 2.50.4 tells of nothing, so
- * that nothing would hold it.
- * Where `ends` is true, as where the screen shows nothing that the focus is for, it stays there, and
+ * button goes, so that Esc closes that dialog, where React Aria would give it to another control, or nothing
+ * would hold it (SHELL-160, the `shell` spec's Design). Where `ends` is true, as where the screen shows nothing that the focus is for, it stays there, and
  * is lost no more.
  */
 export function useLostFocus(give?: () => void, ends = false): LostFocus {

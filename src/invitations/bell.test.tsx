@@ -23,7 +23,7 @@ import {
   workspacesNow,
 } from '../../tests/window/invitations';
 import { changeTheSearch, FAILURES, SECOND } from '../../tests/window/list';
-import { expectRightUnder, expectStillBars, tooltip } from '../../tests/window/page';
+import { expectInOrder, expectRightUnder, expectStillBars, tooltip } from '../../tests/window/page';
 import { opened } from '../../tests/window/start';
 import { reduceMotion } from '../../tests/window/system';
 import { sends } from '../../tests/window/table';
@@ -32,7 +32,7 @@ import { sends } from '../../tests/window/table';
 const pageAsked = (asked: object = {}) => ({ operation: RECEIVED, query: { limit: 50, ...asked } });
 
 /** What the bell shows on its icon, or `null` where it shows nothing. */
-const badge = (): string | null => bell().querySelector('.sidebar__badge')?.textContent ?? null;
+const badge = (): string | null => bell().textContent || null;
 
 test('invitations_023_the_bell_shows_and_says_how_many_invitations_wait', async () => {
   const shell = await bellDrawn(pageOf(null, HOLDINGS, TO_NORTHWIND));
@@ -92,6 +92,9 @@ test('invitations_025_the_popover_shows_a_row_of_each_with_its_workspace_who_inv
     'NorthwindSomeone invited you as an admin. Expires in 2 days.',
     'PastAdam Admin invited you as a member.',
   ]);
+  // Each after its workspace's tile, which shows the first letter of the name.
+  const whole = screen.getAllByRole('listitem').map((row) => row.textContent);
+  expect(whole.map((words) => /^(.)(Acme|North|Past)/.exec(words ?? '')?.[1])).toEqual(['A', 'N', 'P']);
   const headings = within(popover() as HTMLElement).getAllByRole('heading');
   expect(headings.map((heading) => heading.textContent)).toEqual(['Notifications']);
   const accept = answerButton('Accept', 'Northwind');
@@ -136,6 +139,8 @@ test('invitations_026_while_they_are_read_bars_stand_under_the_heading_and_a_fai
     const shell = await bellDrawn(pageOf(null), { kind: 'waits' });
     await opensTheBell();
     expectStillBars(popover() as HTMLElement);
+    const first = popover()?.querySelector('.skeleton') as Element;
+    expectInOrder(screen.getByRole('heading', { name: 'Notifications' }), first);
     expect(within(popover() as HTMLElement).queryByRole('button')).toBeNull();
 
     await act(async () => {
@@ -188,7 +193,9 @@ test('invitations_026_a_list_of_more_than_a_page_has_a_search_over_it_and_load_m
   const first = pageOf(SECOND, HOLDINGS);
   const shell = await bellDrawn(first, first, first, pageOf(null, TO_NORTHWIND, third), pageOf(null));
   await opensTheBell();
-  await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+  const more = await screen.findByRole('button', { name: 'Load more' });
+  expectInOrder(screen.getByRole('searchbox'), screen.getByRole('listitem'), more);
+  await userEvent.click(more);
   await waitFor(() => expect(workspacesNow()).toEqual(['Acme Holdings', 'Northwind', 'Side Project']));
   expect(shell.requestsOf(RECEIVED).at(-1)).toEqual(pageAsked({ cursor: SECOND }));
   expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();

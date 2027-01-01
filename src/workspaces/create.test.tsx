@@ -53,6 +53,14 @@ async function opensTheDialog(
   return shell;
 }
 
+/** Has the window on `shell` read that the deployment lets nobody create a workspace, and, of the read after it, that it does, and waits until the dialog has gone. */
+async function creationTurnedOff(shell: StandInShell): Promise<void> {
+  const off = { ...WITH_ALL, features: { ...WITH_ALL.features, workspace_creation: false } };
+  shell.replies('GET /v1/capabilities', read(off), read(WITH_ALL));
+  await capabilitiesReadAgain(shell);
+  await isGone(TITLE);
+}
+
 test('workspaces_046_the_switcher_and_no_workspace_offer_it_while_the_deployment_does', async () => {
   for (const [offered, count] of [
     [WITH_ALL, 1],
@@ -115,12 +123,9 @@ test('workspaces_046_the_switcher_offers_it_under_the_foot_and_whatever_its_list
 test('workspaces_046_the_dialog_goes_where_the_deployment_lets_nobody_create_one_any_more', async () => {
   for (const inNone of [true, false]) {
     const shell = await opensTheDialog(inNone);
-    const off = { ...WITH_ALL, features: { ...WITH_ALL.features, workspace_creation: false } };
-    shell.replies('GET /v1/capabilities', read(off), read(WITH_ALL));
 
-    await capabilitiesReadAgain(shell);
+    await creationTurnedOff(shell);
 
-    await isGone(TITLE);
     await waitFor(() => expect(document.activeElement).toBe(control()));
     await capabilitiesReadAgain(shell);
     expect(screen.queryByRole('dialog', { name: TITLE })).toBeNull();
@@ -199,6 +204,24 @@ test('workspaces_048_the_button_and_enter_each_create_it_as_typed_and_it_opens_w
     await expectNoToast();
     undrawAndRemoveStandInShell();
   }
+});
+
+test('workspaces_048_the_answer_of_a_dialog_that_went_closes_none_that_opened_since', async () => {
+  const shell = await opensTheDialog(false, 'Northwind', { kind: 'waits' });
+  await userEvent.keyboard('{Enter}');
+  await creationTurnedOff(shell);
+  await capabilitiesReadAgain(shell);
+  await userEvent.click(control());
+  await presses('Create workspace');
+  await waitFor(() => expect(document.activeElement).toBe(nameField()));
+  await userEvent.keyboard('Side');
+
+  await act(async () => shell.answerWaiting(CREATE, CREATED));
+
+  expect(nameField().value).toBe('Side');
+  await userEvent.keyboard('{Escape}');
+  await isGone(TITLE);
+  expect(control().textContent).toContain('Northwind');
 });
 
 test('workspaces_048_the_frame_that_says_so_before_the_answer_changes_nothing_of_it', async () => {

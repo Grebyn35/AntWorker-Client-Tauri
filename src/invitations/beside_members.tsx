@@ -2,7 +2,7 @@
 // composition file gives it (ARCH-12): the tab Invitations, with how many wait, and the page's main button,
 // `Invite people` (`App-01-Members.dc.html`, `App-03-Invitations.dc.html`).
 
-import { type ReactNode, useCallback, useRef } from 'react';
+import { type ReactNode, useCallback, useRef, useState } from 'react';
 import { Button } from '../components';
 import type { Frame } from '../contract';
 import { type LostFocus, send, useLosesFocus, useLostFocus, useOpened } from '../shell';
@@ -99,9 +99,16 @@ export function BesideMembers({ workspace, giveFocus, children }: BesideMembersP
   const invites = offered && maySend(INVITE) && below.length > 0;
   const [waiting, countAgain] = useWaiting(workspace.id, reads);
   const list = useRef<ShownList>(null);
-  const toList = (): void => (list.current === null ? giveFocus() : list.current.giveFocus());
+  // The tab's search field, held so that this is drawn as it comes, and gives it the focus that waits for it.
+  const [field, setField] = useState<HTMLInputElement | null>(null);
+  const toList = (): void => (field === null ? giveFocus() : field.focus());
   const focus = useLostFocus(toList);
-  const { isOpen, open, close } = useOpened(toList);
+  /** Gives focus to the search field of the tab that shows, now, or once it shows it. */
+  const givesOn = (): void => {
+    toList();
+    focus.lose(null);
+  };
+  const { isOpen, open, close } = useOpened(givesOn);
   if (isOpen && !invites) {
     close();
   }
@@ -127,6 +134,8 @@ export function BesideMembers({ workspace, giveFocus, children }: BesideMembersP
                   workspace={workspace.id}
                   onInvite={invites ? open : null}
                   countAgain={countAgain}
+                  takesField={setField}
+                  giveFocus={givesOn}
                 />
               ),
             }

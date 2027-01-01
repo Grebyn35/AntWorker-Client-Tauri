@@ -1,32 +1,14 @@
 // The person's own invitations, those to their address in every workspace, as the bell's popover and No
-// workspace each read and hold them (ARCH-13), and the person's answers to them.
+// workspace each read and hold them (ARCH-13), with the person's answers to them, which `answers.ts` has.
 
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { Frame, ReceivedInvitation } from '../contract';
-import {
-  type Changes,
-  type LiveKind,
-  type LiveList,
-  refusedAs,
-  type SendFailure,
-  send,
-  toastFailed,
-  toastFailure,
-  useDrawn,
-  useLiveList,
-} from '../shell';
+import { type LiveKind, type LiveList, send, useLiveList } from '../shell';
 import { useFrames, useSession } from '../startup';
-import { useOpenWorkspace } from '../workspaces';
+import type { Answers } from './answers';
 import { PAGE } from './count';
+import { RECEIVED, useHeldInvitations } from './held';
 import { type Asks, idOf, named } from './live';
-import { say } from './words';
-
-/** The operation that reads the person's own invitations. */
-export const RECEIVED = 'GET /v1/users/me/invitations';
-
-/** The operations by which the person answers one of them. */
-const ACCEPT = 'POST /v1/users/me/invitations/{invitation_id}/accept';
-const DECLINE = 'POST /v1/users/me/invitations/{invitation_id}/decline';
 
 /** What the list is asked for as it shows: every invitation. */
 const EVERY_ONE: Asks = { search: '' };
@@ -51,64 +33,38 @@ const OWN: LiveKind<ReceivedInvitation, Asks> = {
   fits: () => true,
 };
 
-/**
- * Where an invitation is that the person answered: its acceptance or its refusal is under way, or done, until
- * its row has gone, or it is void, which the API said as they accepted it.
- */
-export type Answer = 'accepting' | 'declining' | 'void';
-
 /** The list of the person's invitations, with their answers. */
-export interface Received extends Omit<LiveList<ReceivedInvitation, Asks>, 'live'> {
-  /** Where the invitation is that the person answered, or `null` where it waits for an answer. */
-  readonly answerOf: (invitation: ReceivedInvitation) => Answer | null;
-  readonly accept: (invitation: ReceivedInvitation) => void;
-  readonly decline: (invitation: ReceivedInvitation) => void;
+export interface Received
+  extends Omit<LiveList<ReceivedInvitation, Asks>, 'live'>,
+    Pick<Answers, 'answerOf' | 'accept' | 'decline'> {
+  /** Whether the person has no invitation: the list was read whole, with no search, and holds none. */
+  readonly isNone: boolean;
 }
-
-/** What the part of the window that draws the list gives for the person's answers. */
-interface Answering {
-  /** What holds the answers that are under way, also once the list has gone. */
-  readonly changes: Changes;
-  /** Is called once an answer was given, after which one fewer may wait. */
-  readonly onAnswered: () => void;
-  /** Is called once the workspace of an accepted invitation is open. */
-  readonly onOpened: () => void;
-}
-
-/** The names under which the answers to the invitation `id` are under way. */
-const accepting = (id: string): string => `accept ${id}`;
-const declining = (id: string): string => `decline ${id}`;
-
-/** Whether `failure` of an acceptance says that the invitation is void: that it was withdrawn or answered elsewhere, or that it ran out. */
-const isVoid = (failure: SendFailure): boolean =>
-  refusedAs(failure, 'invitations.not_found') || refusedAs(failure, 'invitations.expired');
-
-/** Where each invitation is that the person answered, as {@link Received.answerOf} gives it, by its ID. */
-type Answers = (id: string) => Answer | null;
 
 /**
- * Has the frames of the stream change the list of `live`, where `answers` says which invitations the person
- * answered, and `holdsAgain` takes the ID of one that was sent again. One that they are accepting, or whose row
- * says that it is void, stays where a frame says that it went, so that its row can say what became of
- * it.
+ * Has the frames of the stream change the list of `live`, whose invitations `answers` says what became of. One
+ * that the person is accepting, or whose row says that it is void, stays where a frame says that it went, so
+ * that its row can say what became of it. Gives what has the row of one that they were accepting go after all,
+ * as the frame had said.
  */
 function useReceivedFrames(
   live: LiveList<ReceivedInvitation, Asks>['live'],
   answers: Answers,
-  holdsAgain: (id: string) => void,
-): void {
+): (id: string) => void {
   const session = useSession();
   const own = session.kind === 'signed_in' ? session.session.id : null;
   // Read as a frame comes, which may be between two drawings.
-  const answered = useRef(answers);
+  const last = useRef(answers);
   useLayoutEffect(() => {
-    answered.current = answers;
+    last.current = answers;
   });
+  // The invitations that went while the person was accepting them, by their ID, each with the number at which the frame said so.
+  const [went] = useState(() => new Map<string, number>());
   const frame = useCallback(
     (frame: Frame): void => {
       switch (frame.event) {
         case 'invitation.received':
-          holdsAgain(idOf(frame.data.invitation_id));
+          went.delete(idOf(frame.data.invitation_id));
           live.changed(idOf(frame.data.invitation_id), true);
           break;
         case 'invitation.revised':
@@ -117,8 +73,11 @@ function useReceivedFrames(
         case 'invitation.withdrawn':
         case 'invitation.turned_down': {
           const id = idOf(frame.data.invitation_id);
-          const answer = answered.current(id);
-          if (answer !== 'accepting' && answer !== 'void') {
+          const row = live.rowOf(id);
+          const answer = row === undefined ? null : last.current.answerOf(row);
+          if (answer === 'accepting') {
+            went.set(id, live.sends());
+          } else if (answer !== 'void') {
             live.gone(id);
           }
           break;
@@ -136,7 +95,7 @@ function useReceivedFrames(
           break;
       }
     },
-    [live, holdsAgain, own],
+    [live, own, went],
   );
   useFrames('invitation.received', frame);
   useFrames('invitation.revised', frame);
@@ -144,89 +103,51 @@ function useReceivedFrames(
   useFrames('invitation.turned_down', frame);
   useFrames('membership.created', frame);
   useFrames('stream.opened', frame);
+  return useCallback(
+    (id: string): void => {
+      const at = went.get(id);
+      if (at !== undefined) {
+        live.gone(id, at);
+      }
+    },
+    [live, went],
+  );
 }
 
 /**
  * The list of the person's invitations, whose pages it reads as it is drawn, and which the frames of the stream
- * change as they arrive, with the person's answers to each. Who accepts one joins its workspace, which opens,
- * and of which `membership.created` tells their other devices: no frame names an invitation that was accepted.
+ * change as they arrive, with the person's answers to each, also to one that they answered before it was drawn,
+ * which say `onOpened`, the same at each drawing, once the workspace of one is open. Who accepts one joins its
+ * workspace, of which `membership.created` tells their other devices: no frame names an invitation that was
+ * accepted. A row that is going takes no answer.
  */
-export function useReceived({ changes, onAnswered, onOpened }: Answering): Received {
-  const { changing, change } = changes;
+export function useReceived(onOpened: () => void): Received {
+  const { answers } = useHeldInvitations();
   const { list, live, moving } = useLiveList(OWN, EVERY_ONE);
-  const { openById } = useOpenWorkspace();
-  const drawn = useDrawn();
-  // What the API said of each that the person answered here, by its ID.
-  const [became, setBecame] = useState<ReadonlyMap<string, Answer>>(new Map());
-  const becomes = (id: string, answer: Answer): void =>
-    setBecame((before) => new Map(before).set(id, answer));
-  const holdsAgain = useCallback(
-    (id: string) => setBecame((before) => new Map([...before].filter(([each]) => each !== id))),
-    [],
+  const goneMeanwhile = useReceivedFrames(live, answers);
+  const { shows } = answers;
+  useLayoutEffect(
+    () => shows({ rowOf: live.rowOf, gone: (id) => live.gone(id), goneMeanwhile, onOpened }),
+    [shows, live, goneMeanwhile, onOpened],
   );
-  const underWay = (id: string): Answer | null =>
-    changing.has(accepting(id)) ? 'accepting' : changing.has(declining(id)) ? 'declining' : null;
-  const answerOf = (id: string): Answer | null => became.get(id) ?? underWay(id);
-  useReceivedFrames(live, answerOf, holdsAgain);
-  /** Takes that the invitation `id` was answered, `answer`, whose row goes, and takes no answer as it does. */
-  const goes = (id: string, answer: Answer): void => {
-    becomes(id, answer);
-    live.gone(id);
-  };
-
-  const accept = async ({ id, workspace_id }: ReceivedInvitation): Promise<void> => {
-    try {
-      await send({ operation: ACCEPT, path: { invitation_id: id } });
-    } catch (thrown) {
-      const failure = thrown as SendFailure;
-      // Where the person is a member already, what they asked for holds.
-      if (!refusedAs(failure, 'invitations.already_member')) {
-        refused(id, failure);
-        return;
+  const unlessGoing =
+    (answer: (invitation: ReceivedInvitation) => void) =>
+    (invitation: ReceivedInvitation): void => {
+      if (live.staying(invitation.id) !== undefined) {
+        answer(invitation);
       }
-    }
-    onAnswered();
-    try {
-      await openById(workspace_id);
-    } catch (failure) {
-      goes(id, 'accepting');
-      toastFailure(say.couldntOpen, failure as SendFailure);
-      return;
-    }
-    onOpened();
-  };
-  /** Says that the acceptance of the invitation `id` ended with `failure`: in its row, where that shows and the invitation is void, and otherwise by a toast. */
-  const refused = (id: string, failure: SendFailure): void => {
-    if (!isVoid(failure)) {
-      toastFailure(say.couldntAccept, failure);
-      return;
-    }
-    onAnswered();
-    if (drawn.current) {
-      becomes(id, 'void');
-    } else {
-      toastFailed(say.couldntAccept, say.noLongerValid);
-    }
-  };
-  const decline = async ({ id }: ReceivedInvitation): Promise<void> => {
-    try {
-      await send({ operation: DECLINE, path: { invitation_id: id } });
-    } catch (thrown) {
-      const failure = thrown as SendFailure;
-      // Where it was withdrawn or answered meanwhile, what the person asked for holds (UI-06).
-      if (!refusedAs(failure, 'invitations.not_found')) {
-        toastFailure(say.couldntDecline, failure);
-        return;
-      }
-    }
-    goes(id, 'declining');
-    onAnswered();
-  };
+    };
+  const { shown } = list;
   return {
     list,
     moving,
-    answerOf: ({ id }) => answerOf(id),
-    accept: (invitation) => change(accepting(invitation.id), () => accept(invitation)),
-    decline: (invitation) => change(declining(invitation.id), () => decline(invitation)),
+    isNone:
+      shown.kind === 'rows' &&
+      shown.rows.length === 0 &&
+      shown.next_cursor === null &&
+      shown.asks.search === '',
+    answerOf: answers.answerOf,
+    accept: unlessGoing(answers.accept),
+    decline: unlessGoing(answers.decline),
   };
 }

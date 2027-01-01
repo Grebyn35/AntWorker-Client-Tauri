@@ -107,10 +107,10 @@ export class Reads {
   readonly again = (): void => this.readWorkspaces(true);
 
   /**
-   * Holds `workspace`, which the switcher opened, or which the person created, as the open one
-   * (WORKSPACES-005, WORKSPACES-048), which the device keeps (WORKSPACES-011), and reads it again where a frame
-   * that may have changed it came since the switcher opened, as `changed` says, or during a read of the person's
-   * workspaces that is under way, which opens nothing from then on (WORKSPACES-015). Does nothing once the area
+   * Holds `workspace`, which the switcher opened, or which the person created or joined, as the open one
+   * (WORKSPACES-005, WORKSPACES-048, WORKSPACES-057), which the device keeps (WORKSPACES-011), and reads it
+   * again where a frame may have changed it since `workspace` was read, as `changed` says, or came during a read
+   * of the person's workspaces that is under way, which opens nothing from then on (WORKSPACES-015). Does nothing once the area
    * isn't drawn, as where the answer to the person's creating it comes after a sign-out.
    */
   readonly choose = (workspace: OpenWorkspace, changed: boolean): void => {

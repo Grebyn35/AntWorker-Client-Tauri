@@ -4,7 +4,7 @@
 // stream, with the tab and the button that the window's composition file gives it beside them
 // (MEMBERS-018).
 
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { SearchField, SegmentedControl, Skeleton, Table, Tabs } from '../components';
 import type { Member, Role } from '../contract';
 import type { Page } from '../navigation';
@@ -75,6 +75,12 @@ function LoadingBars() {
       <Bars />
     </>
   );
+}
+
+/** What takes the place of the page's bars, which fades in as it does, as `fades` says then, and not where its tab draws it anew (UI-09). */
+function OnceRead({ fades, children }: { readonly fades: boolean; readonly children: ReactNode }) {
+  const [fade] = useState(fades);
+  return <div className={`${fade ? 'motion-fade-in ' : ''}flex flex-col gap-5`}>{children}</div>;
 }
 
 /** What the list's place shows but the bars: the note or the rows. */
@@ -182,19 +188,16 @@ const Alone: DrawsBeside = ({ children }) => children({ tab: null, action: null 
 /** What the two tabs take. */
 interface PageTabsProps {
   readonly other: OtherTab;
-  /** What holds the focus that a tab takes with it, as the two go where the person may not see the other any more (UI-10). */
-  readonly focus: LostFocus;
   /** What the tab of the members shows. */
   readonly children: ReactNode;
 }
 
 /** The tab of the members, which is chosen as the page shows, and the other, each over what it shows. */
-function PageTabs({ other, focus, children }: PageTabsProps) {
-  const list = useLosesFocus<HTMLDivElement>(focus);
+function PageTabs({ other, children }: PageTabsProps) {
   return (
     <Tabs variant="secondary" defaultSelectedKey="members" className="gap-5">
       <Tabs.ListContainer>
-        <Tabs.List ref={list} aria-label={say.members}>
+        <Tabs.List aria-label={say.members}>
           <Tabs.Tab id="members" className="w-auto">
             {say.members}
             <Tabs.Indicator />
@@ -219,6 +222,15 @@ function PageTabs({ other, focus, children }: PageTabsProps) {
   );
 }
 
+/** What the page shows under its title, with the tabs or without, which draws it anew as they come or go: `focus` then takes the focus that a control of it held (UI-10). */
+function UnderTitle({ focus, children }: { readonly focus: LostFocus; readonly children: ReactNode }) {
+  return (
+    <div ref={useLosesFocus<HTMLDivElement>(focus)} className="contents">
+      {children}
+    </div>
+  );
+}
+
 /** What the page Members takes: the workspace whose members it shows, the ID of the person who reads it, and what draws it with what another area shows there. */
 interface MembersProps {
   readonly workspace: BesideProps['workspace'];
@@ -240,7 +252,7 @@ function Members({ workspace, you, draws: Draws }: MembersProps) {
   const field = useRef<HTMLInputElement>(null);
   const focus = useListFocus(field);
   const giveFocus = (): void => field.current?.focus();
-  const tabFocus = useLostFocus(giveFocus);
+  const underFocus = useLostFocus(giveFocus);
   const searchFor = (next: string): void => {
     setWords(next);
     list.search(next);
@@ -259,11 +271,13 @@ function Members({ workspace, you, draws: Draws }: MembersProps) {
   if (!hasShown && shown.kind !== 'bars') {
     setHasShown(true);
   }
+  const [fades, setFades] = useState(true);
+  useEffect(() => setFades(shown.kind === 'bars'), [shown.kind]);
   const content =
     shown.kind === 'bars' ? (
       <LoadingBars />
     ) : (
-      <div className="motion-fade-in flex flex-col gap-5">
+      <OnceRead fades={fades}>
         <div className="flex flex-wrap items-center gap-3">
           <SearchField
             aria-label={say.searchMembers}
@@ -289,7 +303,7 @@ function Members({ workspace, you, draws: Draws }: MembersProps) {
           clearFilter={cleared(() => filterBy(null))}
           focus={focus}
         />
-      </div>
+      </OnceRead>
     );
   return (
     <Draws workspace={workspace} giveFocus={giveFocus}>
@@ -297,14 +311,17 @@ function Members({ workspace, you, draws: Draws }: MembersProps) {
         <>
           <header className="flex min-h-9 items-center justify-between gap-4">
             <h1 className="type-title m-0">{say.members}</h1>
-            {hasShown && action !== null ? <span className="motion-fade-in flex">{action}</span> : null}
+            {/* Fades in with the page's content, and not where the permission comes later. */}
+            {hasShown ? <span className="motion-fade-in flex">{action}</span> : null}
           </header>
           {tab === null || !hasShown ? (
-            content
-          ) : (
-            <PageTabs other={tab} focus={tabFocus}>
+            <UnderTitle key="alone" focus={underFocus}>
               {content}
-            </PageTabs>
+            </UnderTitle>
+          ) : (
+            <UnderTitle key="tabs" focus={underFocus}>
+              <PageTabs other={tab}>{content}</PageTabs>
+            </UnderTitle>
           )}
         </>
       )}

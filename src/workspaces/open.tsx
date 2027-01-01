@@ -1,7 +1,7 @@
 // The workspace that is open, which the area reads as the window's frame is drawn, and holds while
 // the window's frame is drawn (ARCH-13): the one that the device keeps, or else the first of the person's
 // workspaces, `GET /v1/workspaces`, or none (WORKSPACES-001), or the one that the switcher opened
-// since (WORKSPACES-005), each of which the device keeps (WORKSPACES-011), and which the area reads
+// since (WORKSPACES-005), or that the person created or joined (WORKSPACES-048, WORKSPACES-057), each of which the device keeps (WORKSPACES-011), and which the area reads
 // again where a frame says that it changed (WORKSPACES-012), and in whose place the next opens
 // where it went (WORKSPACES-015), or where the person left or deleted it. Its reads are `Reads`, of
 // `reads.ts`.
@@ -72,7 +72,8 @@ export function readWorkspaceAgain(workspace: string): Promise<boolean> {
  * the one of them that the device keeps, or else the first, which the person joined last, as the
  * workspace that is open, or that the person is in none where it answers none, or that it failed,
  * for what it draws, `children`, until it reads again (WORKSPACES-001), and holds the workspace that
- * the switcher opens in the open one's place (WORKSPACES-005). It reads the open workspace again
+ * the switcher opens, or that the person created or joined, in the open one's place (WORKSPACES-005,
+ * WORKSPACES-048, WORKSPACES-057). It reads the open workspace again
  * where a frame says that it changed (WORKSPACES-012, WORKSPACES-013), the next where it went
  * (WORKSPACES-015, WORKSPACES-016), and the person's workspaces where they are in none and a frame
  * asks for them (WORKSPACES-017).

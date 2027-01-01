@@ -29,6 +29,7 @@ import {
   rowOf,
   rowsShown,
   SEND_AGAIN,
+  tab,
   tabDrawn,
   ZOE,
 } from '../../tests/window/invitations';
@@ -107,11 +108,15 @@ test('invitations_014_each_action_shows_only_with_its_permission', async () => {
 
 test('invitations_015_a_choice_of_another_role_reads_the_invitation_and_changes_that_version_and_the_row_shows_the_answer', async () => {
   const shell = await invitationsOf([ZOE, INVITEE]);
-  shell.replies(INVITATION, invitationRead(ZOE, {}, 7));
+  shell.replies(INVITATION, { kind: 'waits' });
   shell.replies(CHANGE, { kind: 'waits' });
 
   await choosesIn(roleButtonOf(ZOE), 'Admin');
 
+  expect(shell.requestsOf(INVITATION)).toHaveLength(1);
+  expectWorking(roleButtonOf(ZOE) as HTMLElement, true);
+  expectDisabled(actionsButtonOf(ZOE) as HTMLElement, true);
+  await act(async () => shell.answerWaiting(INVITATION, invitationRead(ZOE, {}, 7)));
   await waitFor(() =>
     expect(shell.requestsOf(CHANGE)).toEqual([
       askedOf(CHANGE, ZOE, { body: { role: 'admin' }, if_match: '"7"' }),
@@ -314,7 +319,7 @@ async function expectCancelledBy(answer: typeof NOTHING | typeof NO_SUCH): Promi
 
   expect(toastOf('Invitation cancelled')).toBeDefined();
   expect(rowOf(ZOE).className).toContain('motion-row-out');
-  expect(actionsButtonOf(ZOE)).toBeNull();
+  expect([roleButtonOf(ZOE), actionsButtonOf(ZOE)]).toEqual([null, null]);
   moveClock(1_000);
   expect(emailsNow()).toEqual(['invitee@example.com']);
   expect(document.activeElement).toBe(field());
@@ -382,6 +387,20 @@ test('invitations_011_the_focus_of_a_menus_button_goes_to_the_search_field_as_th
   await waitFor(() => expect(document.activeElement).toBe(field()));
 });
 
+test('invitations_011_the_focus_of_a_menus_button_goes_to_a_cell_of_the_table_where_a_row_is_left', async () => {
+  const shell = await invitationsOf([ZOE, INVITEE]);
+  act(() => actionsButtonOf(ZOE)?.focus());
+  vi.useFakeTimers();
+
+  await sends(shell, invitationFrame('invitation.cancelled', ZOE));
+  moveClock(400);
+  // And whatever comes once the row has gone.
+  moveClock(1_000);
+
+  expect(emailsNow()).toEqual(['invitee@example.com']);
+  expect(rowOf(INVITEE).contains(document.activeElement)).toBe(true);
+});
+
 test('invitations_011_a_menu_that_is_open_as_its_row_goes_gives_the_search_field_the_focus', async () => {
   const shell = await invitationsOf([ZOE, INVITEE]);
   reduceMotion();
@@ -392,4 +411,51 @@ test('invitations_011_a_menu_that_is_open_as_its_row_goes_gives_the_search_field
 
   await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
   await waitFor(() => expect(document.activeElement).toBe(field()));
+});
+
+test('invitations_018_the_confirmation_goes_where_the_invitation_comes_to_offer_a_role_that_isnt_below_the_persons', async () => {
+  const shell = await tabDrawn({ role: 'admin' }, pageOf(null, ZOE));
+  await rowsShown(1);
+  await choosesIn(actionsButtonOf(ZOE), 'Cancel invitation');
+  await screen.findByRole('alertdialog');
+  shell.replies(INVITATION, invitationRead(ZOE, { role: 'admin' }));
+
+  await sends(shell, invitationFrame('invitation.updated', ZOE));
+
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  expect(actionsButtonOf(ZOE)).toBeNull();
+  await waitFor(() => expect(document.activeElement).toBe(field()));
+});
+
+test('invitations_016_what_was_asked_of_an_invitation_shows_as_under_way_where_the_tab_is_chosen_again', async () => {
+  const shell = await invitationsOf([ZOE, INVITEE]);
+  shell.replies(SEND_AGAIN, { kind: 'waits' });
+  shell.replies(INVITATION, { kind: 'waits' });
+  await choosesIn(actionsButtonOf(ZOE), 'Send again');
+  await choosesIn(roleButtonOf(INVITEE), 'Member');
+  await toTheMembers();
+
+  await userEvent.click(tab());
+  await rowsShown(2);
+
+  expectWorking(actionsButtonOf(ZOE) as HTMLElement, true);
+  expectDisabled(roleButtonOf(ZOE) as HTMLElement, true);
+  expectWorking(roleButtonOf(INVITEE) as HTMLElement, true);
+  expectDisabled(actionsButtonOf(INVITEE) as HTMLElement, true);
+  await act(async () => shell.answerWaiting(SEND_AGAIN, invitationRead(ZOE)));
+  expectWorking(actionsButtonOf(ZOE) as HTMLElement, false);
+});
+
+test('invitations_018_the_confirmation_stays_where_the_row_goes_by_a_frame_and_cancels_as_the_person_asked', async () => {
+  const shell = await invitationsOf([ZOE, INVITEE]);
+  reduceMotion();
+  await choosesIn(actionsButtonOf(ZOE), 'Cancel invitation');
+  await screen.findByRole('alertdialog');
+  await sends(shell, invitationFrame('invitation.cancelled', ZOE));
+  shell.replies(CANCEL, NO_SUCH);
+
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel invitation' }));
+
+  await waitFor(() => expect(toastOf('Invitation cancelled')).toBeDefined());
+  expect(emailsNow()).toEqual(['invitee@example.com']);
 });

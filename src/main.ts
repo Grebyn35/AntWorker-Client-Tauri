@@ -7,7 +7,7 @@ import { createElement, type ReactNode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { followRegion, WindowLocale } from './components';
 import type { Profile } from './contract';
-import { Bell, BesideMembers, OnNoWorkspace } from './invitations';
+import { Bell, BesideMembers, HeldInvitations, OnNoWorkspace } from './invitations';
 import { useMembersPage } from './members';
 import { type Page, type Pages, showChosen, WindowFrame } from './navigation';
 import { ChangeEmail, HeldAccount, useAccountRead, useProfilePage } from './profile';
@@ -150,13 +150,17 @@ function WindowFrameOnceRead({ learn }: { readonly learn: (address: string) => v
   const signOut = useSignOut();
   const drawn =
     account.state === 'read' && workspace.state === 'read'
-      ? createElement(Drawn, {
-          account: account.account,
-          open: workspace.open,
-          went: workspace.went,
-          choose: workspace.choose,
-          signOut,
-        })
+      ? createElement(
+          HeldInvitations,
+          null,
+          createElement(Drawn, {
+            account: account.account,
+            open: workspace.open,
+            went: workspace.went,
+            choose: workspace.choose,
+            signOut,
+          }),
+        )
       : null;
   return createElement(Waits, { reads: [account, workspace] }, drawn);
 }

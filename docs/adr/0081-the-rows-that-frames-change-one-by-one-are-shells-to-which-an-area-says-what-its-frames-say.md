@@ -24,13 +24,13 @@ The other designs:
 
 - **Each area holds a copy.** A defect of the one would be there to find in the other, in an order of events that took two reviews and a model to see.
 - **The area gives `shell` the names of its frames, with what reads one,** as `file_list` takes its two. A frame of `members` changes two members at once, and another gives a role that decides whether the member is read, so the names would need a language of their own.
-- **All four lists on one code.** It would take three cases that one list has alone, and a file's list and a session's gain nothing from the numbers.
+- **Every list whose rows come and go on one code,** those of `file_list` and `security` too. It would take cases that one list has alone, and a file's list and a session's gain nothing from the numbers.
 
 ## Consequences
 
 - The behaviors of the rows are `shell`'s, SHELL-154 to SHELL-159, which the specs of `members` and `invitations` cite. The tests of `members` prove most parts of them, through its list.
 - The model in random orders is run over one piece of code, for each list that stands on it.
-- A product's own list whose rows change gives `useLiveList` its operations and its frames, and settles nothing itself.
+- A product's own list whose rows change gives `useLiveList` its operations, says what each of its frames says of an item, and settles nothing itself.
 
 ## Status
 

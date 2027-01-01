@@ -17,7 +17,8 @@ import {
   useLostFocus,
 } from '../shell';
 import { Tile } from '../workspaces';
-import type { Answer, Received } from './received';
+import type { Answer } from './answers';
+import type { Received } from './received';
 import { useUntil } from './until';
 import { say } from './words';
 
@@ -170,6 +171,9 @@ function Bars() {
   ));
 }
 
+/** Whether No workspace shows nothing of `received`, since none waits: not while a search of it is under way, whose field stays. */
+export const showsNone = ({ isNone, list }: Received): boolean => isNone && !list.searching;
+
 /** What the list takes. */
 interface ReceivedListProps {
   readonly received: Received;
@@ -186,21 +190,16 @@ interface ReceivedListProps {
  * list's first control as it first shows.
  */
 export function ReceivedList({ received, place, giveFocus }: ReceivedListProps) {
-  const { list } = received;
+  const { list, isNone } = received;
   const { shown } = list;
-  const isNone =
-    shown.kind === 'rows' &&
-    shown.rows.length === 0 &&
-    shown.next_cursor === null &&
-    shown.asks.search === '';
   const [hasSearch, setHasSearch] = useState(false);
   const [words, setWords] = useState('');
   const field = useRef<HTMLInputElement>(null);
   const holder = useRef<HTMLDivElement>(null);
-  /** Gives focus to the list's first control, the search field or the first row's `Accept`, once it shows one. */
+  /** Gives focus to the list's first control that takes it, the search field or the first button of the rows, once it shows one. */
   const giveOn = (): void => {
     if (shown.kind !== 'bars') {
-      const first = field.current ?? holder.current?.querySelector<HTMLElement>('li button');
+      const first = field.current ?? holder.current?.querySelector<HTMLElement>('li button:not(:disabled)');
       if (first) {
         first.focus();
       } else {
@@ -208,8 +207,11 @@ export function ReceivedList({ received, place, giveFocus }: ReceivedListProps) 
       }
     }
   };
-  const focus = useListFocus(giveOn, isNone);
-  const rowFocus = useLostFocus(giveOn, isNone);
+  // Where the list shows no control, as where its one row is void, the focus that one held stays where it is.
+  const hasNoControl =
+    shown.kind === 'rows' && !hasSearch && shown.rows.every((row) => received.answerOf(row) === 'void');
+  const focus = useListFocus(giveOn, hasNoControl);
+  const rowFocus = useLostFocus(giveOn, hasNoControl);
   const opened = useRef(place === 'popover');
   useLayoutEffect(() => {
     if (opened.current && shown.kind !== 'bars') {
@@ -271,11 +273,12 @@ export function ReceivedList({ received, place, giveFocus }: ReceivedListProps) 
       </ul>
     );
   }
+  if (place === 'page' && showsNone(received)) {
+    return null;
+  }
   return (
     <div ref={holder} className="flex w-full flex-col gap-1 text-left">
-      {place === 'page' && !isNone ? (
-        <h2 className="type-table m-0 mt-1 text-ink-2">{say.invitations}</h2>
-      ) : null}
+      {place === 'page' ? <h2 className="type-table m-0 mt-1 text-ink-2">{say.invitations}</h2> : null}
       {hasSearch && shown.kind !== 'bars' ? (
         <div className="flex flex-col gap-1">
           <SearchField aria-label={say.searchReceived} value={words} onChange={searchFor}>

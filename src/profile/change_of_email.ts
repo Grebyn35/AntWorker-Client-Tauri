@@ -97,9 +97,14 @@ interface Request {
   readonly shows: (failure: SendFailure) => boolean;
 }
 
-/** The requests of the dialog that `isOpen`, one at a time, and what became of the last. */
+/** The requests of the dialog that `isOpen`, one at a time, and what became of the last, with what closes the dialog, but not one that opened since it went with the feature. */
 function useRequests(isOpen: boolean, onClose: () => void) {
   const drawn = useDrawn(isOpen);
+  const close = (): void => {
+    if (drawn.current) {
+      onClose();
+    }
+  };
   const [working, setWorking] = useState<Working>(null);
   const [failed, setFailed] = useState<Failed | null>(null);
   const sends = ({ as, title, send, shows }: Request): void => {
@@ -111,7 +116,7 @@ function useRequests(isOpen: boolean, onClose: () => void) {
         setWorking(null);
         if ('code' in failure && failure.code === 'request.feature_disabled') {
           // The dialog goes with the feature, so a toast says it (UI-04, UI-05).
-          onClose();
+          close();
           toastFailure(title, failure);
         } else if (failure.kind === 'no_answer' || !drawn.current) {
           toastFailure(title, failure);
@@ -121,7 +126,7 @@ function useRequests(isOpen: boolean, onClose: () => void) {
       },
     );
   };
-  return { working, failed, sends, forget: () => setFailed(null) };
+  return { working, failed, sends, close, forget: () => setFailed(null) };
 }
 
 /** What the dialog takes. */
@@ -135,7 +140,7 @@ interface Takes {
 export function useChange({ isOpen, onClose, onChanged }: Takes): Change {
   const holdSession = useHoldSession();
   const untilSessionEnds = useUntilSessionEnds();
-  const { working, failed, sends, forget } = useRequests(isOpen, onClose);
+  const { working, failed, sends, close, forget } = useRequests(isOpen, onClose);
   const [step, setStep] = useState<Step>('address');
   const [sentTo, setSentTo] = useState('');
   const address = useField();
@@ -178,7 +183,7 @@ export function useChange({ isOpen, onClose, onChanged }: Takes): Change {
     const answer = await sendRequest({ operation: 'POST /v1/users/me/email/change/confirm', body });
     // The toast names the address, so it goes with the session that the change was of (ARCH-13).
     untilSessionEnds(toastDone(say.emailChanged, say.nowSignInWith(sentTo)));
-    onClose();
+    close();
     onChanged?.(sentTo);
     holdSession(answer.body);
   };

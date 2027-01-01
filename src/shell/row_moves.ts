@@ -54,16 +54,21 @@ export class RowMoves {
   goes(id: string, gone: () => void): void {
     if (reducesMotion()) {
       gone();
-    } else if (this.moves.get(id)?.move !== 'out') {
+    } else if (!this.isGoing(id)) {
       this.move(id, 'out', gone);
     }
   }
 
   /** Ends the move of the row `id` where it goes, since it is to stay: one that comes moves on. */
   stays(id: string): void {
-    if (this.moves.get(id)?.move === 'out') {
+    if (this.isGoing(id)) {
       this.still(id);
     }
+  }
+
+  /** Whether the row `id` goes, and will be gone once it has faded. */
+  isGoing(id: string): boolean {
+    return this.moves.get(id)?.move === 'out';
   }
 
   /** Ends the wait of each row that moves, as the list goes. */

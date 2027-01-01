@@ -13,10 +13,10 @@ import {
   send,
   toastDone,
   toastFailure,
-  useChanges,
   useGivesFocusOn,
 } from '../shell';
 import { useMaySend, useRolesBelow } from '../workspaces';
+import { useHeldInvitations } from './held';
 import { type Asks, INVITATION, named } from './live';
 import { say } from './words';
 
@@ -60,9 +60,9 @@ const pathOf = (workspace: string, { id }: Invitation) => ({ workspace_id: works
 const role = (id: string): string => `role ${id}`;
 const sent = (id: string): string => `sent ${id}`;
 
-/** What gives an invitation another role, and what sends it again, with what of them is under way. */
+/** What gives an invitation another role, and what sends it again, with what of them is under way, also since before the tab showed. */
 function useChangesOfRows({ workspace, live, countAgain }: Does) {
-  const { changing, change } = useChanges();
+  const { changing, change } = useHeldInvitations().changes;
   /** Says that what the person asked of `invitation` failed, as `title` names it, whose row goes where it has gone (UI-06). */
   const failed = (invitation: Invitation, title: string, failure: SendFailure): void => {
     if (refusedAs(failure, 'invitations.not_found')) {
@@ -116,13 +116,15 @@ function useCancelling(
   mayCancel: (invitation: Invitation) => boolean,
 ) {
   const [asked, setAsked] = useState<Asked | null>(null);
+  /** `invitation`, as its row shows it now, or as it was as the person was asked, where its row has gone. */
+  const nowOf = (invitation: Invitation): Invitation => live.rowOf(invitation.id) ?? invitation;
   // The invitations, by their ID, that the person cancelled, whose rows go: none comes back.
   const [cancelled, setCancelled] = useState<ReadonlySet<string>>(new Set());
   const opener = useRef<Element>(null);
   useGivesFocusOn(asked?.open === true, opener, giveFocus);
   const close = (): void => setAsked((asked) => asked && { ...asked, open: false });
-  if (asked?.open === true && !mayCancel(asked.invitation)) {
-    // The confirmation goes with the permission, and doesn't come back with it.
+  if (asked?.open === true && !mayCancel(nowOf(asked.invitation))) {
+    // The confirmation goes with the permission, or as the invitation comes to offer a role that isn't below theirs, and doesn't come back with either.
     close();
   }
   const cancels = async (invitation: Invitation): Promise<() => void> => {

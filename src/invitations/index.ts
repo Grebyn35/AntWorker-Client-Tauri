@@ -6,4 +6,5 @@
 
 export { Bell } from './bell';
 export { BesideMembers } from './beside_members';
+export { HeldInvitations } from './held';
 export { OnNoWorkspace } from './on_no_workspace';

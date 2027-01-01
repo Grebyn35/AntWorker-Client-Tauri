@@ -8,10 +8,13 @@ import { expectDisabled, expectWorking } from '../../tests/window/controls';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   ACCEPT,
+  ACCEPTED,
   answerButton,
+  answering,
   bell,
   bellDrawnFor,
   DECLINE,
+  EXPIRED,
   HOLDINGS,
   invitationFrame,
   joinedHere,
@@ -21,6 +24,7 @@ import {
   pageOf,
   popover,
   popoverOf,
+  presses,
   RECEIVED,
   TO_NORTHWIND,
   workspacesNow,
@@ -34,20 +38,6 @@ import { expectToastOf } from '../../tests/window/toasts';
 import { workspaceRead } from '../../tests/window/window_frame_reads';
 import { BY_ID } from '../../tests/window/workspace_again';
 import { NORTHWIND } from '../../tests/window/workspaces';
-
-/** The answer of 200 to an acceptance of the invitation to Northwind. */
-const ACCEPTED = {
-  kind: 'success',
-  status: 200,
-  body: { workspace_id: NORTHWIND.id, role: 'admin' },
-} as const;
-
-/** The answer that says that an invitation ran out. */
-const EXPIRED = { kind: 'refusal', status: 422, code: 'invitations.expired' } as const;
-
-/** Presses `name` in the row of the invitation to Northwind. */
-const presses = (name: 'Accept' | 'Decline'): Promise<void> =>
-  userEvent.click(answerButton(name, 'Northwind'));
 
 /** The name of the workspace that is open. */
 const open = (): string | null => screen.getByRole('heading', { level: 1, hidden: true }).textContent;
@@ -93,10 +83,8 @@ test('invitations_028_who_is_a_member_already_has_the_workspace_opened_too', asy
 });
 
 test('invitations_028_an_acceptance_that_is_under_way_goes_on_as_the_popover_closes_and_shows_where_it_opens_again', async () => {
-  const shell = await popoverOf([TO_NORTHWIND]);
-  shell.replies(ACCEPT, { kind: 'waits' });
+  const shell = await answering('Accept');
   shell.replies(BY_ID, workspaceRead(NORTHWIND));
-  await presses('Accept');
   await userEvent.keyboard('{Escape}');
   await waitFor(() => expect(popover()).toBeNull());
 
@@ -118,7 +106,11 @@ test('invitations_028_where_the_workspace_couldnt_be_read_a_toast_says_so_and_th
 
   await act(async () => shell.answerWaiting(BY_ID, INTERNAL_ERROR));
 
-  expect(toastOf("Couldn't open the workspace")).toBeDefined();
+  // The person did join it, so the toast doesn't say that nothing was changed.
+  const toast = toastOf("Couldn't open the workspace");
+  expect(
+    within(toast).getByText("You've joined Northwind. Open it from the workspace switcher."),
+  ).toBeDefined();
   expectWorking(answerButton('Accept', 'Northwind'), true);
   moveClock(400);
   expect([workspacesNow(), open()]).toEqual([['Acme Holdings'], 'Acme']);
@@ -143,8 +135,10 @@ test('invitations_029_one_that_no_longer_holds_says_so_in_its_row_until_the_popo
     await waitFor(() => expect(document.activeElement).toBe(answerButton('Accept', 'Acme Holdings')));
     // Counted again, since one fewer waits.
     expect(shell.requestsOf(RECEIVED)).toHaveLength(reads + 1);
-    await sends(shell, invitationFrame('invitation.withdrawn', TO_NORTHWIND));
-    expect(workspacesNow()).toEqual(['Northwind', 'Acme Holdings']);
+    for (const event of ['invitation.withdrawn', 'invitation.turned_down'] as const) {
+      await sends(shell, invitationFrame(event, TO_NORTHWIND));
+      expect(workspacesNow()).toEqual(['Northwind', 'Acme Holdings']);
+    }
     shell.replies(RECEIVED, pageOf(null, HOLDINGS));
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(popover()).toBeNull());
@@ -156,10 +150,7 @@ test('invitations_029_one_that_no_longer_holds_says_so_in_its_row_until_the_popo
 });
 
 test('invitations_029_one_that_is_withdrawn_while_it_is_accepted_stays_until_its_row_says_so', async () => {
-  const shell = await popoverOf([TO_NORTHWIND]);
-  reduceMotion();
-  shell.replies(ACCEPT, { kind: 'waits' });
-  await presses('Accept');
+  const shell = await answering('Accept');
 
   await sends(shell, invitationFrame('invitation.withdrawn', TO_NORTHWIND));
   expectWorking(answerButton('Accept', 'Northwind'), true);
@@ -174,6 +165,7 @@ test('invitations_029_one_that_was_sent_again_holds_again_and_no_other', async (
   await presses('Accept');
   await userEvent.click(answerButton('Accept', 'Acme Holdings'));
   await waitFor(() => expect(screen.getAllByText('This invitation is no longer valid.')).toHaveLength(2));
+  shell.replies(RECEIVED, { kind: 'waits' });
 
   await sends(shell, invitationFrame('invitation.received', TO_NORTHWIND));
 
@@ -184,9 +176,7 @@ test('invitations_029_one_that_was_sent_again_holds_again_and_no_other', async (
 });
 
 test('invitations_029_where_the_popover_has_closed_a_toast_says_that_it_no_longer_holds', async () => {
-  const shell = await popoverOf([TO_NORTHWIND]);
-  shell.replies(ACCEPT, { kind: 'waits' });
-  await presses('Accept');
+  const shell = await answering('Accept');
   await userEvent.keyboard('{Escape}');
   await waitFor(() => expect(popover()).toBeNull());
 
@@ -272,10 +262,8 @@ test('invitations_030_decline_asks_nothing_more_and_its_row_goes_with_focus_on_t
 });
 
 test('invitations_030_one_that_was_gone_already_is_declined_as_the_person_asked_and_the_popover_takes_the_last_ones_focus', async () => {
-  const shell = await popoverOf([TO_NORTHWIND]);
+  const shell = await answering('Decline');
   reduceMotion();
-  shell.replies(DECLINE, { kind: 'waits' });
-  await presses('Decline');
   vi.useFakeTimers();
 
   await act(async () => shell.answerWaiting(DECLINE, NO_SUCH));

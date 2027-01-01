@@ -19,6 +19,7 @@ import {
   invitationRead,
   invitationsOf,
   pageOf,
+  roleButtonOf,
   rowOf,
   rowsShown,
   SAM,
@@ -134,12 +135,17 @@ test('invitations_006_a_row_has_one_clock_until_its_end_has_passed_and_none_afte
   expect(await shows(inDays(-2))).toBe(ended);
 });
 
-test('invitations_006_one_whose_end_has_passed_says_expired_and_can_still_be_sent_again', async () => {
+test('invitations_006_one_whose_end_has_passed_says_expired_and_can_still_be_given_a_role_sent_again_and_cancelled', async () => {
   await invitationsOf([{ ...ZOE, expires_at: inDays(-1) }, INVITEE]);
 
   expect(wordsIn('Invitations').map((row) => row[3])).toEqual(['Expired', 'in 2 days']);
+  await userEvent.click(roleButtonOf(ZOE) as HTMLElement);
+  expect(await screen.findByRole('menuitemradio', { name: 'Admin' })).toBeDefined();
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
   await userEvent.click(actionsButtonOf(ZOE) as HTMLElement);
   expect(await screen.findByRole('menuitem', { name: 'Send again' })).toBeDefined();
+  expect(screen.getByRole('menuitem', { name: 'Cancel invitation' })).toBeDefined();
 });
 
 test('invitations_007_while_the_first_page_is_read_bars_stand_in_the_tab_and_nothing_in_it_can_be_pressed', async () => {
@@ -148,6 +154,10 @@ test('invitations_007_while_the_first_page_is_read_bars_stand_in_the_tab_and_not
   const grid = screen.getByRole('grid', { name: 'Invitations, loading' });
   expect(within(grid).getAllByText('Loading')).toHaveLength(3);
   expectStillBars(screen.getByRole('tabpanel'));
+  // Over the table, one bar in the place of the search field.
+  const bars = [...screen.getByRole('tabpanel').querySelectorAll('.skeleton')];
+  expect(bars.filter((bar) => !grid.contains(bar))).toHaveLength(1);
+  expectInOrder(bars[0] as Element, grid);
   expect(within(screen.getByRole('tabpanel')).queryByRole('button')).toBeNull();
   expect(screen.queryByRole('searchbox')).toBeNull();
 
@@ -184,7 +194,9 @@ test('invitations_007_the_focus_of_try_again_goes_to_the_one_that_shows_again_an
 test('invitations_008_load_more_adds_the_next_page_and_focus_goes_to_its_first_row', async () => {
   const shell = await tabDrawn({}, pageOf(SECOND, ZOE), pageOf(null, INVITEE, SAM));
   await emailsShown(1);
-  act(() => screen.getByRole('button', { name: 'Load more' }).focus());
+  const more = screen.getByRole('button', { name: 'Load more' });
+  expectInOrder(rowOf(ZOE), more);
+  act(() => more.focus());
 
   await userEvent.keyboard('{Enter}');
 
@@ -192,6 +204,15 @@ test('invitations_008_load_more_adds_the_next_page_and_focus_goes_to_its_first_r
   expect(shell.requestsOf(INVITATIONS).at(-1)).toEqual(pageAsked({ cursor: SECOND }));
   await waitFor(() => expect(document.activeElement).toBe(rowOf(INVITEE)));
   expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+});
+
+test('invitations_008_the_next_page_of_a_search_is_read_with_it', async () => {
+  const shell = await invitationsOf([ZOE], pageOf(SECOND, ZOE), pageOf(null, INVITEE));
+  await searchFor('example');
+  await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+
+  await emailsShown(2);
+  expect(shell.requestsOf(INVITATIONS).at(-1)).toEqual(pageAsked({ search: 'example', cursor: SECOND }));
 });
 
 test('invitations_008_searching_stands_beside_the_field_while_the_search_is_read', async () => {
@@ -240,7 +261,11 @@ test('invitations_009_where_none_waits_the_tab_says_what_will_show_there_and_off
   await tabDrawn({}, pageOf(null));
 
   const title = await screen.findByText('No invitations waiting');
-  expectRightUnder(screen.getByText('People you invite show here until they answer.'), title);
+  const line = screen.getByText('People you invite show here until they answer.');
+  expectRightUnder(line, title);
+  // Heard as they show, as one status.
+  const heard = title.closest('[role="status"]');
+  expect([heard !== null, heard?.contains(line)]).toEqual([true, true]);
   const buttons = screen.getAllByRole('button', { name: 'Invite people' });
   expect(buttons).toHaveLength(2);
 

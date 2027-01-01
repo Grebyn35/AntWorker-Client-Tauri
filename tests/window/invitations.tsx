@@ -15,9 +15,10 @@ import type {
   Role,
   WorkspaceItem,
 } from '../../src/contract';
-import { Bell, BesideMembers, OnNoWorkspace } from '../../src/invitations';
+import { Bell, BesideMembers, HeldInvitations, OnNoWorkspace } from '../../src/invitations';
 import { useMembersPage } from '../../src/members';
 import { Toasts } from '../../src/shell';
+import { useCapabilities } from '../../src/startup';
 import { HeldWorkspace, NoWorkspace, useOpenWorkspace, WorkspaceControl } from '../../src/workspaces';
 import { changeTheSearch } from './list';
 import { ADAM, MEMBER, memberRead, OLIVIA } from './members';
@@ -65,7 +66,7 @@ export const acmeAs = (role: Role): WorkspaceItem => ({
 /** The time `days` days from the one that the clock of the test shows, as the API writes one. */
 export const inDays = (days: number): string => new Date(Date.now() + days * 86_400_000).toISOString();
 
-/** The invitation to Zoe, as a member, by Adam, which ends in six days, less an hour. */
+/** The invitation to Zoe, as a member, by Adam, which ends in a little less than six days. */
 export const ZOE: Invitation = {
   id: '3f2e1d0c-5b4a-4938-8271-6f5e4d3c2b1a',
   workspace_id: ACME.id,
@@ -149,7 +150,7 @@ export const joinedFrame = (session = '9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a'): F
 /** The frame that says that the person joined by what they accepted on this device. */
 export const joinedHere = (): Frame => joinedFrame(aSession.id);
 
-/** The invitation of the person's own to Acme Holdings, as a member, by Adam, which ends in six days, less an hour. */
+/** The invitation of the person's own to Acme Holdings, as a member, by Adam, which ends in a little less than six days. */
 export const HOLDINGS: ReceivedInvitation = {
   id: '5a4b3c2d-6e7f-4809-9a1b-2c3d4e5f6071',
   workspace_id: '8d7c6b5a-4938-4271-8605-4f3e2d1c0b9a',
@@ -159,7 +160,7 @@ export const HOLDINGS: ReceivedInvitation = {
   inviter_name: 'Adam Admin',
 };
 
-/** The invitation of the person's own to Northwind, as an admin, by Mia, which ends in two days, less an hour. */
+/** The invitation of the person's own to Northwind, as an admin, by Mia, which ends in a little less than two days. */
 export const TO_NORTHWIND: ReceivedInvitation = {
   ...HOLDINGS,
   id: '6b5c4d3e-7f80-491a-8b2c-3d4e5f607182',
@@ -188,7 +189,9 @@ export async function membersDrawn(of: OfThePage, ...replies: Reply[]): Promise<
     {
       usePage: () => useMembersPage(BesideMembers),
       list: MEMBERS,
+      around: HeldInvitations,
       prepare: (prepared) => {
+        prepared.replies(RECEIVED, pageOf(null));
         prepared.replies(INVITATIONS, ...replies);
         prepared.replies(MEMBER, memberRead(ADAM), memberRead(OLIVIA));
       },
@@ -280,18 +283,30 @@ export async function inviting(): Promise<HTMLElement> {
   return screen.findByRole('dialog', { name: 'Invite someone to Acme' });
 }
 
+/** The bell, in what holds it, as the window's frame has it, so that what hides it while its popover is open is not its own. */
+const WithBell = () => (
+  <div>
+    <Bell />
+  </div>
+);
+
 /** What the window shows of the bell, and of the workspace that is open: its name, or `No workspace`. */
 function BellAndWorkspace() {
   const read = useOpenWorkspace();
   return (
     <>
-      <Bell />
+      <WithBell />
       <main>
         <h1>{read.state === 'read' ? (read.open?.name ?? 'No workspace') : read.state}</h1>
         <button type="button">Elsewhere</button>
       </main>
     </>
   );
+}
+
+/** Draws `children`, with what the area holds around them, once the workspace that opens is read, as the window's composition file does. */
+function OnceRead({ children }: { readonly children: ReactNode }) {
+  return useOpenWorkspace().state === 'read' ? <HeldInvitations>{children}</HeldInvitations> : null;
 }
 
 /** Draws `node` on `shell`, as the window's composition file draws what the window's frame holds, for the session `session`, in a deployment that offers `offered`, beside the region of the toasts, on a system whose settings are light and full motion. */
@@ -307,7 +322,9 @@ function drawnInStart(
     [read(offered)],
     [session],
     <>
-      <HeldWorkspace>{node}</HeldWorkspace>
+      <HeldWorkspace>
+        <OnceRead>{node}</OnceRead>
+      </HeldWorkspace>
       <Toasts />
     </>,
   );
@@ -327,8 +344,9 @@ export async function bellDrawnFor(session: typeof signedIn, ...replies: Reply[]
   return shell;
 }
 
-/** The bell, by its look: a screen reader doesn't reach it while its popover is open. */
-export const bell = (): HTMLElement => document.querySelector('.sidebar__action') as HTMLElement;
+/** The bell, also while a screen reader doesn't reach it, as while its popover is open. */
+export const bell = (): HTMLElement =>
+  screen.queryByRole('button', { name: /^Notifications/, hidden: true }) as HTMLElement;
 
 /** The bell's popover, or `null` while it is closed. */
 export const popover = (): HTMLElement | null => screen.queryByRole('dialog', { name: 'Notifications' });
@@ -353,10 +371,14 @@ export async function popoverOf(
   return shell;
 }
 
+/** The names of the workspaces that the tests' own invitations are to. */
+const INVITED_TO = [HOLDINGS.workspace_name, TO_NORTHWIND.workspace_name, 'Side Project'];
+
 /** The names of the workspaces whose rows show now, in their order, and none where no row does. */
-export function workspacesNow(): (string | null | undefined)[] {
+export function workspacesNow(): (string | undefined)[] {
   const list = screen.queryByRole('list', { name: 'Invitations' });
-  return [...(list?.children ?? [])].map((row) => row.querySelector('[id] > span')?.textContent);
+  const rows = list === null ? [] : within(list).queryAllByRole('listitem');
+  return rows.map((row) => INVITED_TO.find((name) => within(row).queryByText(name) !== null));
 }
 
 /** The button `name` of the row of the invitation to `workspace`. */
@@ -365,32 +387,69 @@ export function answerButton(name: 'Accept' | 'Decline', workspace: string): HTM
   return within(row as HTMLElement).getByRole('button', { name });
 }
 
-/** What the window shows of a person who is in no workspace, under the workspace's control, or the name of the one that is open. */
+/** What the window shows under the workspace's control: No workspace, or the name of the one that is open. */
 function NoWorkspaceOrOne() {
   const read = useOpenWorkspace();
+  const { features } = useCapabilities();
   if (read.state !== 'read') {
     return null;
   }
-  return read.open === null ? (
+  return (
     <>
-      <WorkspaceControl open={null} folded={false} onOpen={read.choose} />
-      <NoWorkspace
-        went={read.went}
-        onCreated={(workspace) => read.choose(workspace, false)}
-        withInvitations={OnNoWorkspace}
-      />
+      <WorkspaceControl open={read.open} folded={false} onOpen={read.choose} />
+      {features.invitations === true ? <WithBell /> : null}
+      {read.open === null ? (
+        <NoWorkspace
+          went={read.went}
+          onCreated={(workspace) => read.choose(workspace, false)}
+          withInvitations={OnNoWorkspace}
+        />
+      ) : (
+        <h1>{read.open.name}</h1>
+      )}
     </>
-  ) : (
-    <h1>{read.open.name}</h1>
   );
 }
 
-/** Draws No workspace of a deployment that offers `offered`, on a stand-in whose reads of the person's invitations give `replies`, in turn. */
-export async function noWorkspaceDrawn(offered: Capabilities, ...replies: Reply[]): Promise<StandInShell> {
+/**
+ * Draws No workspace, beside the bell, of a deployment that offers `offered`, on a stand-in whose reads of the
+ * person's invitations as it is drawn, the list's and then the count's, both give `first`, and those after them
+ * `replies`, in turn.
+ */
+export async function noWorkspaceDrawn(
+  offered: Capabilities,
+  first: Reply,
+  ...replies: Reply[]
+): Promise<StandInShell> {
   const shell = shellKeeping(workspacesRead());
-  shell.replies(RECEIVED, ...replies);
+  shell.replies(RECEIVED, first, first, ...replies);
   drawnInStart(shell, <NoWorkspaceOrOne />, offered);
   await screen.findByRole('heading', { name: "You're not in a workspace" });
   await act(async () => undefined);
+  return shell;
+}
+
+/** The answer of 200 to an acceptance of the invitation to Northwind. */
+export const ACCEPTED = {
+  kind: 'success',
+  status: 200,
+  body: { workspace_id: NORTHWIND.id, role: 'admin' },
+} as const;
+
+/** The answer that says that an invitation ran out. */
+export const EXPIRED = { kind: 'refusal', status: 422, code: 'invitations.expired' } as const;
+
+/** Presses `name` in the row of the invitation to Northwind. */
+export const presses = (name: 'Accept' | 'Decline'): Promise<void> =>
+  userEvent.click(answerButton(name, 'Northwind'));
+
+/** Draws the popover of the invitations to Northwind and `others`, and presses `name` in the first's row, as which each such request waits for its answer. */
+export async function answering(
+  name: 'Accept' | 'Decline',
+  ...others: ReceivedInvitation[]
+): Promise<StandInShell> {
+  const shell = await popoverOf([TO_NORTHWIND, ...others]);
+  shell.replies(name === 'Accept' ? ACCEPT : DECLINE, { kind: 'waits' });
+  await presses(name);
   return shell;
 }

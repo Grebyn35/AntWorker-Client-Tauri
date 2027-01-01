@@ -4,17 +4,19 @@ import { act } from 'react';
 import { expect, test, vi } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { moveClock } from '../../tests/window/clock';
-import { pressByKey } from '../../tests/window/controls';
+import { expectWorking, pressByKey } from '../../tests/window/controls';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   ACCEPT,
   answerButton,
+  bell,
   DECLINE,
   HOLDINGS,
   invitationFrame,
   NO_SUCH,
   NOTHING,
   noWorkspaceDrawn,
+  opensTheBell,
   pageOf,
   RECEIVED,
   TO_NORTHWIND,
@@ -23,6 +25,8 @@ import {
 } from '../../tests/window/invitations';
 import { changeTheSearch, SECOND } from '../../tests/window/list';
 import { expectInOrder, expectRightBeside, expectStillBars } from '../../tests/window/page';
+import type { StandInShell } from '../../tests/window/shell';
+import { capabilitiesReadAgain, read } from '../../tests/window/start';
 import { reduceMotion } from '../../tests/window/system';
 import { sends } from '../../tests/window/table';
 import { workspaceRead } from '../../tests/window/window_frame_reads';
@@ -32,6 +36,15 @@ import type { Capabilities } from '../contract';
 
 /** What a deployment offers that has invitations, and lets nobody create a workspace. */
 const NO_CREATION: Capabilities = { ...WITH_INVITATIONS, features: { email: true, invitations: true } };
+
+/** Draws the page with the invitation to Acme Holdings, and declines it, by a request whose answer waits. */
+async function decliningTheOne(): Promise<StandInShell> {
+  const shell = await noWorkspaceDrawn(WITH_INVITATIONS, pageOf(null, HOLDINGS));
+  await waitFor(() => expect(workspacesNow()).toHaveLength(1));
+  shell.replies(DECLINE, { kind: 'waits' });
+  await userEvent.click(answerButton('Decline', 'Acme Holdings'));
+  return shell;
+}
 
 /** The line under the page's title. */
 const line = (): string | null | undefined =>
@@ -81,7 +94,13 @@ test('invitations_032_where_none_waits_or_the_deployment_has_none_the_page_says_
 test('invitations_033_while_they_are_read_bars_stand_under_the_title_and_nothing_can_be_pressed', async () => {
   const shell = await noWorkspaceDrawn(WITH_INVITATIONS, { kind: 'waits' });
 
-  expectStillBars(screen.getByRole('heading', { level: 1 }).parentElement as Element);
+  const title = screen.getByRole('heading', { level: 1 });
+  expectStillBars(title.parentElement as Element);
+  expectInOrder(title, title.parentElement?.querySelector('.skeleton') as Element);
+  // And under that of the line, those of the invitations.
+  const invitations = screen.getByRole('heading', { level: 2, name: 'Invitations' });
+  expectInOrder(title, invitations);
+  expectStillBars(invitations.parentElement as Element);
   expect(screen.queryByRole('button', { name: 'Create workspace' })).toBeNull();
   expect(screen.queryByText('Create one to get started.')).toBeNull();
   await act(async () => shell.answerWaiting(RECEIVED, pageOf(null, HOLDINGS)));
@@ -120,13 +139,13 @@ test('invitations_032_accept_opens_the_workspace_and_one_that_no_longer_holds_sa
   await userEvent.click(answerButton('Accept', 'Northwind'));
 
   expect(await screen.findByRole('heading', { name: 'Northwind' })).toBeDefined();
+  // The button went with the page, and gave its focus to the workspace's control.
+  const control = screen.getByRole('button', { name: 'Northwind, switch workspace' });
+  await waitFor(() => expect(document.activeElement).toBe(control));
 });
 
 test('invitations_032_once_the_last_one_is_declined_the_page_says_its_own_again', async () => {
-  const shell = await noWorkspaceDrawn(WITH_INVITATIONS, pageOf(null, HOLDINGS));
-  await waitFor(() => expect(workspacesNow()).toHaveLength(1));
-  shell.replies(DECLINE, { kind: 'waits' });
-  await userEvent.click(answerButton('Decline', 'Acme Holdings'));
+  const shell = await decliningTheOne();
   vi.useFakeTimers();
 
   await act(async () => shell.answerWaiting(DECLINE, NOTHING));
@@ -171,7 +190,7 @@ test('invitations_032_one_that_comes_joins_the_page_and_more_than_a_page_has_a_s
   await waitFor(() => expect(workspacesNow()).toEqual(['Acme Holdings']));
 });
 
-test('invitations_032_where_the_last_page_adds_none_to_rows_that_have_gone_the_search_field_takes_the_focus', async () => {
+test('invitations_032_where_the_last_page_holds_none_either_nothing_of_them_is_left_and_the_control_takes_the_focus', async () => {
   const shell = await noWorkspaceDrawn(WITH_INVITATIONS, pageOf(SECOND, HOLDINGS));
   reduceMotion();
   shell.replies(RECEIVED, pageOf(SECOND, TO_NORTHWIND));
@@ -183,10 +202,74 @@ test('invitations_032_where_the_last_page_adds_none_to_rows_that_have_gone_the_s
     await sends(shell, invitationFrame('invitation.withdrawn', gone));
   }
   expect(workspacesNow()).toEqual([]);
+  // One may wait on the next page still.
+  expect(line()).toBe('Create one, or accept an invitation.');
   shell.replies(RECEIVED, pageOf(null));
 
   await loadsMore();
 
+  await waitFor(() => expect(line()).toBe('Create one to get started.'));
+  expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+  expect([screen.queryByRole('searchbox'), screen.queryByRole('button', { name: 'Load more' })]).toEqual([
+    null,
+    null,
+  ]);
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'No workspace' }));
+});
+
+test('invitations_032_while_a_search_is_typed_where_none_waits_its_field_stays', async () => {
+  const shell = await noWorkspaceDrawn(WITH_INVITATIONS, pageOf(SECOND, HOLDINGS), pageOf(null));
+  reduceMotion();
+  const field = await screen.findByRole('searchbox');
+  await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull());
-  expect(document.activeElement).toBe(screen.getByRole('searchbox'));
+  shell.replies(RECEIVED, { kind: 'waits' });
+  await userEvent.type(field, 'n');
+  const searched = { operation: RECEIVED, query: { limit: 50, search: 'n' } };
+  await waitFor(() => expect(shell.requestsOf(RECEIVED).at(-1)).toEqual(searched));
+
+  await sends(shell, invitationFrame('invitation.withdrawn', HOLDINGS));
+
+  expect(workspacesNow()).toEqual([]);
+  expect([screen.getByRole('searchbox'), document.activeElement]).toEqual([field, field]);
+});
+
+test('invitations_024_the_bell_counts_again_once_the_person_answered_one_on_no_workspace', async () => {
+  for (const [name, operation, answer] of [
+    ['Accept', ACCEPT, { kind: 'refusal', status: 422, code: 'invitations.expired' }],
+    ['Decline', DECLINE, NOTHING],
+  ] as const) {
+    const shell = await noWorkspaceDrawn(WITH_INVITATIONS, pageOf(null, HOLDINGS));
+    await waitFor(() => expect(bell().getAttribute('aria-label')).toBe('Notifications, 1 waiting'));
+    shell.replies(operation, answer);
+    shell.replies(RECEIVED, pageOf(null));
+
+    await userEvent.click(answerButton(name, 'Acme Holdings'));
+
+    await waitFor(() => expect(bell().getAttribute('aria-label')).toBe('Notifications'));
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('invitations_032_an_answer_that_is_under_way_on_the_page_shows_behind_the_bell_too', async () => {
+  await decliningTheOne();
+
+  await opensTheBell();
+
+  await waitFor(() => expectWorking(answerButton('Decline', 'Acme Holdings'), true));
+});
+
+test('invitations_032_where_the_deployment_has_invitations_no_more_the_focus_of_a_row_goes_to_the_control', async () => {
+  const shell = await noWorkspaceDrawn(WITH_INVITATIONS, pageOf(null, HOLDINGS));
+  await waitFor(() => expect(workspacesNow()).toHaveLength(1));
+  act(() => answerButton('Accept', 'Acme Holdings').focus());
+  shell.replies(
+    'GET /v1/capabilities',
+    read({ ...WITH_INVITATIONS, features: { email: true, workspace_creation: true } }),
+  );
+
+  await capabilitiesReadAgain(shell);
+
+  expect(line()).toBe('Create one to get started.');
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'No workspace' }));
 });

@@ -36,13 +36,23 @@ function Terms({ ends }: { readonly ends: boolean }) {
 }
 
 test('shell_160_the_dialog_holds_the_focus_of_a_try_again_that_went_until_the_next_one_shows_or_keeps_it', async () => {
-  for (const ends of [false, true]) {
+  for (const [role, ends] of [
+    ['dialog', false],
+    ['dialog', true],
+    ['alertdialog', false],
+  ] as const) {
     draw(
-      <div role="dialog" aria-label="The terms" tabIndex={-1}>
-        <Terms ends={ends} />
-      </div>,
+      role === 'dialog' ? (
+        <div role="dialog" aria-label="The terms" tabIndex={-1}>
+          <Terms ends={ends} />
+        </div>
+      ) : (
+        <div role="alertdialog" aria-label="The terms" tabIndex={-1}>
+          <Terms ends={ends} />
+        </div>
+      ),
     );
-    const dialog = screen.getByRole('dialog');
+    const dialog = screen.getByRole(role);
 
     await pressByKey(button('Try again'));
     expect(document.activeElement).toBe(dialog);

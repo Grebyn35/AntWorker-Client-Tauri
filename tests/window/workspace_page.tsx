@@ -3,6 +3,7 @@
 // the list the test gives.
 
 import { waitFor } from '@testing-library/dom';
+import { Fragment, type ReactNode } from 'react';
 import { expect } from 'vitest';
 import type { Capabilities, OperationName, WorkspaceItem } from '../../src/contract';
 import type { Page } from '../../src/navigation';
@@ -35,6 +36,8 @@ export interface PageOfAnArea {
   readonly usePage: () => Page | null;
   readonly list: OperationName;
   readonly prepare?: (shell: StandInShell) => void;
+  /** What the window's composition file draws around the window's frame for the area, where it draws something. */
+  readonly around?: (props: { readonly children: ReactNode }) => ReactNode;
 }
 
 /**
@@ -44,7 +47,7 @@ export interface PageOfAnArea {
  * and gives the stand-in.
  */
 export async function pageDrawnFor(
-  { usePage, list, prepare }: PageOfAnArea,
+  { usePage, list, prepare, around: Around = Fragment }: PageOfAnArea,
   { workspace = ACME, session = signedIn, capabilities: offered = capabilities }: Whose,
   ...replies: Reply[]
 ): Promise<StandInShell> {
@@ -60,7 +63,9 @@ export async function pageDrawnFor(
       <HeldPictures>
         <HeldTransfers>
           <HeldWorkspace>
-            <ShownPage usePage={usePage} />
+            <Around>
+              <ShownPage usePage={usePage} />
+            </Around>
           </HeldWorkspace>
         </HeldTransfers>
       </HeldPictures>

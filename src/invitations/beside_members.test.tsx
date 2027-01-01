@@ -1,15 +1,20 @@
 import { screen, waitFor } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   acmeAs,
+  actionsButtonOf,
+  choosesIn,
   INVITATIONS,
   INVITEE,
   invitationFrame,
+  inviting,
   membersDrawn,
   pageOf,
+  roleButtonOf,
   tab,
   tabDrawn,
   WITH_INVITATIONS,
@@ -99,6 +104,12 @@ test('invitations_002_the_invitations_are_counted_again_as_one_comes_or_goes_and
   expect(shell.requestsOf(INVITATIONS)).toHaveLength(reads);
 });
 
+test('invitations_002_a_first_page_that_holds_none_shows_no_count_also_where_it_has_a_next_one', async () => {
+  const shell = await membersDrawn({}, pageOf(SECOND));
+
+  expect([count(), shell.requestsOf(INVITATIONS).length]).toEqual([null, 1]);
+});
+
 test('invitations_002_one_read_counts_at_a_time_and_one_that_was_asked_for_during_it_follows_it', async () => {
   const shell = await membersDrawn({}, { kind: 'waits' });
 
@@ -179,4 +190,52 @@ test('invitations_001_where_the_permission_goes_the_tab_goes_and_the_members_sho
   expect(screen.queryByRole('tab', { name: /Invitations/ })).toBeNull();
   const field = screen.getByRole('searchbox', { name: 'Search members' });
   await waitFor(() => expect(document.activeElement).toBe(field));
+});
+
+test('invitations_003_where_the_tab_still_reads_its_list_its_search_field_takes_the_focus_of_the_button_or_of_the_dialog_once_it_shows', async () => {
+  for (const opensTheDialog of [false, true]) {
+    const shell = await membersDrawn({}, pageOf(null, ZOE), { kind: 'waits' });
+    await userEvent.click(tab());
+    act(() => screen.getByRole('button', { name: 'Invite people' }).focus());
+    if (opensTheDialog) {
+      await inviting();
+    }
+    shell.replies(BY_ID, workspaceRead(acmeAs('member')));
+    await sends(shell, workspaceUpdated(ACME.id));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await settled();
+
+    await act(async () => shell.answerWaiting(INVITATIONS, pageOf(null, ZOE)));
+
+    const field = screen.getByRole('searchbox', { name: 'Search invitations' });
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('invitations_001_where_the_tab_goes_what_held_the_focus_in_it_or_opened_from_it_gives_it_to_the_members_search_field', async () => {
+  for (const holds of [
+    async () => act(() => screen.getByRole('searchbox', { name: 'Search invitations' }).focus()),
+    async () => {
+      await userEvent.click(roleButtonOf(ZOE) as HTMLElement);
+      await screen.findByRole('menu');
+    },
+    async () => {
+      await choosesIn(actionsButtonOf(ZOE), 'Cancel invitation');
+      await screen.findByRole('alertdialog');
+    },
+  ]) {
+    const shell = await tabDrawn({}, pageOf(null, ZOE));
+    await screen.findByRole('grid', { name: 'Invitations' });
+    await holds();
+    shell.replies(BY_ID, workspaceRead(acmeWithout('invitations.read')));
+
+    await sends(shell, workspaceUpdated(ACME.id));
+
+    await waitFor(() => expect(screen.queryByRole('tab', { name: /Invitations/ })).toBeNull());
+    expect([screen.queryByRole('menu'), screen.queryByRole('alertdialog')]).toEqual([null, null]);
+    const field = screen.getByRole('searchbox', { name: 'Search members' });
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    undrawAndRemoveStandInShell();
+  }
 });

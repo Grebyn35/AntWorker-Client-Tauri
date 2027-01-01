@@ -2,7 +2,7 @@
 // time (`App-03-Invitations.dc.html`, `App-04-Invitations-states.dc.html`), which follows the frames of the
 // stream.
 
-import { type Ref, useImperativeHandle, useRef, useState } from 'react';
+import { type Ref, useCallback, useImperativeHandle, useRef, useState } from 'react';
 import { Button, EmptyState, Icons, SearchField, Skeleton, Table } from '../components';
 import type { Invitation } from '../contract';
 import {
@@ -30,8 +30,6 @@ export interface ShownList {
   /** The number of a request that is about to be sent, with what takes the invitation that it was answered with (SHELL-159). */
   readonly sends: () => number;
   readonly answered: (invitation: Invitation, at: number) => void;
-  /** Gives focus to the list's first control, the search field. */
-  readonly giveFocus: () => void;
 }
 
 /** What the tab takes. */
@@ -42,6 +40,10 @@ interface TabProps {
   readonly onInvite: ((button: Element) => void) | null;
   /** Counts the invitations again. */
   readonly countAgain: () => void;
+  /** Takes the search field, the list's first control, as it comes and as it goes. It is the same at each drawing. */
+  readonly takesField: (field: HTMLInputElement | null) => void;
+  /** Gives focus on, to the search field of the tab, or of the members once the tab has gone. */
+  readonly giveFocus: () => void;
   /** Takes what the tab gives while it shows. */
   readonly ref: Ref<ShownList>;
 }
@@ -176,15 +178,22 @@ function Place({
  * While the list's place shows bars (SHELL-092), a bar stands in the search field's place, and what takes
  * their place fades in.
  */
-export function InvitationsTab({ workspace, onInvite, countAgain, ref }: TabProps) {
+export function InvitationsTab({ workspace, onInvite, countAgain, takesField, giveFocus, ref }: TabProps) {
   const held = useInvitations(workspace);
   const { list, live } = held;
   const [words, setWords] = useState('');
   const field = useRef<HTMLInputElement>(null);
   const focus = useListFocus(field);
-  const giveFocus = (): void => field.current?.focus();
-  const rowFocus = useLostFocus(giveFocus);
-  useImperativeHandle(ref, () => ({ sends: live.sends, answered: live.answered, giveFocus }));
+  const toField = (): void => field.current?.focus();
+  const rowFocus = useLostFocus(toField);
+  useImperativeHandle(ref, () => ({ sends: live.sends, answered: live.answered }));
+  const fieldComes = useCallback(
+    (input: HTMLInputElement | null): void => {
+      field.current = input;
+      takesField(input);
+    },
+    [takesField],
+  );
   const searchFor = (next: string): void => {
     setWords(next);
     list.search(next);
@@ -209,7 +218,7 @@ export function InvitationsTab({ workspace, onInvite, countAgain, ref }: TabProp
         >
           <SearchField.Group>
             <SearchField.SearchIcon />
-            <SearchField.Input ref={field} placeholder={say.searchInvitations} />
+            <SearchField.Input ref={fieldComes} placeholder={say.searchInvitations} />
             <SearchField.ClearButton />
           </SearchField.Group>
         </SearchField>
@@ -224,7 +233,7 @@ export function InvitationsTab({ workspace, onInvite, countAgain, ref }: TabProp
         clearSearch={() => {
           searchFor('');
           // The button that clears goes with what it stood in, so focus goes to the list's first control.
-          giveFocus();
+          toField();
         }}
         giveFocus={giveFocus}
         focus={focus}

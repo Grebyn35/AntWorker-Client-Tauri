@@ -16,11 +16,15 @@ import type { Invitation, Role } from '../contract';
 import {
   DialogForm,
   DialogFrame,
+  type LostFocus,
   namesField,
   refusedAs,
   type SendFailure,
   send,
   toastDone,
+  useDrawn,
+  useLosesFocus,
+  useLostFocus,
   useOpening,
   useRequests,
 } from '../shell';
@@ -51,45 +55,45 @@ export function InviteSomeone(props: InviteSomeoneProps) {
   return <Dialog key={useOpening(props.isOpen)} {...props} />;
 }
 
-/** The choice between `roles`, the roles below the person's own, of which `role` is chosen, or the line that says which it is where there is but one. */
+/** The choice between the two roles below an owner's, of which `role` is chosen. */
 function RoleChoice({
-  roles,
   role,
   onChoose,
   isHeld,
+  focus,
 }: {
-  readonly roles: readonly Role[];
   readonly role: Role;
   readonly onChoose: (role: Role) => void;
   readonly isHeld: boolean;
+  /** What holds the focus that the choice takes with it, as it goes where the person comes to be an admin. */
+  readonly focus: LostFocus;
 }) {
-  if (!roles.includes('admin')) {
-    return <p className="type-body m-0 text-ink-2">{say.joinAsMember}</p>;
-  }
   const choices = [
     ['admin', say.admin, say.adminCan],
     ['member', say.member, say.memberCan],
   ] as const;
   return (
-    <RadioGroup
-      name="role"
-      value={role}
-      isDisabled={isHeld}
-      onChange={(value) => onChoose(value === 'admin' ? 'admin' : 'member')}
-    >
-      <Label>{say.role}</Label>
-      {choices.map(([value, words, can]) => (
-        <Radio key={value} value={value}>
-          <Radio.Content>
-            <Radio.Control>
-              <Radio.Indicator />
-            </Radio.Control>
-            {words}
-          </Radio.Content>
-          <Description>{can}</Description>
-        </Radio>
-      ))}
-    </RadioGroup>
+    <div ref={useLosesFocus<HTMLDivElement>(focus)} className="contents">
+      <RadioGroup
+        name="role"
+        value={role}
+        isDisabled={isHeld}
+        onChange={(value) => onChoose(value === 'admin' ? 'admin' : 'member')}
+      >
+        <Label>{say.role}</Label>
+        {choices.map(([value, words, can]) => (
+          <Radio key={value} value={value}>
+            <Radio.Content>
+              <Radio.Control>
+                <Radio.Indicator />
+              </Radio.Control>
+              {words}
+            </Radio.Content>
+            <Description>{can}</Description>
+          </Radio>
+        ))}
+      </RadioGroup>
+    </div>
   );
 }
 
@@ -99,10 +103,12 @@ function Dialog({ workspace: { id, name }, isOpen, onClose, onSend }: InviteSome
   const { features } = useCapabilities();
   const roles = useRolesBelow();
   const untilSessionEnds = useUntilSessionEnds();
+  const drawn = useDrawn(isOpen);
   const [email, setEmail] = useState('');
   const [chosen, setChosen] = useState<Role>('member');
   const [error, setError] = useState<string | null>(null);
   const field = useRef<HTMLInputElement>(null);
+  const focus = useLostFocus(() => field.current?.focus());
   // A role that is below the person's own no more, as once they are an admin, is given no more.
   const role = roles.includes(chosen) ? chosen : 'member';
   const shows = (failure: SendFailure): boolean => {
@@ -129,7 +135,10 @@ function Dialog({ workspace: { id, name }, isOpen, onClose, onSend }: InviteSome
           path: { workspace_id: id },
           body: { email, role },
         });
-        onClose();
+        // Another may have opened since this one went with the permission.
+        if (drawn.current) {
+          onClose();
+        }
         joins(body);
         const day = formatDate(new Date(body.expires_at), 'date');
         // The toast names an address of the workspace's, so it goes with the session (ARCH-13).
@@ -167,7 +176,11 @@ function Dialog({ workspace: { id, name }, isOpen, onClose, onSend }: InviteSome
           <Input ref={field} placeholder={say.emailExample} />
           {error === null ? null : <FieldError>{error}</FieldError>}
         </TextField>
-        <RoleChoice roles={roles} role={role} onChoose={setChosen} isHeld={requests.working} />
+        {roles.includes('admin') ? (
+          <RoleChoice role={role} onChoose={setChosen} isHeld={requests.working} focus={focus} />
+        ) : (
+          <p className="type-body m-0 text-ink-2">{say.joinAsMember}</p>
+        )}
       </DialogForm>
     </DialogFrame>
   );

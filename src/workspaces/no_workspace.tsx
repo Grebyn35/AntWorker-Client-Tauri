@@ -6,7 +6,7 @@
 
 import type { ReactNode } from 'react';
 import { Button, Icons, Skeleton } from '../components';
-import { useOpened } from '../shell';
+import { type LostFocus, useLosesFocus, useOpened } from '../shell';
 import { useCapabilities } from '../startup';
 import { focusControl } from './control';
 import { CreateWorkspace } from './create';
@@ -44,6 +44,18 @@ interface NoWorkspaceProps {
 const NoInvitations = ({ children }: WithInvitationsProps): ReactNode =>
   children({ reading: false, line: null, section: null });
 
+/** What takes the focus that a control of the page held as it goes, such as with the page, as a workspace opens: the workspace's control, once that has gone. */
+const TO_CONTROL: LostFocus = { lost: false, lose: () => queueMicrotask(focusControl) };
+
+/** What the page shows under its tile, which goes with the page, and is drawn anew where the area that gives the invitations comes to give none. */
+function UnderTile({ children }: { readonly children: ReactNode }) {
+  return (
+    <div ref={useLosesFocus<HTMLDivElement>(TO_CONTROL)} className="contents">
+      {children}
+    </div>
+  );
+}
+
 /**
  * The page No workspace: the tile of a building, the sentence that says that the person has no access to the
  * workspace `went`, where it is given, `You're not in a workspace`, the ways on, `Create workspace`, where the
@@ -69,7 +81,7 @@ export function NoWorkspace({
         </span>
         <WithInvitations giveFocus={focusControl}>
           {({ reading, line, section }) => (
-            <>
+            <UnderTile>
               <div className="flex flex-col items-center gap-1.5">
                 {went === null ? null : (
                   <p role="status" className="type-body m-0 text-ink">
@@ -91,7 +103,7 @@ export function NoWorkspace({
                 </Button>
               ) : null}
               {section}
-            </>
+            </UnderTile>
           )}
         </WithInvitations>
       </div>

@@ -16,15 +16,20 @@ import {
   codeTyped,
   dialog,
   dialogs,
+  EMAIL_CHANGED,
   emailTurnedOff,
+  NO_EMAIL,
   newEmailField,
   profileShown,
   SEND_CODE,
   TYPED,
   TYPED_CODE,
+  versionOf,
+  WITH_BOTH,
 } from '../../tests/window/profile';
 import { REFERENCE } from '../../tests/window/reference';
 import { fieldErrors, fieldErrorsOfAnotherCode, NOTHING_CHANGED, refusal } from '../../tests/window/sign_in';
+import { capabilitiesReadAgain } from '../../tests/window/start';
 import { expectToastOf } from '../../tests/window/toasts';
 
 const IN_USE = refusal(409, 'auth.email_in_use');
@@ -301,4 +306,20 @@ test('profile_027_where_the_dialog_has_gone_a_toast_says_each_failure', async ()
       undrawAndRemoveStandInShell();
     }
   }
+});
+
+test('profile_022_the_answer_of_a_dialog_that_went_closes_none_that_opened_since', async () => {
+  const shell = await profileShown([versionOf(1), versionOf(2)], WITH_BOTH, NO_EMAIL, WITH_BOTH);
+  await codeTyped(shell);
+  shell.replies(CONFIRM_CHANGE, { kind: 'waits' });
+  await userEvent.keyboard('{Enter}');
+  await emailTurnedOff(shell);
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await capabilitiesReadAgain(shell);
+  await addressTyped();
+
+  await act(async () => shell.answerWaiting(CONFIRM_CHANGE, EMAIL_CHANGED));
+
+  expect(toastOf('Email address changed')).toBeDefined();
+  expect(newEmailField().value).toBe(TYPED);
 });

@@ -69,7 +69,7 @@ class Count {
 
 /**
  * How many invitations wait, in words, as `50+` where the first page that `read` reads has a next one, or
- * `null` where none does, while that isn't known, and while `isOn` is false, in which it reads nothing. They
+ * `null` where that page holds none, while that isn't known, and while `isOn` is false, in which it reads nothing. They
  * are counted as what calls this is drawn, and again as the function that this gives beside it is called, such
  * as where a frame says that one came or went. It keeps to the `read` that it is first drawn with.
  */
@@ -77,6 +77,6 @@ export function useCount(read: ReadFirst, isOn: boolean): readonly [string | nul
   const [waiting, draw] = useState<Waiting | null>(null);
   const [count] = useState(() => new Count(read, draw));
   useEffect(() => (isOn ? count.comes() : undefined), [count, isOn]);
-  const shown = !isOn || waiting === null || (waiting.count === 0 && !waiting.more) ? null : waiting;
+  const shown = !isOn || waiting === null || waiting.count === 0 ? null : waiting;
   return [shown === null ? null : `${shown.count}${shown.more ? '+' : ''}`, count.again];
 }

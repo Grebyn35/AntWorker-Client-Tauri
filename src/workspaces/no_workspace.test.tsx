@@ -55,6 +55,8 @@ test('workspaces_058_while_another_area_reads_its_ways_on_a_bar_stands_for_the_l
 
   const title = screen.getByRole('heading', { name: "You're not in a workspace" });
   expectStillBars(title.parentElement as Element);
+  const bar = title.parentElement?.querySelector('.skeleton') as Element;
+  expectInOrder(title, bar, screen.getByText('Reading'));
   expect(screen.getByText('You no longer have access to Acme.')).toBeDefined();
   expect(screen.queryByText('Create one to get started.')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Create workspace' })).toBeNull();

@@ -1,5 +1,5 @@
-// The rows of a list that the frames of the stream change one by one, as they arrive, for every area that
-// draws such a list: what the pages, the reads of one item, the answers to a change and the frames say of
+// The rows of a list whose items the frames of the stream change one by one, as they arrive, for each area that
+// gives its list here: what the pages, the reads of one item, the answers to a change and the frames say of
 // each item, of which the newest holds (ARCH-13, SHELL-154 to SHELL-159, ADR-0061, ADR-0081).
 
 import { useLayoutEffect, useState } from 'react';
@@ -153,8 +153,9 @@ class LiveRows<Item, Asks extends ListAsks> {
   /** Has the list read its first page again, as where a frame says that frames were lost. */
   readonly follow = (): void => this.list?.follow();
 
-  /** Takes that the item `id` is gone, whose row goes, where one shows it (SHELL-155). */
-  readonly gone = (id: string): void => this.hold(id, { gone: this.sends() });
+  /** Takes that the item `id` is gone, now or as {@link sends} gave the number `at`, whose row goes, where one shows it (SHELL-155). */
+  readonly gone = (id: string, at: number = this.sends()): void =>
+    this.hold(id, { gone: Math.max(at, this.heldOf(id).gone) });
 
   /** Takes what a frame gave of the item `id`, which `change` makes of it: its row shows that, with no request (SHELL-156). */
   readonly told = (id: string, change: (item: Item) => Item): void =>
@@ -203,6 +204,9 @@ class LiveRows<Item, Asks extends ListAsks> {
     const shown = this.list?.now().shown;
     return shown?.kind === 'rows' ? shown.rows[this.placeOf(shown.rows, id)] : undefined;
   };
+
+  /** The row of the item `id`, as {@link rowOf} gives it, but none where it is going. */
+  readonly staying = (id: string): Item | undefined => (this.moves.isGoing(id) ? undefined : this.rowOf(id));
 
   /** Whether the rows may lack the item `id`: none shows it, or a page is read whose answer may be older than what was said of it. */
   readonly mayLack = (id: string): boolean => this.underWay > 0 || this.rowOf(id) === undefined;

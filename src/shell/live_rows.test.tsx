@@ -162,6 +162,15 @@ test('shell_154_an_item_that_came_is_read_and_its_row_comes_by_its_time_where_th
   expect(shell.requestsOf(ONE)).toHaveLength(2);
 });
 
+test('shell_154_no_row_comes_over_a_page_that_held_no_item_and_has_a_next_one', async () => {
+  const shell = await membersDrawn(page([], SECOND));
+  shell.replies(ONE, readAs(member(4)));
+
+  await says(() => drawn.live.changed(member(4).user_id, true));
+
+  expect([rowsNow(), shell.requestsOf(ONE).length]).toEqual([[], 1]);
+});
+
 test('shell_154_the_row_of_one_that_came_doesnt_come_once_more_as_the_first_page_is_read_again', async () => {
   const shell = await membersDrawn(page([member(1)]), page([member(2), member(1)]));
   shell.replies(ONE, readAs(member(2)));
@@ -274,6 +283,17 @@ test('shell_158_what_was_said_after_a_page_was_asked_for_holds_over_its_answer_a
   await act(async () => shell.answerWaiting(LIST, page([member(5), member(3)])));
 
   expect(rowsNow()).toEqual(['Member 5, member', 'motion-row-in Member 4, member']);
+});
+
+test('shell_158_a_read_of_an_item_that_was_sent_after_a_frame_holds_over_what_the_frame_said', async () => {
+  const shell = await membersDrawn(page([member(5)]));
+  shell.replies(ONE, readAs(member(5)));
+  await says(() => drawn.live.told(member(5).user_id, (held) => ({ ...held, role: 'admin' })));
+  expect(rowsNow()).toEqual(['Member 5, admin']);
+
+  await says(() => drawn.live.changed(member(5).user_id, false));
+
+  expect(rowsNow()).toEqual(['Member 5, member']);
 });
 
 test('shell_158_where_the_note_shows_and_no_page_is_read_nothing_is_read_of_an_item', async () => {

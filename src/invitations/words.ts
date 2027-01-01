@@ -74,6 +74,7 @@ export const say = words({
     couldntAccept: "Couldn't accept the invitation",
     couldntDecline: "Couldn't decline the invitation",
     couldntOpen: "Couldn't open the workspace",
+    youJoined: (workspace: string) => `You've joined ${workspace}. Open it from the workspace switcher.`,
     createOrAccept: 'Create one, or accept an invitation.',
     acceptToJoin: 'Accept an invitation to join one.',
   },

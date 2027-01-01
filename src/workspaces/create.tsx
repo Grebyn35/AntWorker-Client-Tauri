@@ -3,7 +3,7 @@
 
 import { useRef, useState } from 'react';
 import { FieldError, Input, Label, TextField } from '../components';
-import { DialogForm, DialogFrame, type SendFailure, send, useOpening, useRequests } from '../shell';
+import { DialogForm, DialogFrame, type SendFailure, send, useDrawn, useOpening, useRequests } from '../shell';
 import type { OpenWorkspace } from './held';
 import { refusedName } from './refused_name';
 import { say } from './words';
@@ -24,6 +24,7 @@ export function CreateWorkspace(props: CreateWorkspaceProps) {
 /** One opening of the dialog. */
 function Dialog({ isOpen, onClose, onCreated }: CreateWorkspaceProps) {
   const requests = useRequests(isOpen);
+  const drawn = useDrawn(isOpen);
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -42,7 +43,10 @@ function Dialog({ isOpen, onClose, onCreated }: CreateWorkspaceProps) {
       send: async () => {
         setError(null);
         const { body } = await send({ operation: 'POST /v1/workspaces', body: { name } });
-        onClose();
+        // Another may have opened since this one went with what the deployment offers.
+        if (drawn.current) {
+          onClose();
+        }
         onCreated(body);
       },
       shows,

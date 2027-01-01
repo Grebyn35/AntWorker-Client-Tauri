@@ -3,10 +3,9 @@
 // `App-12-No-workspace-states.dc.html`).
 
 import type { ReactNode } from 'react';
-import { useChanges } from '../shell';
 import { useCapabilities } from '../startup';
 import { useReceived } from './received';
-import { ReceivedList } from './received_rows';
+import { ReceivedList, showsNone } from './received_rows';
 import { say } from './words';
 
 /** What the page No workspace takes of the invitations. */
@@ -34,18 +33,22 @@ export function OnNoWorkspace(props: OnNoWorkspaceProps) {
   return useCapabilities().features.invitations === true ? <Waiting {...props} /> : props.children(NONE);
 }
 
-/** Does nothing once an invitation was answered, or its workspace is open: the page counts none, and goes as the workspace opens. */
+/** Does nothing once the workspace of an invitation is open: the page goes as it opens. */
 const nothing = (): void => undefined;
 
 /** The page with the invitations that wait. */
 function Waiting({ giveFocus, children }: OnNoWorkspaceProps) {
   const { features } = useCapabilities();
-  const received = useReceived({ changes: useChanges(), onAnswered: nothing, onOpened: nothing });
-  const { shown } = received.list;
-  const waits = shown.kind === 'rows' && (shown.rows.length > 0 || shown.asks.search !== '');
+  const received = useReceived(nothing);
+  const { kind } = received.list.shown;
   return children({
-    reading: shown.kind === 'bars',
-    line: waits ? (features.workspace_creation === true ? say.createOrAccept : say.acceptToJoin) : null,
+    reading: kind === 'bars',
+    line:
+      kind === 'rows' && !showsNone(received)
+        ? features.workspace_creation === true
+          ? say.createOrAccept
+          : say.acceptToJoin
+        : null,
     section: <ReceivedList received={received} place="page" giveFocus={giveFocus} />,
   });
 }

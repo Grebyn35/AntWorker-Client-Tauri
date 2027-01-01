@@ -126,6 +126,8 @@ test('invitations_019_a_role_that_is_below_the_persons_own_no_more_is_given_no_m
   await sends(shell, workspaceUpdated(ACME.id));
 
   expect(await screen.findByText('They join as a member.')).toBeDefined();
+  // The choice that held the focus went.
+  await waitFor(() => expect(document.activeElement).toBe(address()));
   await userEvent.click(sendsIt());
   expect(shell.requestsOf(INVITE)).toEqual([invites('zoe@example.com', 'member')]);
 });
@@ -241,6 +243,23 @@ test('invitations_021_who_is_a_member_already_and_an_address_that_the_api_refuse
   }
 });
 
+test('invitations_021_field_errors_that_name_another_field_than_the_address_are_no_line_of_its', async () => {
+  const shell = await membersDrawn({}, pageOf(null));
+  shell.replies(INVITE, {
+    kind: 'refusal',
+    status: 400,
+    code: 'request.invalid_fields',
+    errors: [{ field: '/role', code: 'invalid' }],
+  });
+  const dialog = await invitingZoe();
+
+  await userEvent.click(sendsIt());
+
+  expect((await within(dialog).findByRole('alert')).textContent).toContain("Couldn't send the invitation");
+  expect(within(dialog).queryByText('Enter a valid email address.')).toBeNull();
+  expect(address().getAttribute('aria-invalid')).toBeNull();
+});
+
 test('invitations_022_after_too_many_the_dialog_says_when_in_its_own_words_and_the_button_waits', async () => {
   const shell = await membersDrawn({}, pageOf(null));
   shell.replies(INVITE, { ...TOO_MANY, retry_after: 1_200 });
@@ -293,4 +312,22 @@ test('invitations_003_invite_people_stands_beside_the_title_on_either_tab_and_go
   expect(screen.queryByRole('button', { name: 'Invite people' })).toBeNull();
   const members = screen.getByRole('searchbox', { name: 'Search members' });
   await waitFor(() => expect(document.activeElement).toBe(members));
+});
+
+test('invitations_020_the_answer_of_a_dialog_that_went_closes_none_that_opened_since', async () => {
+  const shell = await membersDrawn({}, pageOf(null));
+  shell.replies(INVITE, { kind: 'waits' });
+  await invitingZoe();
+  await userEvent.keyboard('{Enter}');
+  shell.replies(BY_ID, workspaceRead(acmeAs('member')), workspaceRead(acmeAs('owner')));
+  await sends(shell, workspaceUpdated(ACME.id));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await sends(shell, workspaceUpdated(ACME.id));
+  await inviting();
+  await userEvent.keyboard('sam');
+
+  await act(async () => shell.answerWaiting(INVITE, answered(201)));
+
+  expect(toastOf('Invitation sent')).toBeDefined();
+  expect(address().value).toBe('sam');
 });

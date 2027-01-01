@@ -9,8 +9,9 @@ import type { Reply, StandInShell } from '../../tests/window/shell';
 import { pageDrawnFor } from '../../tests/window/workspace_page';
 import { useMembersPage } from './index';
 
-/** Has the other area show its tab no more, as where the person may not open it any longer. */
+/** Has the other area show its tab no more, as where the person may not open it any longer, and again. */
 let hide: () => void;
+let show: () => void;
 
 /** What another area shows on the page: a tab `Notes`, which counts three, and a button that gives focus to the members' search field. */
 function Notes({
@@ -20,15 +21,19 @@ function Notes({
 }: Parameters<Parameters<typeof useMembersPage>[0] & object>[0]) {
   const [shows, setShows] = useState(true);
   hide = () => setShows(false);
+  show = () => setShows(true);
   return children({
     tab: shows ? { words: 'Notes', count: '3', panel: <p>{`The notes of ${workspace.name}`}</p> } : null,
-    action: (
+    action: shows ? (
       <button type="button" onClick={giveFocus}>
         To the members
       </button>
-    ),
+    ) : null,
   });
 }
+
+/** The button that the other area shows. */
+const button = (): HTMLElement => screen.getByRole('button', { name: 'To the members' });
 
 /** Draws the page with {@link Notes}, whose reads of the members give `replies`, in turn. */
 const withNotes = (...replies: Reply[]): Promise<StandInShell> =>
@@ -83,6 +88,33 @@ test('members_018_until_the_members_were_read_once_neither_shows_and_then_both_s
   expect(screen.getByRole('button', { name: 'To the members' })).toBeDefined();
 });
 
+test('members_019_what_takes_the_place_of_the_bars_fades_in_and_nothing_as_a_tab_is_chosen_again_or_the_tabs_go', async () => {
+  const shell = await withNotes({ kind: 'waits' });
+  const fades = (): boolean => field().closest('.motion-fade-in') !== null;
+  await act(async () => shell.answerWaiting(MEMBERS, membersRead(ADAM, OLIVIA)));
+  expect(fades()).toBe(true);
+
+  await userEvent.click(screen.getByRole('tab', { name: 'Notes 3' }));
+  await userEvent.click(screen.getByRole('tab', { name: 'Members' }));
+  expect(fades()).toBe(false);
+  act(() => hide());
+  expect(fades()).toBe(false);
+});
+
+test('members_019_the_button_fades_in_with_what_takes_the_place_of_the_bars_and_not_where_it_comes_later', async () => {
+  await withNotes(membersRead(ADAM));
+  await namesShown(1);
+  const holder = (): Element | null => button().closest('.motion-fade-in');
+  const first = holder();
+  expect(first).not.toBeNull();
+
+  act(() => hide());
+  act(() => show());
+
+  // The same element holds it, whose motion has passed.
+  expect(holder()).toBe(first);
+});
+
 test('members_018_where_the_other_tab_goes_no_tab_shows_and_its_focus_goes_to_the_search_field', async () => {
   await withNotes(membersRead(ADAM, OLIVIA));
   await namesShown(2);
@@ -93,4 +125,17 @@ test('members_018_where_the_other_tab_goes_no_tab_shows_and_its_focus_goes_to_th
   expect(await namesShown(2)).toEqual(['Adam Admin', 'Olivia OwnerYou']);
   expect(screen.queryByRole('tabpanel')).toBeNull();
   await waitFor(() => expect(document.activeElement).toBe(field()));
+});
+
+test('members_019_as_the_tabs_come_or_go_the_focus_of_a_control_under_the_title_goes_to_the_search_field', async () => {
+  await withNotes(membersRead(ADAM, OLIVIA));
+  await namesShown(2);
+  for (const changes of [() => hide(), () => show()]) {
+    act(() => screen.getByRole('tab', { name: 'All' }).focus());
+    expect(document.activeElement).not.toBe(field());
+
+    act(changes);
+
+    await waitFor(() => expect(document.activeElement).toBe(field()));
+  }
 });
