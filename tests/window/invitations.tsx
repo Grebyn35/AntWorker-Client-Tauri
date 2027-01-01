@@ -470,3 +470,14 @@ export async function joining(): Promise<StandInShell> {
   await presses('Accept');
   return shell;
 }
+
+/** The rows of the menu that `button` opens, closed again, with `—` for a line between two. */
+export async function menuOf(button: HTMLElement | null): Promise<(string | null)[]> {
+  await userEvent.click(button as HTMLElement);
+  const menu = await screen.findByRole('menu');
+  const rows = [...menu.querySelectorAll('[role^="menuitem"], [role="separator"]')].map((row) =>
+    row.role === 'separator' ? '—' : row.textContent,
+  );
+  await userEvent.keyboard('{Escape}');
+  return rows;
+}

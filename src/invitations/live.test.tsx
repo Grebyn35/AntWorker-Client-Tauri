@@ -66,11 +66,16 @@ test('invitations_010_the_words_of_a_role_that_changed_fade_in_where_the_row_has
   const shell = await tabDrawn({ role: 'admin' }, pageOf(null, ZOE));
   await emailsShown(1);
   expect(within(rowOf(ZOE)).getByText('Member').className).toBe('');
-  shell.replies(INVITATION, invitationRead(ZOE, { role: 'admin' }));
+  shell.replies(INVITATION, invitationRead(ZOE, { role: 'admin' }), invitationRead(ZOE));
 
   await sends(shell, invitationFrame('invitation.updated', ZOE));
 
-  expect(within(rowOf(ZOE)).getByText('Admin').className).toBe('motion-fade-in');
+  const first = within(rowOf(ZOE)).getByText('Admin');
+  expect(first.className).toBe('motion-fade-in');
+  await sends(shell, invitationFrame('invitation.updated', ZOE));
+  // An element of its own, whose fade starts anew.
+  const second = within(rowOf(ZOE)).getByText('Member');
+  expect([second.className, second === first]).toEqual(['motion-fade-in', false]);
 });
 
 test('invitations_011_the_row_of_one_that_was_cancelled_or_declined_fades_and_goes_with_no_read', async () => {

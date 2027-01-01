@@ -5,7 +5,17 @@
 import { type ReactNode, useRef } from 'react';
 import { type IconName, Skeleton, Table } from '../components';
 import type { LoggedEntry } from '../contract';
-import { FailureNote, ListCard, ListFoot, ListSearching, NothingFound, useListFocus } from '../shell';
+import {
+  FailureNote,
+  ListCard,
+  ListFoot,
+  ListRows,
+  ListSearching,
+  type LostFocus,
+  NothingFound,
+  useListFocus,
+  useLostFocus,
+} from '../shell';
 import type { Entries, LoggedAction, LoggedActions } from './entries';
 import { ActionFilter, type Going, WhenFilter } from './filters';
 import { Bars, type DetailLine, Rows, type WhoColumn } from './table';
@@ -54,6 +64,7 @@ export function EntriesPage(props: EntriesPageProps) {
   const { entries, words, actions, offers, who } = props;
   const first = useRef<HTMLDivElement>(null);
   const focus = useListFocus(first);
+  const rowFocus = useLostFocus(() => first.current?.focus());
   const { list, filters, choose, clear } = entries;
   if (list.shown.kind === 'bars') {
     return (
@@ -64,7 +75,9 @@ export function EntriesPage(props: EntriesPageProps) {
             <Skeleton key={String(at)} animationType="none" className={`h-8 rounded-pill ${width}`} />
           ))}
         </div>
-        <Bars label={words.loading} who={who?.title ?? null} />
+        <ListRows focus={rowFocus}>
+          <Bars label={words.loading} who={who?.title ?? null} />
+        </ListRows>
       </>
     );
   }
@@ -87,6 +100,7 @@ export function EntriesPage(props: EntriesPageProps) {
         <Place
           {...props}
           focus={focus}
+          rowFocus={rowFocus}
           onClear={() => {
             clear();
             // At once, and not once the button goes with what it stands in, which the read decides.
@@ -101,11 +115,24 @@ export function EntriesPage(props: EntriesPageProps) {
 /** What stands in the list's place once its first page was read. */
 interface PlaceProps extends EntriesPageProps {
   readonly focus: ReturnType<typeof useListFocus>;
+  /** What holds the focus that a row takes with it. */
+  readonly rowFocus: LostFocus;
   readonly onClear: () => void;
 }
 
 /** The note where the read of the first page failed, that nothing matches the filters, or the table over its foot. */
-function Place({ entries, words, icon, actions, sentenceOf, who, linesOf, focus, onClear }: PlaceProps) {
+function Place({
+  entries,
+  words,
+  icon,
+  actions,
+  sentenceOf,
+  who,
+  linesOf,
+  focus,
+  rowFocus,
+  onClear,
+}: PlaceProps) {
   const { list, rows, isFiltered } = entries;
   const { shown } = list;
   if (shown.kind === 'failed') {
@@ -137,25 +164,27 @@ function Place({ entries, words, icon, actions, sentenceOf, who, linesOf, focus,
     );
   }
   return (
-    <Rows
-      entries={rows}
-      sentenceOf={sentenceOf}
-      // The list holds no entry of an action that the area has no words for.
-      actionOf={({ action }) => actions[action] as LoggedAction}
-      who={who ?? null}
-      linesOf={linesOf ?? (() => [])}
-      added={read?.added ?? null}
-      addedRow={focus.addedRow}
-      label={words.title}
-      {...(hasNext
-        ? {
-            foot: (
-              <Table.Footer className="justify-center">
-                <ListFoot list={list} focus={focus.foot} />
-              </Table.Footer>
-            ),
-          }
-        : {})}
-    />
+    <ListRows focus={rowFocus}>
+      <Rows
+        entries={rows}
+        sentenceOf={sentenceOf}
+        // The list holds no entry of an action that the area has no words for.
+        actionOf={({ action }) => actions[action] as LoggedAction}
+        who={who ?? null}
+        linesOf={linesOf ?? (() => [])}
+        added={read?.added ?? null}
+        addedRow={focus.addedRow}
+        label={words.title}
+        {...(hasNext
+          ? {
+              foot: (
+                <Table.Footer className="justify-center">
+                  <ListFoot list={list} focus={focus.foot} />
+                </Table.Footer>
+              ),
+            }
+          : {})}
+      />
+    </ListRows>
   );
 }

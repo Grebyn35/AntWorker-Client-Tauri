@@ -175,6 +175,16 @@ test('components_047_a_table_whose_rows_hold_no_control_is_one_stop', async () =
   expect(await walked(2, true)).toEqual([expect.stringMatching(/^row report/), 'Before']);
 });
 
+test('components_047_shift_tab_comes_into_the_rows_at_a_row_that_had_the_focus_last_and_that_no_control_follows', async () => {
+  draw(filesTable(['report', 'logo'], ['logo']));
+  act(() => screen.getByRole('button', { name: 'Before' }).focus());
+  await userEvent.tab();
+  await userEvent.keyboard('{ArrowDown}');
+  act(() => screen.getByRole('button', { name: 'After' }).focus());
+
+  expect(await walked(2, true)).toEqual([expect.stringMatching(/^row logo/), 'Actions for report']);
+});
+
 test('components_048_focus_comes_back_to_the_control_of_a_row_whose_menu_closes', async () => {
   draw(filesTable(['report', 'logo']));
   await userEvent.click(menuOf('logo'));

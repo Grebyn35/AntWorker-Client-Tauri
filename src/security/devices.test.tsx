@@ -38,7 +38,7 @@ import { leaves, NOTHING } from '../../tests/window/security';
 import { TRACE_ID } from '../../tests/window/shell';
 import { refusal } from '../../tests/window/sign_in';
 import { reduceMotion } from '../../tests/window/system';
-import { columnsOf, sends, wordsShownIn } from '../../tests/window/table';
+import { columnsOf, focusRowOfBars, sends, wordsShownIn } from '../../tests/window/table';
 import { expectToastOf } from '../../tests/window/toasts';
 
 test('security_036_the_page_lists_the_accounts_sessions_with_what_each_began_with_and_when', async () => {
@@ -300,6 +300,19 @@ test('security_041_a_device_that_is_signed_out_once_the_person_left_the_page_is_
     await settled();
     expect(shell.requestsOf(SESSIONS)).toHaveLength(1);
     await userEvent.click(within(toastOf(done)).getByRole('button', { name: 'Close' }));
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('shell_161_the_focus_of_a_row_of_the_bars_goes_to_the_search_field_as_the_list_shows_or_a_note_does', async () => {
+  for (const answer of [sessionsRead(THIS), INTERNAL_ERROR]) {
+    const shell = devicesDrawn([{ kind: 'waits' }]);
+    await screen.findByRole('grid', { name: /loading$/ });
+    focusRowOfBars();
+
+    await act(async () => shell.answerWaiting(SESSIONS, answer));
+
+    await waitFor(() => expect(document.activeElement).toBe(field()));
     undrawAndRemoveStandInShell();
   }
 });

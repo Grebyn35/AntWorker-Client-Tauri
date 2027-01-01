@@ -52,3 +52,10 @@ export function columnsOf(grid: HTMLElement): (string | null)[] {
     .getAllByRole('columnheader')
     .map((column) => column.textContent);
 }
+
+/** Gives the focus to a row of the table of still bars that shows, which Tab reaches too. */
+export function focusRowOfBars(): void {
+  const row = screen.getAllByRole('rowheader', { name: 'Loading' })[0]?.closest<HTMLElement>('[role="row"]');
+  act(() => row?.focus());
+  expect(document.activeElement).toBe(row);
+}

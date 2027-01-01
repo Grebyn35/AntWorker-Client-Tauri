@@ -77,7 +77,7 @@ export function ListSearching({ searching }: { readonly searching: boolean }) {
   );
 }
 
-/** What holds the table of a list's rows, `children`, and tells `focus` where it goes while a row, or what stands in one, holds the focus, as where the last row goes or a note takes its place (SHELL-161). The foot's button, which stands in the table too, tells its own (SHELL-101). */
+/** What holds the table of a list's rows, or of its bars, `children`, and tells `focus` where it goes while a row, or what stands in one, holds the focus, as where the last row goes or a note takes its place (SHELL-161). The foot's button, which stands in the table too, tells its own (SHELL-101). */
 export function ListRows({
   focus: { lost, lose },
   children,
@@ -110,7 +110,7 @@ export function CellBar({ width }: { readonly width: string }) {
   return <Skeleton animationType="none" className={`h-2.5 max-w-full rounded-pill ${width}`} />;
 }
 
-/** `value`, a text of a row, which fades in where it takes the place of another (`Motion-02-Moments.dc.html`). */
+/** `value`, a text of a row, which fades in each time that it takes the place of another (`Motion-02-Moments.dc.html`). */
 export function ChangingText({ value }: { readonly value: string }) {
   const [shown, setShown] = useState({ value, changed: false });
   if (value !== shown.value) {

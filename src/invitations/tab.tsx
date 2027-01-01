@@ -213,7 +213,9 @@ export function InvitationsTab({ workspace, onInvite, countAgain, takesField, gi
     return (
       <div className="flex flex-col gap-5">
         <Skeleton animationType="none" className="h-9 w-[280px] rounded-control" />
-        <Bars />
+        <ListRows focus={rowFocus}>
+          <Bars />
+        </ListRows>
       </div>
     );
   }

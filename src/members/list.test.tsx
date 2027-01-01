@@ -41,7 +41,7 @@ import {
 } from '../../tests/window/page';
 import { AVATAR_PATH, pictureBytes, pictureShownIn } from '../../tests/window/pictures';
 import { answersHeld } from '../../tests/window/shows_picture';
-import { columnsOf } from '../../tests/window/table';
+import { columnsOf, focusRowOfBars } from '../../tests/window/table';
 import { followRegion } from '../components';
 
 /** The toolbar of the page, which holds the search field and the role filter. */
@@ -401,4 +401,17 @@ test('members_008_with_no_search_and_no_role_an_answer_of_no_member_shows_the_ta
   expect(memberRows()).toEqual([]);
   expect(screen.queryByText('Nothing matches this filter')).toBeNull();
   expect(screen.queryByText(/No members match/)).toBeNull();
+});
+
+test('shell_161_the_focus_of_a_row_of_the_bars_goes_to_the_search_field_as_the_list_shows_or_a_note_does', async () => {
+  for (const answer of [membersRead(MIA), INTERNAL_ERROR]) {
+    const shell = await membersDrawn({ kind: 'waits' });
+    await screen.findByRole('grid', { name: /loading$/ });
+    focusRowOfBars();
+
+    await act(async () => shell.answerWaiting(MEMBERS, answer));
+
+    await waitFor(() => expect(document.activeElement).toBe(field()));
+    undrawAndRemoveStandInShell();
+  }
 });

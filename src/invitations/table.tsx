@@ -86,13 +86,13 @@ function InvitationsTable({
 
 /** What a menu of a row takes beside what it offers. */
 interface MenuProps {
-  /** Gives focus to the list's first control, as the row goes while the menu is open. */
+  /** Gives focus to the list's first control, as the menu goes while it is open, with its row or without it. */
   readonly giveFocus: () => void;
   /** What holds the focus that the menu's button takes with it as it goes. */
   readonly focus: LostFocus;
 }
 
-/** Whether a menu of a row is open, with its button, whose focus goes on as the row goes (UI-10). */
+/** Whether a menu of a row is open, with its button. The focus of either goes on as it goes (UI-10). */
 function useMenu({ giveFocus, focus }: MenuProps) {
   const button = useLosesFocus(focus);
   const [isOpen, onOpenChange] = useState(false);

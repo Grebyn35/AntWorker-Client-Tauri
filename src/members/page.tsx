@@ -247,8 +247,8 @@ interface MembersProps {
  * The page Members: its title, over the search field and the role filter, and over the list of the
  * members of `workspace`, which it reads as it is drawn. While the list's place shows bars
  * (SHELL-092), bars stand in the place of all but the title, so that nothing on the page can be
- * pressed (UI-08), and what takes their place fades in, but where the page shows another area's tab: that
- * tab, and the page's button, stay from the first time on that the members' place showed something else.
+ * pressed (UI-08), and what takes their place fades in. The tab and the button that another area gives the page
+ * stay, also over such bars, from the first time on that the members' place showed something else.
  */
 function Members({ workspace, you, draws: Draws }: MembersProps) {
   const { list, moving } = useMembers(workspace.id);
@@ -280,7 +280,9 @@ function Members({ workspace, you, draws: Draws }: MembersProps) {
   useEffect(() => setFades(shown.kind === 'bars'), [shown.kind]);
   const content =
     shown.kind === 'bars' ? (
-      <LoadingBars />
+      <ListRows focus={underFocus}>
+        <LoadingBars />
+      </ListRows>
     ) : (
       <OnceRead fades={fades}>
         <div className="flex flex-wrap items-center gap-3">

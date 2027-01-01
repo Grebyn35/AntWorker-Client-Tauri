@@ -259,7 +259,9 @@ export function FilesPage<F extends ListedFile>({
       <>
         <Title title={words.title} />
         <Skeleton animationType="none" className="h-9 w-[280px] rounded-control" />
-        <Bars label={words.loading} column={column} />
+        <ListRows focus={rowFocus}>
+          <Bars label={words.loading} column={column} />
+        </ListRows>
       </>
     );
   }

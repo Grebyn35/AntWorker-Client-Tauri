@@ -205,7 +205,9 @@ function DevicesPage() {
       <>
         <Title />
         <Skeleton animationType="none" className="h-9 w-[280px] rounded-control" />
-        <DeviceBars />
+        <ListRows focus={rowFocus}>
+          <DeviceBars />
+        </ListRows>
       </>
     );
   }

@@ -2,12 +2,14 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
-import { failuresOfEachKind } from '../../tests/window/answers';
+import { failuresOfEachKind, INTERNAL_ERROR } from '../../tests/window/answers';
 import { expectTheNextTryAgainToTakeFocus } from '../../tests/window/controls';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   answers,
   asked,
+  chooses,
+  closes,
   entry,
   filter,
   LOG,
@@ -15,12 +17,13 @@ import {
   logPage,
   logRead,
   logShown,
+  opens,
   rows,
   wordsOfRows,
 } from '../../tests/window/entry_list';
 import { SECOND } from '../../tests/window/list';
 import { expectInOrder, expectNoBars, expectStillBars } from '../../tests/window/page';
-import { columnsOf } from '../../tests/window/table';
+import { columnsOf, focusRowOfBars } from '../../tests/window/table';
 import { followRegion } from '../components';
 
 /** The table of the log. */
@@ -222,4 +225,33 @@ test('entry_list_001_a_typed_letter_passes_over_what_an_open_entry_holds', async
   await userEvent.keyboard('a');
 
   expect(document.activeElement).toBe(first);
+});
+
+test('shell_161_the_focus_of_a_row_of_the_bars_goes_to_the_first_filter_as_the_list_shows_or_a_note_does', async () => {
+  for (const answer of [logRead(entry(0)), INTERNAL_ERROR]) {
+    const shell = logDrawn([{ kind: 'waits' }]);
+    await screen.findByRole('grid', { name: /loading$/ });
+    focusRowOfBars();
+
+    await act(async () => shell.answerWaiting(LOG, answer));
+
+    await waitFor(() => expect(document.activeElement).toBe(filter('All actions')));
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('shell_161_the_focus_of_a_row_goes_to_the_first_filter_as_what_says_that_nothing_matches_or_a_note_takes_the_rows_place', async () => {
+  for (const answer of [logRead(), INTERNAL_ERROR]) {
+    const shell = await logShown([logRead(entry(0)), { kind: 'waits' }]);
+    await opens('All actions', 'Actions');
+    await chooses('Signed in');
+    await closes();
+    act(() => rows()[0]?.focus());
+    expect(document.activeElement).toBe(rows()[0]);
+
+    await act(async () => shell.answerWaiting(LOG, answer));
+
+    await waitFor(() => expect(document.activeElement).toBe(filter('1 action')));
+    undrawAndRemoveStandInShell();
+  }
 });

@@ -4,6 +4,7 @@ import { act } from 'react';
 import { expect, test } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { pressByKey } from '../../tests/window/controls';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   field,
   fileRows,
@@ -35,7 +36,7 @@ import {
   expectRightUnder,
   expectStillBars,
 } from '../../tests/window/page';
-import { columnsOf } from '../../tests/window/table';
+import { columnsOf, focusRowOfBars } from '../../tests/window/table';
 import { followRegion } from '../components';
 
 /** The columns of the table of the files, and of the one of the bars in its place, where the area adds none. */
@@ -229,4 +230,17 @@ test('file_list_005_a_page_with_no_file_that_has_a_next_one_stands_as_the_table_
   expect(screen.queryByText('No files yet')).toBeNull();
   await userEvent.click(more);
   expect(await screen.findByText('No files yet')).toBeDefined();
+});
+
+test('shell_161_the_focus_of_a_row_of_the_bars_goes_to_the_search_field_as_the_list_shows_or_a_note_does', async () => {
+  for (const answer of [ownRead(OWN_HANDBOOK), INTERNAL_ERROR]) {
+    const shell = await filesDrawn({ kind: 'waits' });
+    await screen.findByRole('grid', { name: /loading$/ });
+    focusRowOfBars();
+
+    await act(async () => shell.answerWaiting(OWN_FILES, answer));
+
+    await waitFor(() => expect(document.activeElement).toBe(field()));
+    undrawAndRemoveStandInShell();
+  }
 });

@@ -38,7 +38,7 @@ import {
 } from '../../tests/window/page';
 import { AVATAR_PATH } from '../../tests/window/pictures';
 import { reduceMotion } from '../../tests/window/system';
-import { columnsOf, sends, wordsIn } from '../../tests/window/table';
+import { columnsOf, focusRowOfBars, sends, wordsIn } from '../../tests/window/table';
 import { ACME } from '../../tests/window/workspaces';
 
 /** The read of a page of the invitations of Acme, with `asked` in its query. */
@@ -336,6 +336,21 @@ test('shell_161_the_focus_of_a_row_or_of_a_button_in_it_goes_to_the_search_field
     await act(async () => shell.answerWaiting(INVITATIONS, INTERNAL_ERROR));
 
     await screen.findByText("Couldn't load the invitations");
+    await waitFor(() => expect(document.activeElement).toBe(field()));
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('shell_161_the_focus_of_a_row_of_the_bars_goes_to_the_search_field_as_the_list_shows_or_a_note_does', async () => {
+  for (const answer of [pageOf(null, ZOE), INTERNAL_ERROR]) {
+    const shell = await tabDrawn({}, { kind: 'waits' });
+    // The count's read.
+    await act(async () => shell.answerWaiting(INVITATIONS, pageOf(null)));
+    await screen.findByRole('grid', { name: /loading$/ });
+    focusRowOfBars();
+
+    await act(async () => shell.answerWaiting(INVITATIONS, answer));
+
     await waitFor(() => expect(document.activeElement).toBe(field()));
     undrawAndRemoveStandInShell();
   }

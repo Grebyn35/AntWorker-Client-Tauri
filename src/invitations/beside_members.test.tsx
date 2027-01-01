@@ -98,6 +98,15 @@ test('invitations_002_the_invitations_are_counted_again_as_one_comes_or_goes_and
   expect(shell.requestsOf(INVITATIONS)).toHaveLength(reads);
 });
 
+test('invitations_013_a_frame_that_names_the_workspace_in_capitals_has_the_tab_count_again', async () => {
+  const shell = await membersDrawn({}, pageOf(null, ZOE), pageOf(null, ZOE, INVITEE));
+  expect(count()).toBe('1');
+
+  await sends(shell, invitationFrame('invitation.created', INVITEE, ACME.id.toUpperCase()));
+
+  await waitFor(() => expect(count()).toBe('2'));
+});
+
 test('invitations_002_a_first_page_that_holds_none_shows_no_count_also_where_it_has_a_next_one', async () => {
   const shell = await membersDrawn({}, pageOf(SECOND));
 
@@ -229,6 +238,45 @@ test('invitations_003_where_the_tab_still_reads_its_list_its_search_field_takes_
 
     const field = screen.getByRole('searchbox', { name: 'Search invitations' });
     await waitFor(() => expect(document.activeElement).toBe(field));
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('members_019_where_nothing_under_the_title_held_the_focus_it_stays_as_it_is_as_the_tabs_go', async () => {
+  const invite = () => screen.getByRole('button', { name: 'Invite people' });
+  for (const [gives, held] of [
+    [() => invite().focus(), invite],
+    // No element of the page's.
+    [() => (document.activeElement as HTMLElement).blur(), () => document.body],
+  ] as const) {
+    const shell = await tabDrawn({}, pageOf(null, ZOE));
+    await screen.findByRole('grid', { name: 'Invitations' });
+    act(gives);
+    shell.replies(BY_ID, workspaceRead(acmeWithout('invitations.read')));
+
+    await sends(shell, workspaceUpdated(ACME.id));
+
+    await waitFor(() => expect(screen.queryByRole('tab', { name: /^Invitations/ })).toBeNull());
+    await settled();
+    expect(document.activeElement).toBe(held());
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('members_019_the_focus_of_a_tab_that_is_chosen_stays_on_it', async () => {
+  for (const first of [pageOf(null, ZOE), INTERNAL_ERROR]) {
+    const shell = await tabDrawn({}, first);
+    if (first === INTERNAL_ERROR) {
+      // Whose press leaves the focus to what its read brings.
+      shell.replies(INVITATIONS, { kind: 'waits' });
+      await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    }
+
+    for (const name of ['Members', /^Invitations/]) {
+      await userEvent.click(screen.getByRole('tab', { name }));
+      await settled();
+      expect(document.activeElement).toBe(screen.getByRole('tab', { name }));
+    }
     undrawAndRemoveStandInShell();
   }
 });

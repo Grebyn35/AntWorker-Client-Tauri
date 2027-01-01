@@ -295,11 +295,18 @@ function startsOnItsFirstRow(rows: HTMLElement | null): (() => void) | undefined
 
 /**
  * The rows of a menu, the first of which has focus as the menu opens, also where a pointer opens it,
- * where React Aria's menu has focus itself, and where another row is ticked (COMPONENTS-049).
+ * where React Aria's menu has focus itself, and where another row is ticked (COMPONENTS-049). A row that is
+ * chosen closes the menu, also by Space where a row is ticked, which React Aria's leaves open (COMPONENTS-058).
  */
 function DropdownMenu(props: Omit<Parameters<typeof HeroDropdown.Menu>[0], 'ref'>) {
   return (
-    <HeroDropdown.Menu key={useOpeningAround()} ref={startsOnItsFirstRow} autoFocus="first" {...props} />
+    <HeroDropdown.Menu
+      key={useOpeningAround()}
+      ref={startsOnItsFirstRow}
+      autoFocus="first"
+      shouldCloseOnSelect={true}
+      {...props}
+    />
   );
 }
 

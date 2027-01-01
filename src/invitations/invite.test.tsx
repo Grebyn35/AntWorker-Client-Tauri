@@ -7,6 +7,7 @@ import { expectNoPressTaken, expectWaiting, expectWorking, waitLine } from '../.
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   acmeAs,
+  acmeWithout,
   emailsNow,
   emailsShown,
   INVITATIONS,
@@ -26,6 +27,7 @@ import { FAILURES } from '../../tests/window/list';
 import { expectRightUnder, toastOf } from '../../tests/window/page';
 import { expectToGoWithTheSession } from '../../tests/window/settings';
 import type { StandInShell } from '../../tests/window/shell';
+import { capabilitiesReadAgain, read } from '../../tests/window/start';
 import { reduceMotion } from '../../tests/window/system';
 import { sends } from '../../tests/window/table';
 import { expectToastOf } from '../../tests/window/toasts';
@@ -218,12 +220,18 @@ test('invitations_020_enter_on_the_choice_sends_the_form_and_gives_the_field_its
 });
 
 test('invitations_020_the_toast_goes_with_the_session', async () => {
-  const shell = await membersDrawn({}, pageOf(null));
-  shell.replies(INVITE, answered(201));
-  await invitingZoe();
-  await userEvent.click(sendsIt());
+  for (const [status, title] of [
+    [201, 'Invitation sent'],
+    [200, 'Invitation renewed'],
+  ] as const) {
+    const shell = await membersDrawn({}, pageOf(null));
+    shell.replies(INVITE, answered(status));
+    await invitingZoe();
+    await userEvent.click(sendsIt());
 
-  await expectToGoWithTheSession(shell, 'Invitation sent');
+    await expectToGoWithTheSession(shell, title);
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('invitations_020_focus_goes_back_to_the_button_that_opened_the_dialog_or_to_the_search_field_where_it_has_gone', async () => {
@@ -327,23 +335,58 @@ test('invitations_022_any_other_failure_is_said_in_the_dialog_or_by_the_toast_of
   }
 });
 
-test('invitations_003_invite_people_stands_beside_the_title_on_either_tab_and_goes_with_the_permission_and_its_dialog', async () => {
-  const shell = await tabDrawn({}, pageOf(null, ZOE));
+test('invitations_003_invite_people_stands_beside_the_title_on_either_tab', async () => {
+  await tabDrawn({}, pageOf(null, ZOE));
   await emailsShown(1);
   const button = screen.getByRole('button', { name: 'Invite people' });
   expect(button.closest('header')?.querySelector('h1')?.textContent).toBe('Members');
   await userEvent.click(screen.getByRole('tab', { name: 'Members' }));
   expect(screen.getByRole('button', { name: 'Invite people' })).toBe(button);
-  await inviting();
-  shell.replies(BY_ID, workspaceRead(acmeAs('member')));
+});
 
-  await act(async () => undefined);
+test('invitations_003_the_button_and_its_dialog_go_with_the_permission_with_the_roles_below_the_persons_and_with_the_feature', async () => {
+  // A role of which the person keeps the permission, and the permission with no such change of the role.
+  const keeps = { ...acmeAs('owner'), role: 'member' } as const;
+  for (const acme of [acmeAs('member'), keeps, acmeWithout('invitations.create'), null]) {
+    const shell = await membersDrawn({}, pageOf(null, ZOE));
+    await inviting();
+    if (acme === null) {
+      const { features } = WITH_INVITATIONS;
+      shell.replies(
+        'GET /v1/capabilities',
+        read({ ...WITH_INVITATIONS, features: { ...features, invitations: false } }),
+      );
+      await capabilitiesReadAgain(shell);
+    } else {
+      shell.replies(BY_ID, workspaceRead(acme));
+      await sends(shell, workspaceUpdated(ACME.id));
+    }
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('button', { name: 'Invite people' })).toBeNull();
+    // The tab stays but where the deployment has no invitations any more.
+    expect(screen.queryByRole('tab', { name: /^Invitations/ }) === null).toBe(acme === null);
+    const members = screen.getByRole('searchbox', { name: 'Search members' });
+    await waitFor(() => expect(document.activeElement).toBe(members));
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('invitations_020_the_answer_of_a_dialog_that_went_shows_in_the_list_and_has_the_tab_count_again', async () => {
+  const shell = await tabDrawn({}, pageOf(null));
+  await screen.findByText('No invitations waiting');
+  shell.replies(INVITE, { kind: 'waits' });
+  await invitingZoe();
+  await userEvent.keyboard('{Enter}');
+  shell.replies(BY_ID, workspaceRead(acmeWithout('invitations.create')));
   await sends(shell, workspaceUpdated(ACME.id));
-
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  expect(screen.queryByRole('button', { name: 'Invite people' })).toBeNull();
-  const members = screen.getByRole('searchbox', { name: 'Search members' });
-  await waitFor(() => expect(document.activeElement).toBe(members));
+  const reads = shell.requestsOf(INVITATIONS).length;
+
+  await act(async () => shell.answerWaiting(INVITE, answered(201)));
+
+  expect(await emailsShown(1)).toEqual(['zoe@example.com']);
+  expect(shell.requestsOf(INVITATIONS)).toHaveLength(reads + 1);
 });
 
 test('invitations_020_the_answer_of_a_dialog_that_went_closes_none_that_opened_since', async () => {

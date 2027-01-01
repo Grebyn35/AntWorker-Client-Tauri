@@ -9,6 +9,7 @@ import {
   acmeAs,
   acmeWithout,
   actionsButtonOf,
+  CANCEL,
   emailsNow,
   field,
   INVITEE,
@@ -91,20 +92,26 @@ test('invitations_014_the_search_field_that_took_the_focus_of_a_menus_button_kee
   }
 });
 
-test('invitations_018_keep_invitation_gives_the_focus_back_to_the_button_that_tab_reached', async () => {
-  await invitationsOf([ZOE, INVITEE]);
-  await userEvent.click(field());
-  await tabTo(actionsButtonOf(INVITEE) as HTMLElement);
-  await userEvent.keyboard('{Enter}');
-  await screen.findByRole('menu');
-  await userEvent.keyboard('{ArrowDown}{Enter}');
-  await screen.findByRole('alertdialog', { name: 'Cancel the invitation to invitee@example.com?' });
+test('invitations_018_backing_out_gives_the_focus_back_to_the_button_that_tab_reached', async () => {
+  // The confirmation's `Keep invitation` has the focus as it opens.
+  for (const key of ['{Escape}', '{Enter}']) {
+    const shell = await invitationsOf([ZOE, INVITEE]);
+    await userEvent.click(field());
+    await tabTo(actionsButtonOf(INVITEE) as HTMLElement);
+    await userEvent.keyboard('{Enter}');
+    await screen.findByRole('menu');
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await screen.findByRole('alertdialog', { name: 'Cancel the invitation to invitee@example.com?' });
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Keep invitation'));
 
-  await userEvent.keyboard('{Escape}');
+    await userEvent.keyboard(key);
 
-  await focusComesBackTo(() => actionsButtonOf(INVITEE) as HTMLElement);
-  await aFrameDrawn();
-  expect(document.activeElement).toBe(actionsButtonOf(INVITEE));
+    await focusComesBackTo(() => actionsButtonOf(INVITEE) as HTMLElement);
+    await aFrameDrawn();
+    expect(document.activeElement).toBe(actionsButtonOf(INVITEE));
+    expect(shell.requestsOf(CANCEL)).toEqual([]);
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('invitations_014_where_an_open_menu_goes_and_its_row_stays_the_search_field_takes_the_focus', async () => {
