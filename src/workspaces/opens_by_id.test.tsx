@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
 import { GONE, INTERNAL_ERROR } from '../../tests/window/answers';
-import { settled } from '../../tests/window/draw';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import type { Reply, StandInShell } from '../../tests/window/shell';
 import { drawInStart, workspaceRead, workspaceUpdated } from '../../tests/window/window_frame_reads';
 import { BY_ID, kept, LIST, readOf, shellKeeping } from '../../tests/window/workspace_again';
@@ -29,7 +29,7 @@ function Shows() {
   };
   return (
     <>
-      <p>{read.state === 'read' ? read.open?.name : read.state}</p>
+      <p>{read.state === 'read' ? (read.open?.name ?? 'None') : read.state}</p>
       <button type="button" onClick={opens}>
         Open Northwind
       </button>
@@ -37,10 +37,10 @@ function Shows() {
   );
 }
 
-/** Draws {@link Shows} of a person in Acme, whose reads of a workspace by its ID give `replies`, in turn, and presses its button. */
-async function opensNorthwind(...replies: Reply[]): Promise<StandInShell> {
+/** Draws {@link Shows}, where the read of the person's workspaces gives `list` and those of one by its ID `replies`, in turn, and presses its button once it shows `shown`. */
+async function opensFrom(list: Reply, shown: string, ...replies: Reply[]): Promise<StandInShell> {
   ended = null;
-  const shell = shellKeeping(workspacesRead(ACME));
+  const shell = shellKeeping(list);
   shell.replies(BY_ID, ...replies);
   drawInStart(
     shell,
@@ -48,10 +48,14 @@ async function opensNorthwind(...replies: Reply[]): Promise<StandInShell> {
       <Shows />
     </HeldWorkspace>,
   );
-  await screen.findByText('Acme');
+  await screen.findByText(shown);
   await userEvent.click(screen.getByRole('button', { name: 'Open Northwind' }));
   return shell;
 }
+
+/** Does as {@link opensFrom} of a person in Acme. */
+const opensNorthwind = (...replies: Reply[]): Promise<StandInShell> =>
+  opensFrom(workspacesRead(ACME), 'Acme', ...replies);
 
 test('workspaces_057_a_workspace_that_the_person_joined_is_read_and_opens_and_is_kept_and_read_again', async () => {
   const renamed = workspaceRead(NORTHWIND, { name: 'Northwind Traders' });
@@ -75,6 +79,19 @@ test('workspaces_057_where_that_read_fails_the_area_that_asked_learns_it_and_the
 
   expect([screen.queryByText('Acme') !== null, ended]).toEqual([true, 'refusal']);
   expect(shell.requestsOf(BY_ID)).toEqual([readOf(NORTHWIND.id)]);
+});
+
+test('workspaces_057_the_area_learns_that_it_failed_too_where_no_workspace_is_open_or_none_was_read_yet', async () => {
+  for (const [list, shown] of [
+    [workspacesRead(), 'None'],
+    [{ kind: 'waits' }, 'reading'],
+  ] as const) {
+    await opensFrom(list, shown, INTERNAL_ERROR);
+    await settled();
+
+    expect(ended).toBe('refusal');
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('workspaces_057_where_a_frame_had_it_open_before_that_read_failed_it_is_open', async () => {

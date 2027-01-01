@@ -301,6 +301,9 @@ test('invitations_027_the_row_of_one_that_was_withdrawn_or_turned_down_elsewhere
   expect(screen.getAllByRole('listitem')[0]?.className).toContain('motion-row-out');
   moveClock(400);
   expect(workspacesNow()).toEqual(['Northwind']);
+  // And of one that no row shows, nothing goes.
+  await sends(shell, invitationFrame('invitation.withdrawn', HOLDINGS));
+  expect(workspacesNow()).toEqual(['Northwind']);
   await sends(shell, invitationFrame('invitation.turned_down', TO_NORTHWIND));
   moveClock(400);
 

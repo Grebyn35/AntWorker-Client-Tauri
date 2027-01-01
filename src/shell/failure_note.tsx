@@ -76,7 +76,8 @@ function CopyReference({ copied, focus }: { readonly copied: Copied; readonly fo
  * `Copy reference` beside it, where `failure` is a refusal, which gave a trace ID, but for a
  * refusal of `request.rate_limited` that holds a `Retry-After`, until the end of the `Retry-After`
  * (SHELL-069). `Try again` takes the focus that `focus` says a button lost as the note took its
- * place, which a list says of its note's `Try again` alone, and not of `Load more` (SHELL-102).
+ * place, which a list says of its note's buttons, and of what the note can take the place of, and not of
+ * `Load more` (SHELL-102).
  */
 export function FailureNote({ title, failure, onTryAgain, isDisabled = false, focus }: FailureNoteProps) {
   const until = useWaitAfter(failure);

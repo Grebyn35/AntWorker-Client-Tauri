@@ -55,6 +55,7 @@ function takesItFromItsCell({ target, relatedTarget }: FocusEvent): void {
   if (cell === null || cell === target || cell.contains(relatedTarget as Node | null)) {
     return;
   }
+  // Neither scrolls: the control came in sight as it took the focus, and its cell may stand out of it.
   cell.focus({ preventScroll: true });
   (target as HTMLElement).focus({ preventScroll: true });
 }

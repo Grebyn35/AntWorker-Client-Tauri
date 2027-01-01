@@ -117,6 +117,22 @@ test('invitations_028_the_row_works_in_its_place_until_the_workspace_is_open_als
   await waitFor(() => expect(popover()).toBeNull());
 });
 
+test('invitations_028_as_one_acceptance_ends_the_row_of_another_that_is_under_way_stays', async () => {
+  const shell = await popoverOf([HOLDINGS, TO_NORTHWIND]);
+  shell.replies(ACCEPT, { kind: 'waits' });
+  await userEvent.click(answerButton('Accept', 'Acme Holdings'));
+  await userEvent.click(answerButton('Accept', 'Northwind'));
+  await closes();
+  shell.replies(RECEIVED, pageOf(null));
+  await opensTheBell();
+  await waitFor(() => expect(workspacesNow()).toEqual(['Acme Holdings', 'Northwind']));
+
+  await act(async () => shell.answerWaiting(ACCEPT, INTERNAL_ERROR));
+
+  await waitFor(() => expect(workspacesNow()).toEqual(['Northwind']));
+  expectWorking(answerButton('Accept', 'Northwind'), true);
+});
+
 test('invitations_028_a_search_doesnt_show_the_row_of_one_that_is_being_accepted_and_that_it_didnt_find', async () => {
   const shell = await bellDrawn(pageOf(SECOND, TO_NORTHWIND));
   await opensTheBell();

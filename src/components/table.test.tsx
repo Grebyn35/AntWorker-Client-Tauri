@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { aFrameDrawn, focusComesBackTo } from '../../tests/window/controls';
 import { draw, undraw } from '../../tests/window/draw';
 import { buttonVariants, Dropdown, Label, Table } from './index';
@@ -245,4 +245,17 @@ test('components_047_shift_tab_comes_into_the_rows_at_the_last_control_whatever_
     expect(await walked(2, true)).toEqual(['Actions for notes', 'Actions for logo']);
     undraw();
   }
+});
+
+test('components_057_a_table_that_has_gone_hears_no_more_of_the_focus', () => {
+  draw(filesTable(['report']));
+  const table = screen.getByRole('grid');
+  const told = vi.fn();
+  undraw();
+  table.addEventListener('focusout', told);
+  draw(<button type="button">Elsewhere</button>);
+
+  act(() => screen.getByRole('button', { name: 'Elsewhere' }).focus());
+
+  expect(told).not.toHaveBeenCalled();
 });
