@@ -4,6 +4,7 @@ import { act } from 'react';
 import { expect, test, vi } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { moveClock } from '../../tests/window/clock';
+import { pressByKey } from '../../tests/window/controls';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   ACCEPT,
@@ -94,10 +95,13 @@ test('invitations_033_where_the_read_fails_the_note_stands_in_their_place_beside
   expect(await screen.findByText("Couldn't load your invitations")).toBeDefined();
   expect(line()).toBe('Create one to get started.');
   expect(screen.getByRole('button', { name: 'Create workspace' })).toBeDefined();
-  shell.replies(RECEIVED, pageOf(null, HOLDINGS));
-  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  shell.replies(RECEIVED, { kind: 'waits' });
+  await pressByKey(screen.getByRole('button', { name: 'Try again' }));
+  expect(document.activeElement).toBe(document.body);
+  await act(async () => shell.answerWaiting(RECEIVED, pageOf(null, HOLDINGS)));
 
-  await waitFor(() => expect(workspacesNow()).toEqual(['Acme Holdings']));
+  expect(workspacesNow()).toEqual(['Acme Holdings']);
+  expect(document.activeElement).toBe(answerButton('Accept', 'Acme Holdings'));
 });
 
 test('invitations_032_accept_opens_the_workspace_and_one_that_no_longer_holds_says_so_beside_its_words', async () => {
