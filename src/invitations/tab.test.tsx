@@ -326,13 +326,17 @@ test('invitations_009_who_may_invite_nobody_reads_the_title_alone', async () => 
   expect(screen.queryByRole('button', { name: 'Invite people' })).toBeNull();
 });
 
-test('shell_161_the_focus_of_an_invitations_row_goes_to_the_search_field_as_a_note_takes_the_rows_place', async () => {
-  const shell = await invitationsOf([ZOE], { kind: 'waits' });
-  await searchFor('sam');
-  act(() => rowOf(ZOE).focus());
+test('shell_161_the_focus_of_a_row_or_of_a_button_in_it_goes_to_the_search_field_as_a_note_takes_the_rows_place', async () => {
+  for (const held of [() => rowOf(ZOE), () => actionsButtonOf(ZOE)]) {
+    const shell = await invitationsOf([ZOE], { kind: 'waits' });
+    await searchFor('sam');
+    act(() => held()?.focus());
+    expect(document.activeElement).toBe(held());
 
-  await act(async () => shell.answerWaiting(INVITATIONS, INTERNAL_ERROR));
+    await act(async () => shell.answerWaiting(INVITATIONS, INTERNAL_ERROR));
 
-  await screen.findByText("Couldn't load the invitations");
-  await waitFor(() => expect(document.activeElement).toBe(field()));
+    await screen.findByText("Couldn't load the invitations");
+    await waitFor(() => expect(document.activeElement).toBe(field()));
+    undrawAndRemoveStandInShell();
+  }
 });

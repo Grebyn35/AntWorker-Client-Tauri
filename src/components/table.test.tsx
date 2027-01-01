@@ -2,8 +2,8 @@ import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
-import { focusComesBackTo } from '../../tests/window/controls';
-import { draw } from '../../tests/window/draw';
+import { aFrameDrawn, focusComesBackTo } from '../../tests/window/controls';
+import { draw, undraw } from '../../tests/window/draw';
 import { buttonVariants, Dropdown, Label, Table } from './index';
 
 /** A menu of the actions `Rename` and `Delete`, which the button `Actions for <name>` opens. */
@@ -183,4 +183,56 @@ test('components_048_focus_comes_back_to_the_control_of_a_row_whose_menu_closes'
   await userEvent.keyboard('{Escape}');
 
   await focusComesBackTo(() => menuOf('logo'));
+});
+
+test('components_048_focus_comes_back_so_too_where_tab_went_to_the_control_and_a_key_opened_the_menu', async () => {
+  draw(filesTable(['report', 'logo', 'notes']));
+  act(() => screen.getByRole('button', { name: 'Before' }).focus());
+  expect((await walked(3)).at(-1)).toBe('Actions for logo');
+  await userEvent.keyboard('{Enter}');
+  await screen.findByRole('menu');
+
+  await userEvent.keyboard('{Escape}');
+
+  await focusComesBackTo(() => menuOf('logo'));
+  await aFrameDrawn();
+  await aFrameDrawn();
+  expect(focused()).toBe('Actions for logo');
+});
+
+test('components_057_a_control_keeps_the_focus_as_another_row_goes', async () => {
+  const drawn = draw(filesTable(['report', 'logo', 'notes']));
+  act(() => screen.getByRole('button', { name: 'Before' }).focus());
+  await walked(3);
+
+  drawn.redraw(filesTable(['logo', 'notes']));
+  await aFrameDrawn();
+
+  expect(focused()).toBe('Actions for logo');
+});
+
+test('components_057_what_took_the_focus_as_a_control_went_keeps_it_as_rows_go', async () => {
+  const drawn = draw(filesTable(['report', 'logo', 'notes']));
+  act(() => screen.getByRole('button', { name: 'Before' }).focus());
+  await walked(3);
+  drawn.redraw(filesTable(['report', 'logo', 'notes'], ['logo']));
+  act(() => screen.getByRole('button', { name: 'After' }).focus());
+
+  drawn.redraw(filesTable(['report', 'notes']));
+  await aFrameDrawn();
+
+  expect(focused()).toBe('After');
+});
+
+test('components_047_shift_tab_comes_into_the_rows_at_the_last_control_whatever_had_the_focus_before', async () => {
+  for (const stops of [0, 1, 2, 4]) {
+    draw(filesTable(['report', 'logo', 'notes']));
+    act(() => screen.getByRole('button', { name: 'Before' }).focus());
+    await walked(stops);
+
+    act(() => screen.getByRole('button', { name: 'After' }).focus());
+
+    expect(await walked(2, true)).toEqual(['Actions for notes', 'Actions for logo']);
+    undraw();
+  }
 });

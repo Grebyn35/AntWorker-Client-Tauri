@@ -86,7 +86,16 @@ export {
 } from './focus';
 export { type HeldRead, type ReadState, useHeldRead } from './held_read';
 export { type List, type ListPage, type ListShown, type ReadPage, useList } from './list';
-export { CellBar, ListCard, ListFoot, ListRows, ListSearching, NoneMatch, NothingFound } from './list_parts';
+export {
+  CellBar,
+  ChangingText,
+  ListCard,
+  ListFoot,
+  ListRows,
+  ListSearching,
+  NoneMatch,
+  NothingFound,
+} from './list_parts';
 export { type LiveKind, type LiveList, useLiveList } from './live_rows';
 export { write } from './logger';
 export { NameSection } from './name_section';

@@ -16,6 +16,7 @@ import {
 import type { Invitation, Role } from '../contract';
 import {
   CellBar,
+  ChangingText,
   type LostFocus,
   type Moving,
   PersonPicture,
@@ -116,7 +117,7 @@ function RoleMenu({
         isPending={underWay === 'role'}
         isDisabled={underWay === 'sent'}
       >
-        {ROLE_WORDS[role]}
+        <ChangingText value={ROLE_WORDS[role]} />
         {underWay === 'role' ? (
           <Spinner aria-hidden size="sm" color="current" />
         ) : (
@@ -268,7 +269,7 @@ export function Rows({
         </Table.Cell>
         <Table.Cell className={CELL}>
           {actions.roles.length === 0 ? (
-            ROLE_WORDS[role]
+            <ChangingText value={ROLE_WORDS[role]} />
           ) : (
             <RoleMenu invitation={invitation} actions={actions} {...menu} />
           )}

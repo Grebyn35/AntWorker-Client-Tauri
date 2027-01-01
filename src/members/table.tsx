@@ -1,10 +1,10 @@
 // The table of the members, a row for each, and the still bars of its place (SHELL-092, MEMBERS-002,
 // MEMBERS-004, `App-01-Members.dc.html`, `App-02-Members-states.dc.html`).
 
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Chip, formatDate, Skeleton, Table } from '../components';
 import type { Member, Role } from '../contract';
-import { CellBar, type Moving, PersonPicture, rowMotion } from '../shell';
+import { CellBar, ChangingText, type Moving, PersonPicture, rowMotion } from '../shell';
 import { idOf } from './live';
 import { say } from './words';
 
@@ -60,19 +60,6 @@ function MembersTable({
   );
 }
 
-/** `value`, a text of a row, which fades in where it takes the place of another (`Motion-02-Moments.dc.html`). */
-function Changing({ value }: { readonly value: string }) {
-  const [shown, setShown] = useState({ value, changed: false });
-  if (value !== shown.value) {
-    setShown({ value, changed: true });
-  }
-  return (
-    <span key={value} className={shown.changed ? 'motion-fade-in' : undefined}>
-      {value}
-    </span>
-  );
-}
-
 /**
  * What the table of the members takes: its rows, the ID of the person who reads it, how each row
  * that moves does, by the member's ID in small letters, the member of the row that a page of the
@@ -109,7 +96,7 @@ export function Rows({ members, you, moving, added, addedRow, foot }: RowsProps)
               <PersonPicture name={name} avatar_url={avatar_url} />
               <span className="flex min-w-0 flex-wrap items-center gap-x-2.5">
                 <span className="min-w-0 text-ink">
-                  <Changing value={name} />
+                  <ChangingText value={name} />
                 </span>
                 {idOf(user_id) === idOf(you) ? <Chip className="shrink-0">{say.you}</Chip> : null}
               </span>
@@ -117,11 +104,11 @@ export function Rows({ members, you, moving, added, addedRow, foot }: RowsProps)
           </Table.Cell>
           <Table.Cell className={CELL}>
             <span className="min-w-0 text-ink-2">
-              <Changing value={email} />
+              <ChangingText value={email} />
             </span>
           </Table.Cell>
           <Table.Cell className={CELL}>
-            <Changing value={ROLE_WORDS[role]} />
+            <ChangingText value={ROLE_WORDS[role]} />
           </Table.Cell>
           <Table.Cell className={CELL}>
             <span className="text-ink-2">{formatDate(new Date(joined_at), 'date')}</span>

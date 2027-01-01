@@ -4,7 +4,7 @@ import { act } from 'react';
 import { expect, test, vi } from 'vitest';
 import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
 import { moveClock } from '../../tests/window/clock';
-import { expectDisabled, expectWorking } from '../../tests/window/controls';
+import { expectDisabled, expectWorking, tabTo } from '../../tests/window/controls';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   acmeAs,
@@ -35,7 +35,7 @@ import {
   ZOE,
 } from '../../tests/window/invitations';
 import { FAILURES } from '../../tests/window/list';
-import { toastOf } from '../../tests/window/page';
+import { toastOf, tooltip } from '../../tests/window/page';
 import { reduceMotion } from '../../tests/window/system';
 import { sends, wordsIn } from '../../tests/window/table';
 import { expectToastOf } from '../../tests/window/toasts';
@@ -87,6 +87,15 @@ test('invitations_014_an_owner_may_change_send_again_and_cancel_each_and_an_admi
   expect([roleButtonOf(ZOE), actionsButtonOf(ZOE)]).toEqual([null, null]);
 });
 
+test('invitations_014_the_button_of_the_actions_has_a_tooltip', async () => {
+  await invitationsOf([ZOE]);
+  await userEvent.click(field());
+
+  await tabTo(actionsButtonOf(ZOE) as HTMLElement);
+
+  expect(tooltip()).toBe('Actions');
+});
+
 test('invitations_014_each_action_shows_only_with_its_permission', async () => {
   const without = async (...gone: Permission[]) => {
     await tabDrawn({ workspace: acmeWithout(...gone) }, pageOf(null, ZOE));
@@ -126,6 +135,7 @@ test('invitations_015_a_choice_of_another_role_reads_the_invitation_and_changes_
   expectDisabled(actionsButtonOf(ZOE) as HTMLElement, true);
   expectWorking(roleButtonOf(INVITEE) as HTMLElement, false);
   expect(rolesNow()[0]).toBe('Member');
+  expect(within(button).getByText('Member').className).toBe('');
   await act(async () => shell.answerWaiting(CHANGE, invitationRead(ZOE, { role: 'admin' }, 8)));
 
   expect(rolesNow()).toEqual(['Admin', 'Admin']);

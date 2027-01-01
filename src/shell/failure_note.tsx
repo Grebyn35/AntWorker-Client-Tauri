@@ -17,7 +17,7 @@ import { say } from './words';
  * `Try again` does, whether `Try again` is disabled, as while another request of the area's screen
  * is under way, and what the area's screen holds of the focus of the button that went, which the note
  * takes the place of: its own `Try again`, which goes with the note that its press takes away, or
- * another that was pressed (`useLostFocus`, and the note's of `useListFocus` of a list).
+ * another that stood where the note comes (`useLostFocus`, and the note's of `useListFocus` of a list).
  */
 interface FailureNoteProps {
   readonly title: string;

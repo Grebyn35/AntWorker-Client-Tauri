@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test, vi } from 'vitest';
 import { moveClock } from '../../tests/window/clock';
+import { aFrameDrawn, focusComesBackTo, tabTo } from '../../tests/window/controls';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   acmeAs,
@@ -68,18 +69,77 @@ test('invitations_014_where_a_menu_goes_and_its_row_stays_the_focus_of_its_butto
   }
 });
 
-test('invitations_011_the_focus_of_a_menus_button_goes_to_a_cell_of_the_table_where_a_row_is_left', async () => {
-  const shell = await invitationsOf([ZOE, INVITEE]);
-  act(() => actionsButtonOf(ZOE)?.focus());
-  vi.useFakeTimers();
+test('invitations_014_the_search_field_that_took_the_focus_of_a_menus_button_keeps_it_as_a_row_goes', async () => {
+  for (const goes of [ZOE, INVITEE]) {
+    const shell = await invitationsOf([ZOE, INVITEE]);
+    await userEvent.click(field());
+    await tabTo(actionsButtonOf(INVITEE) as HTMLElement);
+    shell.replies(BY_ID, workspaceRead(acmeAs('admin')));
+    await sends(shell, workspaceUpdated(ACME.id));
+    await waitFor(() => expect(document.activeElement).toBe(field()));
+    vi.useFakeTimers();
 
-  await sends(shell, invitationFrame('invitation.cancelled', ZOE));
-  moveClock(400);
-  // And whatever comes once the row has gone.
-  moveClock(1_000);
+    await sends(shell, invitationFrame('invitation.cancelled', goes));
+    moveClock(400);
+    // And whatever comes once the row has gone.
+    moveClock(1_000);
 
-  expect(emailsNow()).toEqual(['invitee@example.com']);
-  expect(rowOf(INVITEE).contains(document.activeElement)).toBe(true);
+    expect(emailsNow()).toHaveLength(1);
+    expect(document.activeElement).toBe(field());
+    vi.useRealTimers();
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('invitations_018_keep_invitation_gives_the_focus_back_to_the_button_that_tab_reached', async () => {
+  await invitationsOf([ZOE, INVITEE]);
+  await userEvent.click(field());
+  await tabTo(actionsButtonOf(INVITEE) as HTMLElement);
+  await userEvent.keyboard('{Enter}');
+  await screen.findByRole('menu');
+  await userEvent.keyboard('{ArrowDown}{Enter}');
+  await screen.findByRole('alertdialog', { name: 'Cancel the invitation to invitee@example.com?' });
+
+  await userEvent.keyboard('{Escape}');
+
+  await focusComesBackTo(() => actionsButtonOf(INVITEE) as HTMLElement);
+  await aFrameDrawn();
+  expect(document.activeElement).toBe(actionsButtonOf(INVITEE));
+});
+
+test('invitations_014_where_an_open_menu_goes_and_its_row_stays_the_search_field_takes_the_focus', async () => {
+  const shell = await invitationsOf([INVITEE]);
+  await userEvent.click(actionsButtonOf(INVITEE) as HTMLElement);
+  await screen.findByRole('menu');
+  shell.replies(BY_ID, workspaceRead(acmeAs('admin')));
+
+  await sends(shell, workspaceUpdated(ACME.id));
+
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  expect(rowOf(INVITEE)).toBeDefined();
+  await waitFor(() => expect(document.activeElement).toBe(field()));
+});
+
+test('shell_161_where_another_row_is_left_the_focus_of_a_row_goes_to_it_and_that_of_a_button_to_the_search_field', async () => {
+  for (const [held, goes] of [
+    [() => rowOf(ZOE), () => rowOf(INVITEE)],
+    [() => actionsButtonOf(ZOE), field],
+  ] as const) {
+    const shell = await invitationsOf([ZOE, INVITEE]);
+    act(() => held()?.focus());
+    expect(document.activeElement).toBe(held());
+    vi.useFakeTimers();
+
+    await sends(shell, invitationFrame('invitation.cancelled', ZOE));
+    moveClock(400);
+    // And whatever comes once the row has gone.
+    moveClock(1_000);
+
+    expect(emailsNow()).toEqual(['invitee@example.com']);
+    expect(document.activeElement).toBe(goes());
+    vi.useRealTimers();
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('invitations_011_a_menu_that_is_open_as_its_row_goes_gives_the_search_field_the_focus', async () => {

@@ -274,11 +274,33 @@ function useOpeningAround(): number {
 }
 
 /**
- * The rows of a menu, the first of which has focus as the menu opens, also where a pointer opens it,
- * where React Aria's menu has focus itself (COMPONENTS-049).
+ * Has the first row of the menu `rows` take the focus that React Aria gives the one that is ticked as the menu
+ * opens, and no focus that comes to a row after that.
  */
-function DropdownMenu(props: Parameters<typeof HeroDropdown.Menu>[0]) {
-  return <HeroDropdown.Menu key={useOpeningAround()} autoFocus="first" {...props} />;
+function startsOnItsFirstRow(rows: HTMLElement | null): (() => void) | undefined {
+  const starts = (event: FocusEvent): void => {
+    if (event.target === rows) {
+      return;
+    }
+    rows?.removeEventListener('focusin', starts, { capture: true });
+    const first = rows?.querySelector<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])') ?? null;
+    if (first !== null && first !== event.target) {
+      event.stopPropagation();
+      first.focus();
+    }
+  };
+  rows?.addEventListener('focusin', starts, { capture: true });
+  return () => rows?.removeEventListener('focusin', starts, { capture: true });
+}
+
+/**
+ * The rows of a menu, the first of which has focus as the menu opens, also where a pointer opens it,
+ * where React Aria's menu has focus itself, and where another row is ticked (COMPONENTS-049).
+ */
+function DropdownMenu(props: Omit<Parameters<typeof HeroDropdown.Menu>[0], 'ref'>) {
+  return (
+    <HeroDropdown.Menu key={useOpeningAround()} ref={startsOnItsFirstRow} autoFocus="first" {...props} />
+  );
 }
 
 /** What a menu stands in, which takes no press while it fades out ({@link useNoPressWhileFading}). */

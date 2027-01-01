@@ -82,8 +82,12 @@ test('invitations_019_the_dialog_asks_for_an_address_which_has_focus_and_lets_an
       .map((radio) => radio.closest('label')?.textContent),
   ).toEqual(['Admin', 'Member']);
   expect((within(roles).getByRole('radio', { name: 'Member' }) as HTMLInputElement).checked).toBe(true);
-  expect(within(roles).getByText('Can manage members, invitations and settings.')).toBeDefined();
-  expect(within(roles).getByText('Can take part, without managing anything.')).toBeDefined();
+  const saysOf = (name: string): string | null | undefined =>
+    document.getElementById(
+      within(roles).getByRole('radio', { name }).getAttribute('aria-describedby') as string,
+    )?.textContent;
+  expect(saysOf('Admin')).toBe('Can manage members, invitations and settings.');
+  expect(saysOf('Member')).toBe('Can take part, without managing anything.');
   expect(within(dialog).queryByText('They join as a member.')).toBeNull();
 });
 

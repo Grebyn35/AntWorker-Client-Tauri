@@ -2,7 +2,7 @@
 // time (`App-03-Invitations.dc.html`, `App-04-Invitations-states.dc.html`), which follows the frames of the
 // stream.
 
-import { type Ref, useCallback, useImperativeHandle, useRef, useState } from 'react';
+import { type Ref, useCallback, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { Button, EmptyState, Icons, SearchField, Skeleton, Table } from '../components';
 import type { Invitation } from '../contract';
 import {
@@ -189,6 +189,13 @@ export function InvitationsTab({ workspace, onInvite, countAgain, takesField, gi
   const focus = useListFocus(field);
   const toField = (): void => field.current?.focus();
   const rowFocus = useLostFocus(toField);
+  const isLost = focus.note.lost || focus.foot.lost || rowFocus.lost;
+  /** What gives on the focus that the list still holds for its next control, as `Try again` leaves it while its read goes on, as the tab goes. */
+  const goes = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
+    goes.current = isLost ? giveFocus : null;
+  });
+  useLayoutEffect(() => () => goes.current?.(), []);
   useImperativeHandle(ref, () => ({ sends: live.sends, answered: live.answered }));
   const fieldComes = useCallback(
     (input: HTMLInputElement | null): void => {

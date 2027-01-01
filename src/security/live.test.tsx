@@ -28,7 +28,7 @@ import { settled } from '../../tests/window/draw';
 import { SECOND } from '../../tests/window/list';
 import { opened } from '../../tests/window/start';
 import { reduceMotion } from '../../tests/window/system';
-import { rowsIn, sends } from '../../tests/window/table';
+import { sends } from '../../tests/window/table';
 import type { SessionItem } from '../contract';
 
 test('security_039_a_session_that_began_has_the_first_page_read_again_and_its_row_comes', async () => {
@@ -159,21 +159,17 @@ test('security_040_a_session_that_ended_before_its_beginning_was_read_has_nothin
   expect(offersOthers()).toBe(false);
 });
 
-test('security_040_the_focus_of_the_rows_button_stays_in_the_table_or_goes_to_the_search_field', async () => {
+test('security_040_the_focus_of_the_rows_button_goes_to_the_search_field_also_where_a_row_is_left', async () => {
   const shell = await devicesShown(sessionsRead(THIS, IMAC, UNNAMED), sessionsRead(IMAC));
   reduceMotion();
-  button('Sign out Unnamed device').focus();
+  act(() => button('Sign out Unnamed device').focus());
 
   await sends(shell, sessionFrame('session.ended', UNNAMED));
 
-  await waitFor(() =>
-    expect(rowsIn('Devices').some((row) => row.contains(document.activeElement))).toBe(true),
-  );
+  await waitFor(() => expect(document.activeElement).toBe(field()));
   await searchFor('imac');
   await waitFor(() => expect(devicesNow()).toEqual(['Office iMac']));
-  // The table gives a row of the new page the focus that a row of the old one held, once it has drawn it.
-  await settled();
-  button('Sign out Office iMac').focus();
+  act(() => button('Sign out Office iMac').focus());
   await sends(shell, sessionFrame('session.ended', IMAC));
   await screen.findByText('No devices match “imac”');
   await waitFor(() => expect(document.activeElement).toBe(field()));

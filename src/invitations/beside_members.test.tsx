@@ -249,6 +249,20 @@ test('members_019_a_dialog_that_stays_as_the_tab_goes_gives_the_members_search_f
   await waitFor(() => expect(document.activeElement).toBe(members));
 });
 
+test('members_019_where_the_tab_goes_while_the_read_of_its_try_again_goes_on_the_members_search_field_takes_the_focus', async () => {
+  const shell = await tabDrawn({}, INTERNAL_ERROR);
+  const again = await screen.findByRole('button', { name: 'Try again' });
+  shell.replies(INVITATIONS, { kind: 'waits' });
+  await userEvent.click(again);
+  expect(document.activeElement).toBe(document.body);
+  shell.replies(BY_ID, workspaceRead(acmeWithout('invitations.read')));
+
+  await sends(shell, workspaceUpdated(ACME.id));
+
+  await waitFor(() => expect(screen.queryByRole('tab', { name: /Invitations/ })).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Search members')));
+});
+
 test('invitations_001_where_the_tab_goes_what_held_the_focus_in_it_or_opened_from_it_gives_it_to_the_members_search_field', async () => {
   for (const holds of [
     async () => act(() => screen.getByRole('searchbox', { name: 'Search invitations' }).focus()),

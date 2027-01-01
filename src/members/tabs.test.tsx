@@ -145,6 +145,7 @@ test('members_019_as_the_tabs_go_the_focus_of_the_lists_own_buttons_goes_on_as_t
   act(() => screen.getByRole('button', { name: 'Load more' }).focus());
   act(() => hide());
   await waitFor(() => expect(document.activeElement).toBe(rowOf(OLIVIA)));
+  expect(shell.requestsOf(MEMBERS)).toHaveLength(2);
   undrawAndRemoveStandInShell();
 
   await withNotes(INTERNAL_ERROR);
@@ -152,7 +153,6 @@ test('members_019_as_the_tabs_go_the_focus_of_the_lists_own_buttons_goes_on_as_t
   act(() => again.focus());
   act(() => hide());
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Try again' })));
-  expect(shell.requestsOf(MEMBERS)).toHaveLength(2);
 });
 
 test('members_019_the_button_fades_in_with_what_takes_the_place_of_the_bars_and_not_where_it_comes_later', async () => {

@@ -217,6 +217,20 @@ test('invitations_026_a_list_of_more_than_a_page_has_a_search_over_it_and_load_m
   await waitFor(() => expect(workspacesNow()).toEqual(['Acme Holdings']));
 });
 
+test('invitations_025_esc_in_the_search_field_empties_it_while_it_holds_words_and_closes_the_popover_then', async () => {
+  const first = pageOf(SECOND, HOLDINGS);
+  await bellDrawn(first, first, first, pageOf(null), first);
+  const popover = await opensTheBell();
+  const field = (await screen.findByRole('searchbox')) as HTMLInputElement;
+  await changeTheSearch((person) => person.type(field, 'zoe'));
+
+  await userEvent.keyboard('{Escape}');
+
+  expect([field.value, screen.queryByRole('dialog')]).toEqual(['', popover]);
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
 test('invitations_026_a_page_with_no_row_and_a_next_one_says_neither_that_none_waits_nor_that_none_matches', async () => {
   const shell = await bellDrawn(pageOf(SECOND));
   await opensTheBell();

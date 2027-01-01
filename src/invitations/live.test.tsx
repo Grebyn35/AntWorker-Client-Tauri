@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/dom';
+import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test, vi } from 'vitest';
@@ -55,9 +55,22 @@ test('invitations_010_one_that_changed_is_read_again_where_a_row_shows_it_and_go
   expect(shell.requestsOf(INVITATION)).toEqual([]);
   await sends(shell, invitationFrame('invitation.updated', ZOE));
   expect(wordsIn('Invitations')[0]?.[1]).toBe('Admin');
+  // And fades in, as what changes in place does.
+  expect(within(rowOf(ZOE)).getByText('Admin').className).toBe('motion-fade-in');
   await sends(shell, invitationFrame('invitation.updated', ZOE));
 
   expect(await screen.findByText('No invitations waiting')).toBeDefined();
+});
+
+test('invitations_010_the_words_of_a_role_that_changed_fade_in_where_the_row_has_no_menu_of_it', async () => {
+  const shell = await tabDrawn({ role: 'admin' }, pageOf(null, ZOE));
+  await emailsShown(1);
+  expect(within(rowOf(ZOE)).getByText('Member').className).toBe('');
+  shell.replies(INVITATION, invitationRead(ZOE, { role: 'admin' }));
+
+  await sends(shell, invitationFrame('invitation.updated', ZOE));
+
+  expect(within(rowOf(ZOE)).getByText('Admin').className).toBe('motion-fade-in');
 });
 
 test('invitations_011_the_row_of_one_that_was_cancelled_or_declined_fades_and_goes_with_no_read', async () => {

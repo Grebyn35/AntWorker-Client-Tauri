@@ -218,7 +218,7 @@ export function useTakesFocusBack(focus: LostFocus): RefObject<HTMLButtonElement
 
 /** What a list holds of the focus of its buttons that go ({@link useListFocus}). */
 export interface ListFocus {
-  /** That of its note's `Try again`, which the note takes, and of the button that clears its search or its filter. */
+  /** That of its note's `Try again`, which the note takes, and of what the note can take the place of, such as the button that clears its search or its filter. */
   readonly note: LostFocus;
   /** That of its foot's button, which the foot takes. */
   readonly foot: LostFocus;

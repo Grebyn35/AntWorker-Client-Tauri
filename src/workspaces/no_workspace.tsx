@@ -15,11 +15,11 @@ import { say } from './words';
 
 /** What the page shows of the invitations that wait for the person. */
 interface Invitations {
-  /** Whether they are read for the first time, while which nothing on the page can be pressed (UI-08). */
+  /** Whether they are read for the first time, or again after that failed, while which nothing on the page can be pressed (UI-08). */
   readonly reading: boolean;
   /** The line under the title, which says the ways on that they give, or `null` for the page's own. */
   readonly line: string | null;
-  /** What stands under the page's own, or `null` where none waits. */
+  /** What stands under the page's own, or `null` in a deployment without invitations. */
   readonly section: ReactNode;
 }
 
