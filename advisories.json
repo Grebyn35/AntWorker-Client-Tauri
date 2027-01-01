@@ -14,9 +14,5 @@
   {
     "id": "RUSTSEC-2026-0372",
     "reason": "zvariant_derive is listed as unmaintained. zbus brings it, which opener takes on Linux alone, and the shell takes opener on Windows alone, so no build of the workspace compiles it: `cargo tree --workspace --all-features --target <system> -e all -i zvariant_derive` prints no crate for any of the four systems that the client is built for."
-  },
-  {
-    "id": "RUSTSEC-2026-0724",
-    "reason": "A message on the session bus with a header field that zbus doesn't know has it stop reading from the bus. opener takes zbus on Linux alone, and the shell takes opener on Windows alone, so no build of the workspace compiles it: `cargo tree --workspace --all-features --target <system> -e all -i zbus` prints no crate for any of the four systems that the client is built for."
   }
 ]
