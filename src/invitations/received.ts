@@ -69,7 +69,7 @@ export interface Received extends Omit<LiveList<ReceivedInvitation, Asks>, 'live
 interface Answering {
   /** What holds the answers that are under way, also once the list has gone. */
   readonly changes: Changes;
-  /** Is called once an answer was given, so that one fewer waits. */
+  /** Is called once an answer was given, after which one fewer may wait. */
   readonly onAnswered: () => void;
   /** Is called once the workspace of an accepted invitation is open. */
   readonly onOpened: () => void;

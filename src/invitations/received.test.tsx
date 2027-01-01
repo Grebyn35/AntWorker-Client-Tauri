@@ -88,7 +88,7 @@ test('invitations_028_who_is_a_member_already_has_the_workspace_opened_too', asy
 
   await waitFor(() => expect(open()).toBe('Northwind'));
   expect(screen.queryByRole('alertdialog')).toBeNull();
-  // Counted again, since one fewer waits.
+  // Counted again, since the person answered one (INVITATIONS-024).
   expect(shell.requestsOf(RECEIVED)).toHaveLength(reads + 1);
 });
 
