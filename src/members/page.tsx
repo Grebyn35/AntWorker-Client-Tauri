@@ -3,7 +3,7 @@
 // `App-02-Members-states.dc.html`, MEMBERS-001 to MEMBERS-009), which follows the frames of the
 // stream.
 
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { SearchField, SegmentedControl, Skeleton, Table } from '../components';
 import type { Member, Role } from '../contract';
 import type { Page } from '../navigation';
@@ -19,17 +19,13 @@ import {
   NoneMatch,
   NothingFound,
   PicturesWithin,
-  useList,
   useListFocus,
 } from '../shell';
-import { useFrames, useSession } from '../startup';
+import { useSession } from '../startup';
 import { useMaySend, useOpenWorkspace } from '../workspaces';
-import { type Asks, idOf, Live, MEMBERS } from './live';
+import { type Asks, MEMBERS, useMembers } from './live';
 import { Bars, ROLE_WORDS, Rows } from './table';
 import { say } from './words';
-
-/** What the list is asked for as the page shows: every member. */
-const EVERYONE: Asks = { search: '', role: null };
 
 /** The roles that the filter offers, in its order, each with its words, and `null` for every one. */
 const FILTERS: readonly (readonly [Role | null, string])[] = [
@@ -38,28 +34,6 @@ const FILTERS: readonly (readonly [Role | null, string])[] = [
   ['admin', ROLE_WORDS.admin],
   ['member', ROLE_WORDS.member],
 ];
-
-/**
- * The list of the members of `workspace`, whose pages it reads as it is drawn, and which the frames
- * of the stream change as they arrive, with how each row that moves does (ARCH-13, MEMBERS-010 to
- * MEMBERS-017).
- */
-function useMembers(workspace: string): readonly [List<Member, Asks>, Moving] {
-  const [moving, draw] = useState<Moving>(new Map());
-  const [live] = useState(() => new Live(workspace, draw));
-  const list = useList(live.readPage, EVERYONE, ({ user_id }) => idOf(user_id));
-  const { change, follow, now } = list;
-  // Attached in the commit that draws the page, as its frames are asked for.
-  useLayoutEffect(() => live.attach({ change, follow, now }), [live, change, follow, now]);
-  useFrames('member.joined', live.frame);
-  useFrames('member.left', live.frame);
-  useFrames('member.removed', live.frame);
-  useFrames('member.role_changed', live.frame);
-  useFrames('member.updated', live.frame);
-  useFrames('workspace.transferred', live.frame);
-  useFrames('stream.opened', live.frame);
-  return [list, moving];
-}
 
 /** The role filter, of which `role` is chosen, and a press of another calls `onChoose` with it (MEMBERS-007). */
 function RoleFilter({
@@ -183,7 +157,7 @@ interface MembersProps {
  * pressed (UI-08), and what takes their place fades in.
  */
 function Members({ workspace, you }: MembersProps) {
-  const [list, moving] = useMembers(workspace);
+  const { list, moving } = useMembers(workspace);
   const [words, setWords] = useState('');
   const [role, setRole] = useState<Role | null>(null);
   const field = useRef<HTMLInputElement>(null);

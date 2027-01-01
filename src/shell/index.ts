@@ -10,7 +10,7 @@
 // section of a page, and those in which a person changes a name and a picture in place, with the changes that
 // are under way; the frame, the form and the openings of a dialog, and whether a part of an area still
 // shows; the read of one thing that an area holds, and the version of it that a change names; the reading of a list's pages, with the parts that every list draws
-// alike, how its rows come and go, and the picture of a person; the focus of a button that goes from the page, which goes on to another element; what the
+// alike, the rows of a list that frames change one by one, how they come and go, and the picture of a person; the focus of a button that goes from the page, which goes on to another element; what the
 // shell holds and tells the window of by a message, as the window's code reads it; the update that
 // is ready and the restart that installs it, which the window holds for every screen, with the
 // toast where that fails; the column and the panel of the screens before the app, with the line
@@ -87,6 +87,7 @@ export {
 export { type HeldRead, type ReadState, useHeldRead } from './held_read';
 export { type List, type ListPage, type ListShown, type ReadPage, useList } from './list';
 export { CellBar, ListCard, ListFoot, ListSearching, NoneMatch, NothingFound } from './list_parts';
+export { type LiveKind, type LiveList, useLiveList } from './live_rows';
 export { write } from './logger';
 export { NameSection } from './name_section';
 export { useOpening } from './opening';
