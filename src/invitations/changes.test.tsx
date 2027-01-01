@@ -127,6 +127,26 @@ test('invitations_015_a_choice_of_another_role_reads_the_invitation_and_changes_
   expect(rolesNow()).toEqual(['Admin', 'Admin']);
   expectWorking(roleButtonOf(ZOE) as HTMLElement, false);
   expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(document.activeElement).toBe(roleButtonOf(ZOE));
+});
+
+test('components_016_a_typed_letter_in_a_menu_of_a_row_moves_to_what_starts_with_it', async () => {
+  await invitationsOf([ZOE]);
+  for (const [button, from, letter, words] of [
+    [roleButtonOf(ZOE), '{End}', 'a', 'Admin'],
+    [roleButtonOf(ZOE), '{Home}', 'm', 'Member'],
+    [actionsButtonOf(ZOE), '{End}', 's', 'Send again'],
+    [actionsButtonOf(ZOE), '{Home}', 'c', 'Cancel invitation'],
+  ] as const) {
+    await userEvent.click(button as HTMLElement);
+    await screen.findByRole('menu');
+    await userEvent.keyboard(from);
+    expect(document.activeElement?.textContent).not.toBe(words);
+    await userEvent.keyboard(letter);
+    expect(document.activeElement?.textContent).toBe(words);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  }
 });
 
 test('invitations_015_the_role_that_an_invitation_offers_is_ticked_and_a_choice_of_it_sends_nothing', async () => {
@@ -193,6 +213,7 @@ test('invitations_017_a_failure_of_each_kind_of_a_change_of_role_or_a_send_again
   ] as const) {
     for (const failure of FAILURES) {
       const shell = await invitationsOf([ZOE]);
+      reduceMotion();
       shell.replies(INVITATION, invitationRead(ZOE));
       shell.replies(operation, failure);
 

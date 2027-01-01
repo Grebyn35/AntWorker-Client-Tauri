@@ -131,6 +131,7 @@ test('invitations_032_once_the_last_one_is_declined_the_page_says_its_own_again'
 
   expect(line()).toBe('Create one to get started.');
   expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'No workspace' }));
 });
 
 test('invitations_032_a_search_that_finds_none_says_so_on_the_page', async () => {

@@ -29,12 +29,7 @@ function Notifications({
   return (
     <>
       <h2 className="type-label-strong m-0 px-2 pt-2 pb-1 text-ink">{say.notifications}</h2>
-      <ReceivedList
-        received={received}
-        place="popover"
-        // Where none waits any more, the popover itself takes the focus, so that Esc closes it.
-        giveFocus={(holder) => holder?.closest<HTMLElement>('[role="dialog"]')?.focus()}
-      />
+      <ReceivedList received={received} place="popover" />
     </>
   );
 }

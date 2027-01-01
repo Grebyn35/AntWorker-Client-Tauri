@@ -10,6 +10,7 @@ import {
   ACCEPT,
   answerButton,
   bell,
+  bellDrawnFor,
   DECLINE,
   HOLDINGS,
   invitationFrame,
@@ -233,6 +234,19 @@ test('invitations_027_a_frame_names_an_invitation_whose_id_was_read_in_capitals'
   expect(workspacesNow()).toEqual(['Acme Holdings']);
 });
 
+test('invitations_027_the_frame_of_the_persons_own_joining_names_the_session_whose_id_was_read_in_capitals', async () => {
+  const session = { ...aSession, id: aSession.id.toUpperCase() };
+  const shell = await bellDrawnFor({ kind: 'signed_in', session }, pageOf(null, TO_NORTHWIND));
+  await opensTheBell();
+  await screen.findByText(/invited you/);
+  const reads = shell.requestsOf(RECEIVED).length;
+
+  await sends(shell, joinedHere());
+
+  // The count's alone.
+  expect(shell.requestsOf(RECEIVED)).toHaveLength(reads + 1);
+});
+
 test('invitations_030_decline_asks_nothing_more_and_its_row_goes_with_focus_on_the_next_one', async () => {
   const shell = await popoverOf([TO_NORTHWIND, HOLDINGS]);
   shell.replies(DECLINE, { kind: 'waits' });
@@ -270,6 +284,10 @@ test('invitations_030_one_that_was_gone_already_is_declined_as_the_person_asked_
   expect(screen.queryByRole('alertdialog')).toBeNull();
   // In the turn in which the row goes, and not in a later frame, in which React Aria would look for what holds it.
   expect(document.activeElement).toBe(popover());
+  // One that comes takes no focus from there.
+  shell.replies(RECEIVED, pageOf(null, HOLDINGS));
+  await sends(shell, invitationFrame('invitation.received', HOLDINGS));
+  expect([workspacesNow(), document.activeElement]).toEqual([['Acme Holdings'], popover()]);
   vi.useRealTimers();
   await userEvent.keyboard('{Escape}');
   await waitFor(() => expect(document.activeElement).toBe(bell()));

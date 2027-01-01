@@ -174,8 +174,8 @@ function Bars() {
 interface ReceivedListProps {
   readonly received: Received;
   readonly place: Place;
-  /** Gives focus on where the last control of the list went with it, of which it takes the element that held them. */
-  readonly giveFocus: (holder: Element | null) => void;
+  /** Gives focus on where the last control of the list on a page went with it. The popover takes it itself (SHELL-160). */
+  readonly giveFocus?: () => void;
 }
 
 /**
@@ -188,6 +188,11 @@ interface ReceivedListProps {
 export function ReceivedList({ received, place, giveFocus }: ReceivedListProps) {
   const { list } = received;
   const { shown } = list;
+  const isNone =
+    shown.kind === 'rows' &&
+    shown.rows.length === 0 &&
+    shown.next_cursor === null &&
+    shown.asks.search === '';
   const [hasSearch, setHasSearch] = useState(false);
   const [words, setWords] = useState('');
   const field = useRef<HTMLInputElement>(null);
@@ -199,12 +204,12 @@ export function ReceivedList({ received, place, giveFocus }: ReceivedListProps) 
       if (first) {
         first.focus();
       } else {
-        giveFocus(holder.current);
+        giveFocus?.();
       }
     }
   };
-  const focus = useListFocus(giveOn);
-  const rowFocus = useLostFocus(giveOn);
+  const focus = useListFocus(giveOn, isNone);
+  const rowFocus = useLostFocus(giveOn, isNone);
   const opened = useRef(place === 'popover');
   useLayoutEffect(() => {
     if (opened.current && shown.kind !== 'bars') {
@@ -220,11 +225,6 @@ export function ReceivedList({ received, place, giveFocus }: ReceivedListProps) 
     setWords(next);
     list.search(next);
   };
-  const isNone =
-    shown.kind === 'rows' &&
-    shown.rows.length === 0 &&
-    shown.next_cursor === null &&
-    shown.asks.search === '';
   let content = null;
   if (shown.kind === 'bars') {
     content = <Bars />;

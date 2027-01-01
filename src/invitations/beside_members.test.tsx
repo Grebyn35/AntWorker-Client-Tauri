@@ -47,6 +47,7 @@ test('invitations_001_without_the_feature_or_the_permission_the_page_has_no_tabs
     { workspace: acmeWithout('invitations.read') },
   ]) {
     const shell = await membersDrawn(of, pageOf(null, ZOE));
+    await sends(shell, memberFrame('member.joined', MIA));
 
     expect(screen.queryByRole('tab', { name: /Invitations/ })).toBeNull();
     expect(screen.queryByRole('tabpanel')).toBeNull();

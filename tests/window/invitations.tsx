@@ -18,7 +18,7 @@ import type {
 import { Bell, BesideMembers, OnNoWorkspace } from '../../src/invitations';
 import { useMembersPage } from '../../src/members';
 import { Toasts } from '../../src/shell';
-import { HeldWorkspace, NoWorkspace, useOpenWorkspace } from '../../src/workspaces';
+import { HeldWorkspace, NoWorkspace, useOpenWorkspace, WorkspaceControl } from '../../src/workspaces';
 import { changeTheSearch } from './list';
 import { ADAM, MEMBER, memberRead, OLIVIA } from './members';
 import type { Reply, StandInShell } from './shell';
@@ -294,13 +294,18 @@ function BellAndWorkspace() {
   );
 }
 
-/** Draws `node` on `shell`, as the window's composition file draws what the window's frame holds, in a deployment that offers `offered`, beside the region of the toasts, on a system whose settings are light and full motion. */
-function drawnInStart(shell: StandInShell, node: ReactNode, offered = WITH_INVITATIONS): void {
+/** Draws `node` on `shell`, as the window's composition file draws what the window's frame holds, for the session `session`, in a deployment that offers `offered`, beside the region of the toasts, on a system whose settings are light and full motion. */
+function drawnInStart(
+  shell: StandInShell,
+  node: ReactNode,
+  offered = WITH_INVITATIONS,
+  session = signedIn,
+): void {
   giveSystemTheme(window, false);
   startedOn(
     shell,
     [read(offered)],
-    [signedIn],
+    [session],
     <>
       <HeldWorkspace>{node}</HeldWorkspace>
       <Toasts />
@@ -308,11 +313,14 @@ function drawnInStart(shell: StandInShell, node: ReactNode, offered = WITH_INVIT
   );
 }
 
-/** Draws the bell, of a person who is in Acme, on a stand-in whose reads of their invitations give `replies`, in turn, of which the first answers the count, once that is asked for. */
-export async function bellDrawn(...replies: Reply[]): Promise<StandInShell> {
+/** Draws the bell, as {@link bellDrawnFor} does, for the session that the tests hold. */
+export const bellDrawn = (...replies: Reply[]): Promise<StandInShell> => bellDrawnFor(signedIn, ...replies);
+
+/** Draws the bell, for the session `session` of a person who is in Acme, on a stand-in whose reads of their invitations give `replies`, in turn, of which the first answers the count, once that is asked for. */
+export async function bellDrawnFor(session: typeof signedIn, ...replies: Reply[]): Promise<StandInShell> {
   const shell = shellKeeping(workspacesRead(ACME));
   shell.replies(RECEIVED, ...replies);
-  drawnInStart(shell, <BellAndWorkspace />);
+  drawnInStart(shell, <BellAndWorkspace />, WITH_INVITATIONS, session);
   await screen.findByRole('heading', { name: 'Acme' });
   await waitFor(() => expect(shell.requestsOf(RECEIVED)).toHaveLength(1));
   await act(async () => undefined);
@@ -357,18 +365,21 @@ export function answerButton(name: 'Accept' | 'Decline', workspace: string): HTM
   return within(row as HTMLElement).getByRole('button', { name });
 }
 
-/** What the window shows of a person who is in no workspace, or the name of the one that is open. */
+/** What the window shows of a person who is in no workspace, under the workspace's control, or the name of the one that is open. */
 function NoWorkspaceOrOne() {
   const read = useOpenWorkspace();
   if (read.state !== 'read') {
     return null;
   }
   return read.open === null ? (
-    <NoWorkspace
-      went={read.went}
-      onCreated={(workspace) => read.choose(workspace, false)}
-      withInvitations={OnNoWorkspace}
-    />
+    <>
+      <WorkspaceControl open={null} folded={false} onOpen={read.choose} />
+      <NoWorkspace
+        went={read.went}
+        onCreated={(workspace) => read.choose(workspace, false)}
+        withInvitations={OnNoWorkspace}
+      />
+    </>
   ) : (
     <h1>{read.open.name}</h1>
   );

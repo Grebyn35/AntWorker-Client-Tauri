@@ -4,7 +4,7 @@ import { act } from 'react';
 import { expect, test, vi } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { moveClock } from '../../tests/window/clock';
-import { expectTheNextTryAgainToTakeFocus, focusByKeyboard } from '../../tests/window/controls';
+import { focusByKeyboard, pressByKey } from '../../tests/window/controls';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   answerButton,
@@ -154,12 +154,33 @@ test('invitations_026_while_they_are_read_bars_stand_under_the_heading_and_a_fai
 test('invitations_026_the_focus_of_try_again_goes_to_the_one_that_shows_again_and_then_to_the_first_row', async () => {
   const shell = await bellDrawn(pageOf(null), INTERNAL_ERROR);
   await opensTheBell();
-  await expectTheNextTryAgainToTakeFocus();
+  for (const [answer, taker] of [
+    [INTERNAL_ERROR, () => screen.getByRole('button', { name: 'Try again' })],
+    [pageOf(null, HOLDINGS), () => answerButton('Accept', 'Acme Holdings')],
+  ] as const) {
+    shell.replies(RECEIVED, { kind: 'waits' });
+    await pressByKey(await screen.findByRole('button', { name: 'Try again' }));
+    // While the list is read, no control of the popover has the focus, such as the one that closes it.
+    expect(document.activeElement).toBe(popover());
+
+    await act(async () => shell.answerWaiting(RECEIVED, answer));
+
+    expect(document.activeElement).toBe(taker());
+  }
+});
+
+test('invitations_026_where_the_list_that_try_again_read_holds_none_the_popover_keeps_the_focus_as_one_comes', async () => {
+  const shell = await bellDrawn(INTERNAL_ERROR);
+  await opensTheBell();
+  const again = await screen.findByRole('button', { name: 'Try again' });
+  shell.replies(RECEIVED, pageOf(null));
+  await pressByKey(again);
+  await screen.findByText('Nothing is waiting for you.');
   shell.replies(RECEIVED, pageOf(null, HOLDINGS));
 
-  await userEvent.keyboard('{Enter}');
+  await sends(shell, invitationFrame('invitation.received', HOLDINGS));
 
-  await waitFor(() => expect(document.activeElement).toBe(answerButton('Accept', 'Acme Holdings')));
+  expect([workspacesNow(), document.activeElement]).toEqual([['Acme Holdings'], popover()]);
 });
 
 test('invitations_026_a_list_of_more_than_a_page_has_a_search_over_it_and_load_more_under_it', async () => {
@@ -190,13 +211,17 @@ test('invitations_026_a_list_of_more_than_a_page_has_a_search_over_it_and_load_m
 test('invitations_026_a_page_with_no_row_and_a_next_one_says_neither_that_none_waits_nor_that_none_matches', async () => {
   const shell = await bellDrawn(pageOf(SECOND));
   await opensTheBell();
-  const field = await screen.findByRole('searchbox', { name: 'Search invitations by workspace' });
+  const field = await screen.findByPlaceholderText('Search by workspace');
   expect(screen.queryByText('Nothing is waiting for you.')).toBeNull();
   expect(screen.getByRole('button', { name: 'Load more' })).toBeDefined();
   shell.replies(RECEIVED, pageOf(SECOND));
 
   await changeTheSearch((person) => person.type(field, 'zoe'));
 
+  expectRightUnder(
+    screen.getByText('Searching').closest('[role="status"]') as Element,
+    field.closest('.search-field') as Element,
+  );
   await waitFor(() => expect(shell.requestsOf(RECEIVED).at(-1)).toEqual(pageAsked({ search: 'zoe' })));
   await settled();
   expect(screen.queryByText('No invitations match “zoe”')).toBeNull();

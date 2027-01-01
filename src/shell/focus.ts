@@ -4,8 +4,14 @@
 
 import { type RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
-/** Whether no element of the page holds focus but its body, which holds it where nothing else does. */
-const nowhere = (): boolean => document.activeElement === null || document.activeElement === document.body;
+/**
+ * Whether no element of the page holds focus but its body, which holds it where nothing else does, or `stood`,
+ * the dialog that holds it for a control that went from it ({@link useLostFocus}).
+ */
+const nowhere = (stood: Element | null = null): boolean => {
+  const { activeElement } = document;
+  return activeElement === null || activeElement === document.body || activeElement === stood;
+};
 
 /**
  * The dialog that `element` stands in, a confirmation among them, or `null` where it stands in none,
@@ -41,15 +47,23 @@ interface Lost {
  * it's you, and holds it, the focus is still lost, and the screen is drawn again once the dialog has
  * gone and left it to the page's body. A note's or a panel's button takes the focus by itself where
  * it shows ({@link useTakesFocusBack}).
+ *
+ * Until an element takes it, the dialog that the button stood in holds it, from the turn in which the
+ * button goes, so that Esc closes that dialog (SHELL-160). Chromium 159 tells of the focus that an
+ * element takes with it from the page, after which React Aria gives it to the dialog's first control in
+ * the next frame, in a popover its hidden one that closes it, and WebKitGTK 2.50.4 tells of nothing, so
+ * that nothing would hold it.
+ * Where `ends` is true, as where the screen shows nothing that the focus is for, it stays there, and
+ * is lost no more.
  */
-export function useLostFocus(give?: () => void): LostFocus {
+export function useLostFocus(give?: () => void, ends = false): LostFocus {
   /** What was lost, or `null` while nothing is. */
   const [held, setHeld] = useState<Lost | null>(null);
   /** Reads which element holds focus, where one does. */
   const look = useCallback(
     () =>
       setHeld((held) => {
-        if (held === null || nowhere()) {
+        if (held === null || nowhere(held.stood)) {
           return held;
         }
         const over = dialogOf(document.activeElement);
@@ -61,8 +75,14 @@ export function useLostFocus(give?: () => void): LostFocus {
     [],
   );
   useLayoutEffect(() => {
-    if (held !== null && nowhere()) {
+    if (held !== null && nowhere(held.stood)) {
       give?.();
+      if (nowhere(held.stood)) {
+        (held.stood as HTMLElement | null)?.focus();
+        if (ends) {
+          setHeld(null);
+        }
+      }
     }
     look();
   });
@@ -187,12 +207,12 @@ export function useGivesFocusOn(isOpen: boolean, opener: RefObject<Element | nul
 /**
  * The ref of a button that is drawn and goes as {@link useLosesFocus} says, and that takes the
  * focus that `focus` lost once it shows again, at the first drawing at which it isn't disabled and
- * no other element holds focus: a button that waits takes it (COMPONENTS-040).
+ * no other element holds focus but the dialog that it stands in: a button that waits takes it (COMPONENTS-040).
  */
 export function useTakesFocusBack(focus: LostFocus): RefObject<HTMLButtonElement | null> {
   const button = useLosesFocus(focus);
   useLayoutEffect(() => {
-    if (focus.lost && nowhere()) {
+    if (focus.lost && nowhere(dialogOf(button.current))) {
       button.current?.focus();
     }
   });
@@ -214,13 +234,13 @@ export interface ListFocus {
  * the first row that a page added, or the last row where it added none, as the list says which
  * ({@link ListFocus.addedRow}), and where it draws none, to `field`, the list's search
  * field, or its first filter where it has none, or a function that gives focus to its first control, and focus that its note's `Try again` lost, or the button that clears its search or its filter,
- * goes to `field`, each once it shows. The two are held apart, since a note that takes the rows' place
- * takes back nothing that the foot's button lost.
+ * goes to `field`, each once it shows, and the last two only until `ends` is true, as {@link useLostFocus}
+ * says. The foot's is held apart, since a note that takes the rows' place takes back nothing of it.
  */
-export function useListFocus(field: RefObject<HTMLElement | null> | (() => void)): ListFocus {
+export function useListFocus(field: RefObject<HTMLElement | null> | (() => void), ends = false): ListFocus {
   const added = useRef<HTMLElement | null>(null);
   const toField = typeof field === 'function' ? field : () => field.current?.focus();
-  const note = useLostFocus(toField);
+  const note = useLostFocus(toField, ends);
   const foot = useLostFocus(() => {
     if (added.current === null) {
       toField();

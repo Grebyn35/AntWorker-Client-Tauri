@@ -28,7 +28,13 @@ import {
 } from '../../tests/window/invitations';
 import { FAILURES, SECOND } from '../../tests/window/list';
 import { ADAM, MEMBER, memberRead, NO_SUCH as NO_MEMBER } from '../../tests/window/members';
-import { expectInOrder, expectNoBars, expectRightUnder, expectStillBars } from '../../tests/window/page';
+import {
+  expectInOrder,
+  expectNoBars,
+  expectRightBeside,
+  expectRightUnder,
+  expectStillBars,
+} from '../../tests/window/page';
 import { AVATAR_PATH } from '../../tests/window/pictures';
 import { columnsOf, sends, wordsIn } from '../../tests/window/table';
 import { ACME } from '../../tests/window/workspaces';
@@ -186,6 +192,21 @@ test('invitations_008_load_more_adds_the_next_page_and_focus_goes_to_its_first_r
   expect(shell.requestsOf(INVITATIONS).at(-1)).toEqual(pageAsked({ cursor: SECOND }));
   await waitFor(() => expect(document.activeElement).toBe(rowOf(INVITEE)));
   expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+});
+
+test('invitations_008_searching_stands_beside_the_field_while_the_search_is_read', async () => {
+  const shell = await invitationsOf([ZOE], { kind: 'waits' });
+  expect(field().placeholder).toBe('Search invitations');
+
+  await searchFor('sam');
+
+  expectRightBeside(
+    field().closest('.search-field') as Element,
+    screen.getByText('Searching').closest('[role="status"]') as Element,
+  );
+  await act(async () => shell.answerWaiting(INVITATIONS, pageOf(null, SAM)));
+  expect(await emailsShown(1)).toEqual(['sam@example.com']);
+  expect(screen.queryByText('Searching')).toBeNull();
 });
 
 test('invitations_008_a_page_with_no_row_and_a_next_one_has_load_more_under_it', async () => {
