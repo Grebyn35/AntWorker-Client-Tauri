@@ -10,6 +10,7 @@ import {
   ListCard,
   type ListFocus,
   ListFoot,
+  ListRows,
   ListSearching,
   type ListShown,
   type LiveList,
@@ -142,17 +143,19 @@ function Place({
       </Table.Footer>
     );
     place = (
-      <Rows
-        invitations={rows}
-        actionsOf={actionsOf}
-        personOf={personOf}
-        moving={moving}
-        added={shown.added}
-        addedRow={focus.addedRow}
-        giveFocus={giveFocus}
-        focus={rowFocus}
-        foot={shown.next_cursor === null ? undefined : foot}
-      />
+      <ListRows focus={rowFocus}>
+        <Rows
+          invitations={rows}
+          actionsOf={actionsOf}
+          personOf={personOf}
+          moving={moving}
+          added={shown.added}
+          addedRow={focus.addedRow}
+          giveFocus={giveFocus}
+          focus={rowFocus}
+          foot={shown.next_cursor === null ? undefined : foot}
+        />
+      </ListRows>
     );
   } else {
     place = (

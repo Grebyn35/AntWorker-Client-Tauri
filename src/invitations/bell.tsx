@@ -4,17 +4,18 @@
 
 import { useCallback, useState } from 'react';
 import { Popover, Sidebar, Tooltip } from '../components';
+import { useOpening } from '../shell';
 import { useHeldInvitations } from './held';
 import { useReceived } from './received';
 import { ReceivedList } from './received_rows';
 import { say } from './words';
 
-/** What the popover holds, which is read anew each time that it opens. */
-function Notifications({ close }: { readonly close: () => void }) {
+/** What the popover holds, which is read anew each time that it opens, and which still shows while it fades out. */
+function Notifications({ isOpen, close }: { readonly isOpen: boolean; readonly close: () => void }) {
   return (
     <>
       <h2 className="type-label-strong m-0 px-2 pt-2 pb-1 text-ink">{say.notifications}</h2>
-      <ReceivedList received={useReceived(close)} place="popover" />
+      <ReceivedList received={useReceived(close, isOpen)} place="popover" />
     </>
   );
 }
@@ -26,6 +27,7 @@ function Notifications({ close }: { readonly close: () => void }) {
  */
 export function Bell() {
   const [isOpen, setOpen] = useState(false);
+  const opening = useOpening(isOpen);
   const { waiting, countAgain } = useHeldInvitations();
   const close = useCallback(() => setOpen(false), []);
   const name = waiting === null ? say.notifications : say.waiting(waiting);
@@ -46,8 +48,8 @@ export function Bell() {
         <Tooltip.Content placement="right">{name}</Tooltip.Content>
       </Tooltip>
       <Popover.Content placement="top start" className="w-[336px]">
-        <Popover.Dialog aria-label={say.notifications} className="flex flex-col p-1.5">
-          <Notifications close={close} />
+        <Popover.Dialog key={opening} aria-label={say.notifications} className="flex flex-col p-1.5">
+          <Notifications isOpen={isOpen} close={close} />
         </Popover.Dialog>
       </Popover.Content>
     </Popover>

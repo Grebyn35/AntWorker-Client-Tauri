@@ -12,6 +12,7 @@ import {
   INVITATIONS,
   INVITE,
   INVITEE,
+  invitationFrame,
   invitationsOf,
   inviting,
   membersDrawn,
@@ -25,6 +26,7 @@ import { FAILURES } from '../../tests/window/list';
 import { expectRightUnder, toastOf } from '../../tests/window/page';
 import { expectToGoWithTheSession } from '../../tests/window/settings';
 import type { StandInShell } from '../../tests/window/shell';
+import { reduceMotion } from '../../tests/window/system';
 import { sends } from '../../tests/window/table';
 import { expectToastOf } from '../../tests/window/toasts';
 import { workspaceRead, workspaceUpdated } from '../../tests/window/window_frame_reads';
@@ -183,6 +185,30 @@ test('invitations_020_an_address_that_was_invited_already_has_its_invitation_ren
   expect(screen.getByText(line)).toBeDefined();
   expect(emailsNow()).toEqual(['zoe@example.com']);
   followRegion(null);
+});
+
+test('invitations_020_an_invitation_that_goes_while_it_is_renewed_doesnt_come_back_with_the_answer', async () => {
+  const shell = await invitationsOf([ZOE, INVITEE]);
+  reduceMotion();
+  shell.replies(INVITE, { kind: 'waits' });
+  await invitingZoe();
+  await userEvent.keyboard('{Enter}');
+  await sends(shell, invitationFrame('invitation.cancelled', ZOE));
+
+  await act(async () => shell.answerWaiting(INVITE, answered(200)));
+
+  await waitFor(() => expect(emailsNow()).toEqual(['invitee@example.com']));
+});
+
+test('invitations_020_enter_on_the_choice_sends_the_form_and_gives_the_field_its_focus', async () => {
+  const shell = await invitingZoeAsAdmin();
+  shell.replies(INVITE, { kind: 'waits' });
+  expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Admin' }));
+
+  await userEvent.keyboard('{Enter}');
+
+  expect(shell.requestsOf(INVITE)).toEqual([invites('zoe@example.com', 'admin')]);
+  expect(document.activeElement).toBe(address());
 });
 
 test('invitations_020_the_toast_goes_with_the_session', async () => {

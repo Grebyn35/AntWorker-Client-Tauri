@@ -8,6 +8,7 @@ import {
   type SendFailure,
   type Theme,
   toastFailure,
+  useOpening,
   usePicture,
   useWait,
   version,
@@ -77,6 +78,7 @@ interface AccountMenuProps {
  */
 export function AccountMenu({ account, folded, onAccount, signOut, beside }: AccountMenuProps) {
   const [open, setOpen] = useState(false);
+  const opening = useOpening(open);
   // Read as the sign-out ends: the person may have closed the menu meanwhile.
   const shows = useRef(open);
   useLayoutEffect(() => {
@@ -135,7 +137,7 @@ export function AccountMenu({ account, folded, onAccount, signOut, beside }: Acc
         <Tooltip.Content placement="right">{account.name}</Tooltip.Content>
       </Tooltip>
       <Popover.Content placement="top start" className="w-[256px]">
-        <Popover.Dialog aria-label={name} className="flex flex-col gap-1 p-1.5">
+        <Popover.Dialog key={opening} aria-label={name} className="flex flex-col gap-1 p-1.5">
           <div className="flex flex-col px-2 py-1.5">
             <span className="type-label-strong text-ink">{account.name}</span>
             <span className="type-meta text-ink-2">{account.email}</span>

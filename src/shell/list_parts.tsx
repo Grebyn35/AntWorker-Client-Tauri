@@ -2,7 +2,7 @@
 // line `Searching`, the card and the bars of its place, and what stands there where nothing was found
 // (`App-02-Members-states.dc.html`, UI-08, ADR-0060).
 
-import type { ReactNode } from 'react';
+import { type ReactNode, useCallback } from 'react';
 import { Button, EmptyState, type IconName, Icons, Skeleton, Spinner } from '../components';
 import { type ListFocus, type LostFocus, useLosesFocus } from './focus';
 import type { List, ListAsks, ListMore } from './list';
@@ -74,6 +74,29 @@ export function ListSearching({ searching }: { readonly searching: boolean }) {
         </>
       ) : null}
     </span>
+  );
+}
+
+/** What holds the table of a list's rows, `children`, and tells `focus` where it goes while a row, or what stands in one, holds the focus, as where the last row goes or a note takes its place (SHELL-161). The foot's button, which stands in the table too, tells its own (SHELL-101). */
+export function ListRows({
+  focus: { lost, lose },
+  children,
+}: {
+  readonly focus: LostFocus;
+  readonly children: ReactNode;
+}) {
+  const ofRow = useCallback(
+    (stood: Element | null): void => {
+      if (document.activeElement?.closest('[role="grid"]')) {
+        lose(stood);
+      }
+    },
+    [lose],
+  );
+  return (
+    <div ref={useLosesFocus<HTMLDivElement>({ lost, lose: ofRow })} className="contents">
+      {children}
+    </div>
   );
 }
 

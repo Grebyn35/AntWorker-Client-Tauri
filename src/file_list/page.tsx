@@ -9,6 +9,7 @@ import {
   ListCard,
   type ListFocus,
   ListFoot,
+  ListRows,
   ListSearching,
   type LostFocus,
   NoneMatch,
@@ -172,20 +173,22 @@ function Place<F extends ListedFile>({ column, downloading, deleteOf, giveFocus,
   return (
     <>
       {note !== null && uploads.length === 0 ? null : (
-        <Rows
-          label={words.title}
-          column={column}
-          uploads={uploads}
-          files={rows}
-          downloading={downloading}
-          moving={moving}
-          added={read?.added ?? null}
-          addedRow={focus.addedRow}
-          deleteOf={deleteOf}
-          giveFocus={giveFocus}
-          focus={rowFocus}
-          foot={(read?.next_cursor ?? null) === null ? undefined : foot}
-        />
+        <ListRows focus={rowFocus}>
+          <Rows
+            label={words.title}
+            column={column}
+            uploads={uploads}
+            files={rows}
+            downloading={downloading}
+            moving={moving}
+            added={read?.added ?? null}
+            addedRow={focus.addedRow}
+            deleteOf={deleteOf}
+            giveFocus={giveFocus}
+            focus={rowFocus}
+            foot={(read?.next_cursor ?? null) === null ? undefined : foot}
+          />
+        </ListRows>
       )}
       {note}
     </>

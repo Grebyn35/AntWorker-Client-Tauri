@@ -18,6 +18,7 @@ import {
   HOLDINGS,
   invitationFrame,
   joinedHere,
+  joining,
   NO_SUCH,
   NOTHING,
   opensTheBell,
@@ -31,6 +32,7 @@ import {
 } from '../../tests/window/invitations';
 import { FAILURES } from '../../tests/window/list';
 import { toastOf } from '../../tests/window/page';
+import { REFERENCE } from '../../tests/window/reference';
 import { aSession } from '../../tests/window/start';
 import { reduceMotion } from '../../tests/window/system';
 import { sends } from '../../tests/window/table';
@@ -58,7 +60,10 @@ test('invitations_028_accept_works_until_the_workspace_is_open_and_then_the_popo
   shell.replies(RECEIVED, pageOf(null, HOLDINGS));
   await sends(shell, joinedHere());
   expect(shell.requestsOf(RECEIVED)).toHaveLength(lists + 1);
+  const reads = shell.requestsOf(RECEIVED).length;
   await act(async () => shell.answerWaiting(ACCEPT, ACCEPTED));
+  // The count's.
+  expect(shell.requestsOf(RECEIVED)).toHaveLength(reads + 1);
   expect(shell.requestsOf(BY_ID)).toEqual([{ operation: BY_ID, path: { workspace_id: NORTHWIND.id } }]);
   expectWorking(answerButton('Accept', 'Northwind'), true);
   expect([popover() !== null, open()]).toEqual([true, 'Acme']);
@@ -98,22 +103,21 @@ test('invitations_028_an_acceptance_that_is_under_way_goes_on_as_the_popover_clo
 });
 
 test('invitations_028_where_the_workspace_couldnt_be_read_a_toast_says_so_and_the_row_goes', async () => {
-  const shell = await popoverOf([HOLDINGS, TO_NORTHWIND]);
-  shell.replies(ACCEPT, ACCEPTED);
-  shell.replies(BY_ID, { kind: 'waits' });
-  await presses('Accept');
+  const shell = await joining();
   vi.useFakeTimers();
 
   await act(async () => shell.answerWaiting(BY_ID, INTERNAL_ERROR));
 
   // The person did join it, so the toast doesn't say that nothing was changed.
   const toast = toastOf("Couldn't open the workspace");
-  expect(
-    within(toast).getByText("You've joined Northwind. Open it from the workspace switcher."),
-  ).toBeDefined();
+  const line = `You've joined Northwind. Open it from the workspace switcher, or quote reference ${REFERENCE}.`;
+  expect(within(toast).getByText(line)).toBeDefined();
+  expect(within(toast).getByRole('button', { name: 'Copy reference' })).toBeDefined();
   expectWorking(answerButton('Accept', 'Northwind'), true);
   moveClock(400);
   expect([workspacesNow(), open()]).toEqual([['Acme Holdings'], 'Acme']);
+  moveClock(60_000);
+  expect(toastOf("Couldn't open the workspace")).toBeDefined();
 });
 
 test('invitations_029_one_that_no_longer_holds_says_so_in_its_row_until_the_popover_opens_again', async () => {
@@ -150,13 +154,19 @@ test('invitations_029_one_that_no_longer_holds_says_so_in_its_row_until_the_popo
 });
 
 test('invitations_029_one_that_is_withdrawn_while_it_is_accepted_stays_until_its_row_says_so', async () => {
-  const shell = await answering('Accept');
+  for (const event of ['invitation.withdrawn', 'invitation.turned_down'] as const) {
+    const shell = await answering('Accept');
+    reduceMotion();
 
-  await sends(shell, invitationFrame('invitation.withdrawn', TO_NORTHWIND));
-  expectWorking(answerButton('Accept', 'Northwind'), true);
-  await act(async () => shell.answerWaiting(ACCEPT, NO_SUCH));
+    await sends(shell, invitationFrame(event, TO_NORTHWIND));
+    expectWorking(answerButton('Accept', 'Northwind'), true);
+    await act(async () => shell.answerWaiting(ACCEPT, NO_SUCH));
 
-  expect(screen.getByText('This invitation is no longer valid.')).toBeDefined();
+    expect(screen.getByText('This invitation is no longer valid.')).toBeDefined();
+    // In its row, and by no toast.
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('invitations_029_one_that_was_sent_again_holds_again_and_no_other', async () => {
@@ -167,7 +177,9 @@ test('invitations_029_one_that_was_sent_again_holds_again_and_no_other', async (
   await waitFor(() => expect(screen.getAllByText('This invitation is no longer valid.')).toHaveLength(2));
   shell.replies(RECEIVED, { kind: 'waits' });
 
-  await sends(shell, invitationFrame('invitation.received', TO_NORTHWIND));
+  // Whatever the case of the letters of its ID.
+  const inCapitals = { ...TO_NORTHWIND, id: TO_NORTHWIND.id.toUpperCase() };
+  await sends(shell, invitationFrame('invitation.received', inCapitals));
 
   await waitFor(() => expect(answerButton('Accept', 'Northwind')).toBeDefined());
   expect(screen.getByText('This invitation is no longer valid.').closest('li')?.textContent).toContain(

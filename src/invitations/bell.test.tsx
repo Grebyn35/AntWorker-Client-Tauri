@@ -31,6 +31,10 @@ import { sends } from '../../tests/window/table';
 /** The read of a page of the person's invitations, with `asked` in its query. */
 const pageAsked = (asked: object = {}) => ({ operation: RECEIVED, query: { limit: 50, ...asked } });
 
+/** The words that a screen reader hears with the button `button`, which say what it answers. */
+const describing = (button: HTMLElement): string | null | undefined =>
+  document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent;
+
 /** What the bell shows on its icon, or `null` where it shows nothing. */
 const badge = (): string | null => bell().textContent || null;
 
@@ -86,7 +90,7 @@ test('invitations_025_the_popover_shows_a_row_of_each_with_its_workspace_who_inv
     },
   ]);
 
-  const rows = screen.getAllByRole('listitem').map((row) => row.querySelector('[id]')?.textContent);
+  const rows = screen.getAllByRole('button', { name: 'Accept' }).map((accept) => describing(accept));
   expect(rows).toEqual([
     'Acme HoldingsAdam Admin invited you as a member. Expires in 6 days.',
     'NorthwindSomeone invited you as an admin. Expires in 2 days.',
@@ -98,9 +102,7 @@ test('invitations_025_the_popover_shows_a_row_of_each_with_its_workspace_who_inv
   const headings = within(popover() as HTMLElement).getAllByRole('heading');
   expect(headings.map((heading) => heading.textContent)).toEqual(['Notifications']);
   const accept = answerButton('Accept', 'Northwind');
-  const described = document.getElementById(accept.getAttribute('aria-describedby') ?? '');
-  expect(described?.textContent).toContain('Northwind');
-  expect(answerButton('Decline', 'Northwind').getAttribute('aria-describedby')).toBe(described?.id);
+  expect(describing(answerButton('Decline', 'Northwind'))).toBe(describing(accept));
   expect(screen.queryByRole('searchbox')).toBeNull();
 });
 

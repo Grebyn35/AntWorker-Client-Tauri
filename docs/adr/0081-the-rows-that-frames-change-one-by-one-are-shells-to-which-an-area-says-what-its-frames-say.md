@@ -15,7 +15,7 @@ Open was where the code stands that the members and the invitations need alike, 
 ## Decision
 
 - **`shell` holds the rows that change one by one,** as `useLiveList` and `LiveRows`, beside `useList`, which reads the pages (ADR-0060). An area gives the read of a page, the read of one item where the API has one, the code that says that there is none, the time that orders the list, and what its filter holds.
-- **The area reads its own frames, and says what each says of an item:** that it came, that it changed, that it is gone, or what it is now. So `shell` names no frame but those of `startup`, which it may not use, and each area's code reads as the list of its frames.
+- **The area reads its own frames, and says what each says of an item:** that it came, that it changed, that it is gone, or what it is now. So the code of the rows names no frame, each of which reaches an area through `startup`, which `shell` may not use, and each area's code reads as the list of its frames.
 - **The answer to the person's own change counts from when its request was sent,** as an answer to a read does. Each change has a frame of its own, which has the item read again, so an answer that is older than another's change doesn't stay.
 - **Where no operation reads one item, the list reads its first page again** for one that came or changed, as it does while a search holds.
 - **`file_list` and `security` keep their own rows.** A file's row takes the place of its upload's, and a session's tells whether the account is signed in elsewhere, which the shared code would have to hold for one list each.

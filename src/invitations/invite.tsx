@@ -129,6 +129,10 @@ function Dialog({ workspace: { id, name }, isOpen, onClose, onSend }: InviteSome
       title: say.couldntSend,
       send: async () => {
         setError(null);
+        // A radio that comes to be disabled loses the focus, which WebKitGTK gives to nothing, so the field takes it, which waits.
+        if (document.activeElement?.closest('[role="radiogroup"]')) {
+          field.current?.focus();
+        }
         const joins = onSend();
         const { status, body } = await send({
           operation: INVITE,

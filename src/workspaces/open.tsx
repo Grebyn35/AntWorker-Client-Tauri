@@ -4,7 +4,7 @@
 // since (WORKSPACES-005), or that the person created or joined (WORKSPACES-048, WORKSPACES-057), each of which the device keeps (WORKSPACES-011), and which the area reads
 // again where a frame says that it changed (WORKSPACES-012), and in whose place the next opens
 // where it went (WORKSPACES-015), or where the person left or deleted it. Its reads are `Reads`, of
-// `reads.ts`.
+// `reads.ts`, but for that of a workspace that the person joined, before it opens.
 
 import { createContext, type ReactNode, use, useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -12,6 +12,7 @@ import { type OperationName, operations, type Permission, type Role } from '../c
 import { type Changes, send, useChanges } from '../shell';
 import { useFrames } from '../startup';
 import type { OpenState } from './held';
+import { sameWorkspace } from './kept';
 import { Reads } from './reads';
 
 /**
@@ -23,7 +24,7 @@ type OpenRead = OpenState &
     /**
      * Opens the workspace `id`, which the person joined, as by accepting an invitation to it: reads it, and has it
      * be the open one, as `choose` does, and read again, since a frame that changed it during that read named no
-     * workspace that was open (WORKSPACES-057). Rejects with the read's failure.
+     * workspace that was open (WORKSPACES-057). Rejects with the read's failure, where the workspace isn't open by then.
      */
     readonly openById: (id: string) => Promise<void>;
     /** What the page Settings began that is under way, by a name that holds the workspace's ID, also where the page has gone since. */
@@ -111,10 +112,18 @@ export function HeldWorkspace({ children }: { readonly children: ReactNode }) {
   const { again, choose, now, readOne, change, ends } = reads;
   const openById = useCallback(
     async (id: string): Promise<void> => {
-      const { body } = await send({ operation: BY_ID, path: { workspace_id: id } });
-      choose(body, true);
+      try {
+        const { body } = await send({ operation: BY_ID, path: { workspace_id: id } });
+        choose(body, true);
+      } catch (failure) {
+        // A frame may have had it open meanwhile, where the person was in none (WORKSPACES-017).
+        const held = now();
+        if (held.state !== 'read' || held.open === null || !sameWorkspace(held.open.id, id)) {
+          throw failure;
+        }
+      }
     },
-    [choose],
+    [choose, now],
   );
   const given = { ...read, again, choose, openById, now, readOne, change, ends, changes };
   return <Held value={given}>{children}</Held>;

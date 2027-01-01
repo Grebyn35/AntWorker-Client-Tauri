@@ -2,11 +2,11 @@ import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
-import { INTERNAL_ERROR } from '../../tests/window/answers';
+import { GONE, INTERNAL_ERROR } from '../../tests/window/answers';
 import { settled } from '../../tests/window/draw';
 import type { Reply, StandInShell } from '../../tests/window/shell';
 import { drawInStart, workspaceRead, workspaceUpdated } from '../../tests/window/window_frame_reads';
-import { BY_ID, kept, readOf, shellKeeping } from '../../tests/window/workspace_again';
+import { BY_ID, kept, LIST, readOf, shellKeeping } from '../../tests/window/workspace_again';
 import { ACME, NORTHWIND, workspacesRead } from '../../tests/window/workspaces';
 import type { SendFailure } from '../shell';
 import { HeldWorkspace, useOpenWorkspace } from './index';
@@ -75,4 +75,16 @@ test('workspaces_057_where_that_read_fails_the_area_that_asked_learns_it_and_the
 
   expect([screen.queryByText('Acme') !== null, ended]).toEqual([true, 'refusal']);
   expect(shell.requestsOf(BY_ID)).toEqual([readOf(NORTHWIND.id)]);
+});
+
+test('workspaces_057_where_a_frame_had_it_open_before_that_read_failed_it_is_open', async () => {
+  const shell = await opensNorthwind({ kind: 'waits' }, GONE);
+  shell.replies(LIST, workspacesRead({ ...NORTHWIND, id: NORTHWIND.id.toUpperCase() }));
+  // Acme went, and the one that the person joined opens in its place.
+  await act(() => shell.frame(workspaceUpdated(ACME.id)));
+  await screen.findByText('Northwind');
+
+  await act(async () => shell.answerWaiting(BY_ID, INTERNAL_ERROR));
+
+  expect([ended, screen.queryByText('Northwind') !== null]).toEqual(['opened', true]);
 });

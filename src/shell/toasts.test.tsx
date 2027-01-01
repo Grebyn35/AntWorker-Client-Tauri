@@ -10,6 +10,7 @@ import {
   expectCopyReferenceToCopy,
   expectFailedCopyOfTheReference,
   NOTHING_CHANGED,
+  REFERENCE,
 } from '../../tests/window/reference';
 import { REFUSED, shellTakingLines } from '../../tests/window/shell';
 import { shellOfTheWindow, startTheWindow } from '../../tests/window/window';
@@ -320,4 +321,25 @@ test('shell_136_the_copy_of_a_link_says_so_in_a_toast_or_that_it_failed', async 
   act(() => copyLink('/v1/public/workspace-files/a'));
   const failed = await screen.findByRole('alertdialog', { name: "Couldn't copy the public link" });
   expect(within(failed).getByText('Nothing was changed. Try again.')).toBeDefined();
+});
+
+test('shell_059_a_line_that_the_area_gives_stands_in_the_place_of_the_one_that_says_that_nothing_was_changed', async () => {
+  personWithClock();
+  draw(<Toasts />);
+  const line = (reference: string | null): string => `It is done. ${reference ?? 'No reference'}.`;
+  for (const [failure, says, copies] of [
+    [REFUSED, `It is done. ${REFERENCE}.`, true],
+    [{ kind: 'undocumented' }, 'It is done. No reference.', false],
+    [{ ...REFUSED, ...TOO_MANY }, 'It is done. No reference.', false],
+  ] as const) {
+    let close: () => void = () => undefined;
+    act(() => {
+      close = toastFailure(TITLE, failure, line);
+    });
+    const failed = toastOf(TITLE);
+    expect(within(failed).getByText(says)).toBeDefined();
+    expect(within(failed).queryByRole('button', { name: 'Copy reference' }) !== null).toBe(copies);
+    act(close);
+    moveClock(500);
+  }
 });

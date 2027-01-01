@@ -1,6 +1,6 @@
 // What the area holds while the window's frame is drawn, which the window's composition file draws around it
-// (ARCH-12): how many invitations wait for the person, which the bell shows, what is under way of any
-// invitation, and what became of each that the person answered. It outlives the page, the tab and the popover
+// (ARCH-12): how many invitations wait for the person, which the bell shows, which changes of a role,
+// sendings of one again and answers to one are under way, and what became of each answer. It outlives the page, the tab and the popover
 // in which the person pressed.
 
 import { createContext, type ReactNode, use, useCallback } from 'react';
@@ -20,7 +20,7 @@ interface HeldOnes {
   readonly waiting: string | null;
   /** Counts them again. */
   readonly countAgain: () => void;
-  /** What the person asked of any invitation and is under way, by a name that holds its ID. */
+  /** The changes of an invitation's role, the sendings of one again and the answers to one that are under way, by a name that holds its ID. */
   readonly changes: Changes;
   readonly answers: Answers;
 }

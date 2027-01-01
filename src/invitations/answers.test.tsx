@@ -3,17 +3,21 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test, vi } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
-import { expectWorking } from '../../tests/window/controls';
+import { closedFading, expectWorking } from '../../tests/window/controls';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   ACCEPT,
   ACCEPTED,
   answerButton,
   answering,
+  bellDrawn,
   DECLINE,
   EXPIRED,
   HOLDINGS,
   invitationFrame,
   joinedFrame,
+  joining,
+  NO_SUCH,
   NOTHING,
   opensTheBell,
   pageOf,
@@ -24,13 +28,16 @@ import {
   TO_NORTHWIND,
   workspacesNow,
 } from '../../tests/window/invitations';
+import { changeTheSearch, SECOND } from '../../tests/window/list';
 import { toastOf } from '../../tests/window/page';
 import { expectNoToast, expectToGoWithTheSession } from '../../tests/window/settings';
 import type { StandInShell } from '../../tests/window/shell';
 import { opened } from '../../tests/window/start';
 import { reduceMotion } from '../../tests/window/system';
 import { sends } from '../../tests/window/table';
+import { workspaceRead } from '../../tests/window/window_frame_reads';
 import { BY_ID } from '../../tests/window/workspace_again';
+import { NORTHWIND } from '../../tests/window/workspaces';
 
 /** What a row says of an invitation that is void. */
 const VOID = 'This invitation is no longer valid.';
@@ -77,6 +84,39 @@ test('invitations_028_the_toast_of_a_workspace_that_couldnt_be_read_goes_with_th
   await expectToGoWithTheSession(shell, "Couldn't open the workspace");
 });
 
+test('invitations_028_the_row_works_in_its_place_until_the_workspace_is_open_also_where_the_list_lacks_it', async () => {
+  const shell = await joining();
+  // The API lists an invitation no more once it was accepted.
+  shell.replies(RECEIVED, pageOf(null, HOLDINGS));
+
+  await sends(shell, joinedFrame());
+
+  expect(workspacesNow()).toEqual(['Acme Holdings', 'Northwind']);
+  const accept = answerButton('Accept', 'Northwind');
+  expectWorking(accept, true);
+  expect(document.activeElement).toBe(accept);
+  await closes();
+  shell.replies(RECEIVED, pageOf(null));
+  await opensTheBell();
+  await waitFor(() => expect(workspacesNow()).toEqual(['Northwind']));
+  expectWorking(answerButton('Accept', 'Northwind'), true);
+  await act(async () => shell.answerWaiting(BY_ID, workspaceRead(NORTHWIND)));
+  await waitFor(() => expect(popover()).toBeNull());
+});
+
+test('invitations_028_a_search_doesnt_show_the_row_of_one_that_is_being_accepted_and_that_it_didnt_find', async () => {
+  const shell = await bellDrawn(pageOf(SECOND, TO_NORTHWIND));
+  await opensTheBell();
+  const field = await screen.findByRole('searchbox');
+  shell.replies(ACCEPT, { kind: 'waits' });
+  await presses('Accept');
+  shell.replies(RECEIVED, pageOf(null, HOLDINGS));
+
+  await changeTheSearch((person) => person.type(field, 'acme'));
+
+  await waitFor(() => expect(workspacesNow()).toEqual(['Acme Holdings']));
+});
+
 test('invitations_028_where_the_popover_was_opened_again_the_row_goes_as_the_workspace_couldnt_be_read', async () => {
   const shell = await answering('Accept');
   reduceMotion();
@@ -101,14 +141,15 @@ test('invitations_029_where_the_popover_was_opened_again_the_row_says_that_it_no
   expect(screen.queryByRole('alertdialog')).toBeNull();
 });
 
-test('invitations_029_where_the_row_has_gone_a_toast_says_that_it_no_longer_holds', async () => {
+test('invitations_029_where_the_list_lacks_it_by_then_a_toast_says_that_it_no_longer_holds', async () => {
   const shell = await answering('Accept', HOLDINGS);
   shell.replies(RECEIVED, pageOf(null, HOLDINGS));
   await sends(shell, joinedFrame());
-  await waitFor(() => expect(workspacesNow()).toEqual(['Acme Holdings']));
+  expect(workspacesNow()).toEqual(['Northwind', 'Acme Holdings']);
 
   await act(async () => shell.answerWaiting(ACCEPT, EXPIRED));
 
+  expect(workspacesNow()).toEqual(['Acme Holdings']);
   expect(within(toastOf("Couldn't accept the invitation")).getByText(VOID)).toBeDefined();
 });
 
@@ -225,4 +266,82 @@ test('invitations_031_one_that_was_withdrawn_while_an_acceptance_that_fails_was_
   expect(workspacesNow()).toEqual(['Acme Holdings']);
   // The other, which no frame named, takes an answer again.
   expectWorking(answerButton('Accept', 'Acme Holdings'), false);
+});
+
+test('invitations_029_a_list_that_was_asked_for_before_it_went_doesnt_bring_one_that_is_void_back', async () => {
+  for (const event of ['before the answer', 'after it'] as const) {
+    const shell = await answering('Accept', HOLDINGS);
+    shell.replies(RECEIVED, { kind: 'waits' });
+    await sends(shell, joinedFrame());
+    const went = () => sends(shell, invitationFrame('invitation.withdrawn', TO_NORTHWIND));
+    if (event === 'before the answer') {
+      await went();
+    }
+    await act(async () => shell.answerWaiting(ACCEPT, NO_SUCH));
+    if (event === 'after it') {
+      await went();
+    }
+    expect(screen.getByText(VOID)).toBeDefined();
+
+    // The count's, and the list's, each of which the API read before the invitation went.
+    await act(async () => {
+      shell.answerWaiting(RECEIVED, pageOf(null, TO_NORTHWIND, HOLDINGS));
+      shell.answerWaiting(RECEIVED, pageOf(null, TO_NORTHWIND, HOLDINGS));
+    });
+
+    expect(workspacesNow(), event).toEqual(['Acme Holdings']);
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('invitations_029_while_the_popover_fades_out_a_toast_says_that_it_no_longer_holds', async () => {
+  const shell = await answering('Accept');
+  const faded = await closedFading(() => userEvent.keyboard('{Escape}'));
+
+  await act(async () => shell.answerWaiting(ACCEPT, EXPIRED));
+
+  expect(within(toastOf("Couldn't accept the invitation")).getByText(VOID)).toBeDefined();
+  await faded();
+});
+
+test('invitations_025_the_popover_is_read_anew_where_it_opens_again_while_it_fades_out', async () => {
+  const shell = await expired();
+  const faded = await closedFading(() => userEvent.keyboard('{Escape}'));
+  shell.replies(RECEIVED, pageOf(null, HOLDINGS));
+
+  await opensTheBell();
+
+  await waitFor(() => expect(workspacesNow()).toEqual(['Acme Holdings']));
+  expect(screen.queryByText(VOID)).toBeNull();
+  await waitFor(() => expect(document.activeElement).toBe(answerButton('Accept', 'Acme Holdings')));
+  await faded();
+});
+
+test('invitations_030_the_focus_of_a_row_that_load_more_brought_goes_on_as_the_row_goes', async () => {
+  const shell = await bellDrawn(pageOf(SECOND, HOLDINGS));
+  reduceMotion();
+  await opensTheBell();
+  const more = await screen.findByRole('button', { name: 'Load more' });
+  shell.replies(RECEIVED, pageOf(null, TO_NORTHWIND));
+  await userEvent.click(more);
+  await waitFor(() => expect(document.activeElement?.textContent).toContain('Northwind'));
+
+  await sends(shell, invitationFrame('invitation.withdrawn', TO_NORTHWIND));
+
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('searchbox')));
+});
+
+test('invitations_030_the_row_of_a_declined_one_doesnt_come_back_with_a_list_that_was_asked_for_before', async () => {
+  const shell = await answering('Decline', HOLDINGS);
+  await closes();
+  shell.replies(RECEIVED, { kind: 'waits' });
+  await opensTheBell();
+  await act(async () => shell.answerWaiting(DECLINE, NOTHING));
+
+  await act(async () => {
+    shell.answerWaiting(RECEIVED, pageOf(null, TO_NORTHWIND, HOLDINGS));
+    shell.answerWaiting(RECEIVED, pageOf(null, TO_NORTHWIND, HOLDINGS));
+  });
+
+  expect(workspacesNow()).toEqual(['Acme Holdings']);
 });

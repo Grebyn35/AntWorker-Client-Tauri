@@ -26,15 +26,16 @@ class Count {
 
   constructor(
     private readonly read: ReadFirst,
-    private readonly draw: (waiting: Waiting) => void,
+    private readonly draw: (waiting: Waiting | null) => void,
   ) {}
 
-  /** Counts them from now on, until the function that this gives is called. */
+  /** Counts them from now on, until the function that this gives is called, from which on it shows none. */
   readonly comes = (): (() => void) => {
     this.drawn = true;
     this.again();
     return () => {
       this.drawn = false;
+      this.draw(null);
     };
   };
 
@@ -77,6 +78,6 @@ export function useCount(read: ReadFirst, isOn: boolean): readonly [string | nul
   const [waiting, draw] = useState<Waiting | null>(null);
   const [count] = useState(() => new Count(read, draw));
   useEffect(() => (isOn ? count.comes() : undefined), [count, isOn]);
-  const shown = !isOn || waiting === null || waiting.count === 0 ? null : waiting;
+  const shown = waiting === null || waiting.count === 0 ? null : waiting;
   return [shown === null ? null : `${shown.count}${shown.more ? '+' : ''}`, count.again];
 }

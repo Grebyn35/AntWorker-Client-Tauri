@@ -38,7 +38,8 @@ const MEMBERS: LiveKind<Member, Asks> = {
 
 /** Things that no operation reads one by one. */
 const RECEIVED: LiveKind<ReceivedInvitation, Asks> = {
-  readPage: async () => (await send({ operation: WITH_NO_ONE })).body,
+  readPage: async (_, cursor) =>
+    (await send({ operation: WITH_NO_ONE, ...(cursor === null ? {} : { query: { cursor } }) })).body,
   idOf: ({ id }) => id,
   one: null,
   fits: () => true,
@@ -88,13 +89,18 @@ function Rows<Item>({
   onDrawn(live);
   const { shown } = live.list;
   return shown.kind === 'rows' ? (
-    <ul aria-label="Rows">
-      {shown.rows.map((item) => (
-        <li key={kind.idOf(item)} className={rowMotion(live.moving.get(kind.idOf(item)))}>
-          {wordsOf(item)}
-        </li>
-      ))}
-    </ul>
+    <>
+      <button type="button" onClick={live.list.loadMore}>
+        More
+      </button>
+      <ul aria-label="Rows">
+        {shown.rows.map((item) => (
+          <li key={kind.idOf(item)} className={rowMotion(live.moving.get(kind.idOf(item)))}>
+            {wordsOf(item)}
+          </li>
+        ))}
+      </ul>
+    </>
   ) : (
     <p>{shown.kind}</p>
   );
@@ -169,6 +175,19 @@ test('shell_154_no_row_comes_over_a_page_that_held_no_item_and_has_a_next_one', 
   await says(() => drawn.live.changed(member(4).user_id, true));
 
   expect([rowsNow(), shell.requestsOf(ONE).length]).toEqual([[], 1]);
+});
+
+test('shell_093_an_item_that_two_pages_hold_shows_in_one_row_where_the_last_has_it', async () => {
+  const { live } = await receivedDrawn(
+    page([received(1), received(2)], SECOND),
+    page([received(1), received(3)]),
+  );
+  await says(() => live().follow());
+  expect(rowsNow()).toEqual(['Workspace 1', 'Workspace 2']);
+
+  await act(async () => screen.getByRole('button', { name: 'More' }).click());
+
+  expect(rowsNow()).toEqual(['Workspace 2', 'Workspace 1', 'Workspace 3']);
 });
 
 test('shell_154_the_row_of_one_that_came_doesnt_come_once_more_as_the_first_page_is_read_again', async () => {
@@ -353,4 +372,14 @@ test('shell_159_while_a_search_holds_the_answer_that_made_an_item_has_the_first_
   await says(() => drawn.live.answered(member(4), drawn.live.sends()));
 
   expect([rowsNow(), shell.requestsOf(LIST).length]).toEqual([['Ada, member'], 3]);
+});
+
+test('shell_159_an_answer_that_comes_before_the_search_was_read_has_the_first_page_read_with_it', async () => {
+  const shell = await membersDrawn(page([member(5)]), page([member(5)]));
+  act(() => drawn.list.search('member5'));
+
+  await says(() => drawn.live.answered(member(6), drawn.live.sends()));
+
+  expect(rowsNow()).toEqual(['Member 5, member']);
+  expect(shell.requestsOf(LIST).at(-1)).toMatchObject({ query: { search: 'member5' } });
 });

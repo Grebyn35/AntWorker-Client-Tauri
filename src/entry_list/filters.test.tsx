@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act, useState } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { expectDisabled, focusComesBackTo } from '../../tests/window/controls';
+import { closedFading, expectDisabled, focusComesBackTo } from '../../tests/window/controls';
 import { draw, settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   answers,
@@ -102,6 +102,21 @@ test('entry_list_005_each_filter_opens_its_popover_and_gives_the_focus_back_as_i
 
     await focusComesBackTo(() => filter(words));
   }
+});
+
+test('entry_list_005_a_popover_is_drawn_anew_where_it_opens_again_while_it_fades_out', async () => {
+  await shown();
+  await opens('All actions', 'Actions');
+  await waitFor(() => expect(document.activeElement).toBe(search()));
+  await userEvent.keyboard('zoe');
+  // By a press outside it: Esc would empty the field.
+  const faded = await closedFading(() => userEvent.click(document.body));
+
+  await opens('All actions', 'Actions');
+
+  await waitFor(() => expect(document.activeElement).toBe(search()));
+  expect(search().value).toBe('');
+  await faded();
 });
 
 test('entry_list_005_a_press_outside_the_popover_closes_it_with_what_was_chosen_kept', async () => {

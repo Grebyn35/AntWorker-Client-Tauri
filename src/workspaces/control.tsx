@@ -4,7 +4,7 @@
 
 import { useState } from 'react';
 import { Popover, Sidebar, Tooltip } from '../components';
-import { useOpened, usePicture } from '../shell';
+import { useOpened, useOpening, usePicture } from '../shell';
 import { useCapabilities } from '../startup';
 import { CreateWorkspace } from './create';
 import type { OpenWorkspace } from './held';
@@ -40,6 +40,7 @@ export function focusControl(): void {
  */
 export function WorkspaceControl({ open, folded, onOpen }: WorkspaceControlProps) {
   const [opened, setOpened] = useState(false);
+  const opening = useOpening(opened);
   const { features } = useCapabilities();
   const creation = useOpened(focusControl);
   if (creation.isOpen && !features.workspace_creation) {
@@ -65,7 +66,7 @@ export function WorkspaceControl({ open, folded, onOpen }: WorkspaceControlProps
         <Tooltip.Content placement="right">{shows}</Tooltip.Content>
       </Tooltip>
       <Popover.Content placement="bottom start" className="w-[256px]">
-        <Popover.Dialog aria-label={say.switcher} className="flex flex-col gap-px p-1.5">
+        <Popover.Dialog key={opening} aria-label={say.switcher} className="flex flex-col gap-px p-1.5">
           <Switcher
             open={open}
             onOpen={onOpen}

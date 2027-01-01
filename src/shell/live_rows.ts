@@ -153,9 +153,19 @@ class LiveRows<Item, Asks extends ListAsks> {
   /** Has the list read its first page again, as where a frame says that frames were lost. */
   readonly follow = (): void => this.list?.follow();
 
-  /** Takes that the item `id` is gone, now or as {@link sends} gave the number `at`, whose row goes, where one shows it (SHELL-155). */
-  readonly gone = (id: string, at: number = this.sends()): void =>
-    this.hold(id, { gone: Math.max(at, this.heldOf(id).gone) });
+  /** Takes that the item `id` is gone, whose row goes, where one shows it (SHELL-155). */
+  readonly gone = (id: string): void => this.hold(id, { gone: this.sends() });
+
+  /**
+   * Takes that the item `id` is gone, as {@link gone} does, but leaves its row, of which the area says something,
+   * until a first page comes, or {@link leaves} has it go.
+   */
+  readonly goneButShown = (id: string): void => {
+    this.held.set(id, { ...this.heldOf(id), gone: this.sends() });
+  };
+
+  /** Has the row of the item `id` go, where {@link goneButShown} took that it is gone and no page has held it since. */
+  readonly leaves = (id: string): void => this.hold(id, {});
 
   /** Takes what a frame gave of the item `id`, which `change` makes of it: its row shows that, with no request (SHELL-156). */
   readonly told = (id: string, change: (item: Item) => Item): void =>
@@ -175,8 +185,12 @@ class LiveRows<Item, Asks extends ListAsks> {
     if (shown.kind !== 'rows' && this.underWay === 0) {
       return;
     }
-    if (this.kind.one === null && comes && this.rowOf(id) === undefined) {
-      this.awaited.add(id);
+    if (this.kind.one === null && comes) {
+      if (this.rowOf(id) === undefined) {
+        this.awaited.add(id);
+      }
+      // It is there again, also before the page that is read for it comes.
+      this.held.set(id, { ...this.heldOf(id), gone: 0 });
     }
     if (asks.search !== '' || this.kind.one === null) {
       this.list.follow();
@@ -265,9 +279,11 @@ class LiveRows<Item, Asks extends ListAsks> {
       const item = latest(held, { item: given, at })?.item;
       if (item !== undefined && this.kind.fits(asks, item)) {
         this.moves[this.awaited.has(id) ? 'comes' : 'stays'](id);
-        // An item of which a newer answer gives another time stands where that has it.
-        const asAnswered = this.placeOf(all, id) === -1 && this.timeOf(item) === this.timeOf(given);
-        all = asAnswered ? [...all, item] : this.withItem(all, item);
+        // It stands where this page has it (SHELL-093), or, where a newer answer gives it another time, where that has it.
+        all =
+          this.timeOf(item) === this.timeOf(given)
+            ? [...all.filter((row) => this.kind.idOf(row) !== id), item]
+            : this.withItem(all, item);
       }
     }
     for (const [id, held] of this.held) {

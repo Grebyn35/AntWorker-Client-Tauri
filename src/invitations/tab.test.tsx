@@ -152,7 +152,8 @@ test('invitations_007_while_the_first_page_is_read_bars_stand_in_the_tab_and_not
   const shell = await tabDrawn({}, { kind: 'waits' });
 
   const grid = screen.getByRole('grid', { name: 'Invitations, loading' });
-  expect(within(grid).getAllByText('Loading')).toHaveLength(3);
+  const headers = within(grid).getAllByRole('rowheader');
+  expect(headers.map((header) => header.textContent)).toEqual(['Loading', 'Loading', 'Loading']);
   expectStillBars(screen.getByRole('tabpanel'));
   // Over the table, one bar in the place of the search field.
   const bars = [...screen.getByRole('tabpanel').querySelectorAll('.skeleton')];

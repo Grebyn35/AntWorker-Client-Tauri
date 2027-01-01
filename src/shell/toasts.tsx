@@ -69,19 +69,26 @@ export function Toasts() {
  * the words of the control (SHELL-059), and which says when the person can try again after a
  * refusal of `request.rate_limited` that holds a `Retry-After` (SHELL-064), or the one toast that
  * says there is no connection (SHELL-060). A failure of the kind `answered` shows nothing, but one
- * of `request.feature_disabled`. Gives back what closes a toast of `title`, and changes nothing where
- * none shows it.
+ * of `request.feature_disabled`. Where what the person asked for is done all the same, `line` gives the line
+ * that says so, in the place of one that says that nothing was changed, with the trace reference of a refusal,
+ * or `null`. Gives back what closes a toast of `title`, and changes nothing where none shows it.
  */
-export function toastFailure(title: string, failure: SendFailure): () => void {
+export function toastFailure(
+  title: string,
+  failure: SendFailure,
+  line?: (reference: string | null) => string,
+): () => void {
   const until = waitAfter(failure);
   if (until !== null) {
-    return failed(title, say.tooManyTries(formatDate(until, 'until')), null);
+    return failed(title, line?.(null) ?? say.tooManyTries(formatDate(until, 'until')), null);
   }
   switch (failure.kind) {
-    case 'refusal':
-      return failed(title, say.quoteReference(failure.trace_id.slice(0, REFERENCE_LENGTH)), failure.trace_id);
+    case 'refusal': {
+      const reference = failure.trace_id.slice(0, REFERENCE_LENGTH);
+      return failed(title, line?.(reference) ?? say.quoteReference(reference), failure.trace_id);
+    }
     case 'undocumented':
-      return failed(title, say.tryAgain, null);
+      return failed(title, line?.(null) ?? say.tryAgain, null);
     case 'answered':
       return failure.code === 'request.feature_disabled'
         ? failed(title, say.noLongerAvailable, null)

@@ -5,6 +5,7 @@ import { expect, test } from 'vitest';
 import {
   ADAM,
   choose,
+  field,
   MEMBER,
   MEMBERS,
   MIA,
@@ -169,4 +170,16 @@ test('members_012_a_role_of_a_member_whom_no_row_shows_changes_nothing_and_reads
   expect(namesNow()).toEqual(['Mia Member', 'Adam Admin', 'Olivia OwnerYou']);
   expect(shell.requestsOf(MEMBER)).toEqual([]);
   expect(shell.requestsOf(MEMBERS)).toHaveLength(1);
+});
+
+test('shell_161_the_focus_of_a_members_row_goes_to_the_search_field_as_the_last_row_goes', async () => {
+  const shell = await membersOf([MIA, ADAM], membersRead(ADAM));
+  await choose('Admin');
+  await waitFor(() => expect(namesNow()).toEqual(['Adam Admin']));
+  reduceMotion();
+  act(() => rowOf(ADAM)?.focus());
+
+  await sends(shell, roleChanged(ADAM, 'member'));
+
+  await waitFor(() => expect(document.activeElement).toBe(field()));
 });

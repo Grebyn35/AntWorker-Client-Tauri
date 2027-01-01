@@ -232,6 +232,10 @@ test('invitations_032_while_a_search_is_typed_where_none_waits_its_field_stays',
 
   expect(workspacesNow()).toEqual([]);
   expect([screen.getByRole('searchbox'), document.activeElement]).toEqual([field, field]);
+  // And nothing else of them, over the page's own line.
+  expect(line()).toBe('Create one to get started.');
+  expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+  expect(screen.queryByText('Nothing is waiting for you.')).toBeNull();
 });
 
 test('invitations_024_the_bell_counts_again_once_the_person_answered_one_on_no_workspace', async () => {
@@ -272,4 +276,38 @@ test('invitations_032_where_the_deployment_has_invitations_no_more_the_focus_of_
 
   expect(line()).toBe('Create one to get started.');
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'No workspace' }));
+});
+
+test('invitations_032_the_focus_of_the_search_field_goes_to_the_control_as_the_field_goes_with_the_last_one', async () => {
+  const shell = await noWorkspaceDrawn(WITH_INVITATIONS, pageOf(SECOND, HOLDINGS), pageOf(null));
+  reduceMotion();
+  await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull());
+  act(() => screen.getByRole('searchbox').focus());
+
+  await sends(shell, invitationFrame('invitation.withdrawn', HOLDINGS));
+
+  expect(screen.queryByRole('searchbox')).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'No workspace' }));
+});
+
+test('invitations_030_an_answer_is_said_on_the_page_and_in_the_popover_where_both_show_the_invitation', async () => {
+  for (const [name, operation, answer, left] of [
+    ['Decline', DECLINE, NOTHING, 0],
+    ['Accept', ACCEPT, { kind: 'refusal', status: 422, code: 'invitations.expired' }, 2],
+  ] as const) {
+    const shell = await noWorkspaceDrawn(WITH_INVITATIONS, pageOf(null, HOLDINGS));
+    await waitFor(() => expect(workspacesNow()).toHaveLength(1));
+    reduceMotion();
+    shell.replies(operation, { kind: 'waits' });
+    await userEvent.click(answerButton(name, 'Acme Holdings'));
+    await opensTheBell();
+    await waitFor(() => expect(screen.getAllByText(/invited you/)).toHaveLength(2));
+
+    await act(async () => shell.answerWaiting(operation, answer));
+
+    expect(screen.queryAllByText(/invited you/)).toHaveLength(left);
+    expect(screen.queryAllByText('This invitation is no longer valid.')).toHaveLength(left);
+    undrawAndRemoveStandInShell();
+  }
 });

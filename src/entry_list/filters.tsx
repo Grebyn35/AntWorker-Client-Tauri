@@ -15,7 +15,7 @@ import {
   RadioGroup,
   SearchField,
 } from '../components';
-import { type LostFocus, useGivesFocusOn, useLosesFocus } from '../shell';
+import { type LostFocus, useGivesFocusOn, useLosesFocus, useOpening } from '../shell';
 import { type LoggedActions, MOST } from './entries';
 import { type Day, SPANS, type Span, type When, wordsOf } from './when';
 import { say } from './words';
@@ -48,6 +48,7 @@ interface FilterProps {
 /** The button of a filter, which opens its popover. */
 export function Filter({ words, name, children, button, going = STAYS }: FilterProps) {
   const [isOpen, setOpen] = useState(false);
+  const opening = useOpening(isOpen);
   const own = useLosesFocus<HTMLDivElement>(going.focus);
   const trigger = button ?? own;
   // Read at the press, and not as the popover closes, when React may be about to give the ref the button anew.
@@ -72,7 +73,7 @@ export function Filter({ words, name, children, button, going = STAYS }: FilterP
         <Icons.NavArrowDown width={14} height={14} />
       </Popover.Trigger>
       <Popover.Content placement="bottom start" className="w-[320px]">
-        <Popover.Dialog aria-label={name} className="flex flex-col gap-3 p-3.5">
+        <Popover.Dialog key={opening} aria-label={name} className="flex flex-col gap-3 p-3.5">
           {children}
         </Popover.Dialog>
       </Popover.Content>

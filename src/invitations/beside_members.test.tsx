@@ -110,6 +110,21 @@ test('invitations_002_a_first_page_that_holds_none_shows_no_count_also_where_it_
   expect([count(), shell.requestsOf(INVITATIONS).length]).toEqual([null, 1]);
 });
 
+test('invitations_002_as_the_permission_comes_back_the_tab_shows_no_count_until_the_read_for_it_has_ended', async () => {
+  const shell = await membersDrawn({}, pageOf(null, ZOE));
+  expect(count()).toBe('1');
+  shell.replies(INVITATIONS, { kind: 'waits' });
+  shell.replies(BY_ID, workspaceRead(acmeWithout('invitations.read')), workspaceRead(acmeAs('owner')));
+  await sends(shell, workspaceUpdated(ACME.id));
+  expect(screen.queryByRole('tab', { name: /Invitations/ })).toBeNull();
+
+  await sends(shell, workspaceUpdated(ACME.id));
+
+  expect(count()).toBeNull();
+  await act(async () => shell.answerWaiting(INVITATIONS, pageOf(null, ZOE, INVITEE)));
+  expect(count()).toBe('2');
+});
+
 test('invitations_002_one_read_counts_at_a_time_and_one_that_was_asked_for_during_it_follows_it', async () => {
   const shell = await membersDrawn({}, { kind: 'waits' });
 
@@ -124,6 +139,17 @@ test('invitations_002_one_read_counts_at_a_time_and_one_that_was_asked_for_durin
   await act(async () => shell.answerWaiting(INVITATIONS, pageOf(null, ZOE, INVITEE)));
 
   expect([count(), shell.requestsOf(INVITATIONS).length]).toEqual(['2', 2]);
+});
+
+test('invitations_002_one_that_was_asked_for_during_a_read_that_fails_follows_it_too', async () => {
+  const shell = await membersDrawn({}, { kind: 'waits' });
+  await sends(shell, invitationFrame('invitation.created', ZOE));
+
+  await act(async () => shell.answerWaiting(INVITATIONS, INTERNAL_ERROR));
+
+  expect(shell.requestsOf(INVITATIONS)).toHaveLength(2);
+  await act(async () => shell.answerWaiting(INVITATIONS, pageOf(null, ZOE)));
+  expect(count()).toBe('1');
 });
 
 test('invitations_002_a_read_that_fails_leaves_the_count_and_says_nothing_and_the_next_frame_has_it_read_again', async () => {

@@ -1,6 +1,7 @@
 // What the window tests of `invitations` share (TEST-07): the operations, the invitations of Acme and those of
 // the person's own with their answers of 200 and their frames, the page Members drawn with the tab Invitations,
-// by `workspace_page.tsx`, the bell drawn beside it, and how a test opens the tab, a menu of a row, the dialog that
+// by `workspace_page.tsx`, the bell drawn beside the name of the open workspace, No workspace drawn beside the bell,
+// and how a test opens the tab, a menu of a row, the dialog that
 // invites someone and the bell's popover.
 
 import { screen, waitFor, within } from '@testing-library/dom';
@@ -26,7 +27,7 @@ import type { Reply, StandInShell } from './shell';
 import { aSession, capabilities, read, signedIn, startedOn } from './start';
 import { giveSystemTheme } from './system';
 import { rowsIn, wordsIn, wordsShownIn } from './table';
-import { shellKeeping } from './workspace_again';
+import { BY_ID, shellKeeping } from './workspace_again';
 import { pageDrawnFor } from './workspace_page';
 import { ACME, MEMBERS, membersRead, NORTHWIND, workspacesRead } from './workspaces';
 
@@ -451,5 +452,14 @@ export async function answering(
   const shell = await popoverOf([TO_NORTHWIND, ...others]);
   shell.replies(name === 'Accept' ? ACCEPT : DECLINE, { kind: 'waits' });
   await presses(name);
+  return shell;
+}
+
+/** Draws the popover of the invitations to Acme Holdings and to Northwind, of which the second is accepted, and whose workspace is read, by a request that waits. */
+export async function joining(): Promise<StandInShell> {
+  const shell = await popoverOf([HOLDINGS, TO_NORTHWIND]);
+  shell.replies(ACCEPT, ACCEPTED);
+  shell.replies(BY_ID, { kind: 'waits' });
+  await presses('Accept');
   return shell;
 }

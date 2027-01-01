@@ -14,6 +14,7 @@ import {
   ListCard,
   type ListFocus,
   ListFoot,
+  ListRows,
   ListSearching,
   type ListShown,
   type LostFocus,
@@ -144,13 +145,15 @@ function Place({ list, shown, clearSearch, clearFilter, focus, ...props }: Place
     </Table.Footer>
   );
   return (
-    <Rows
-      {...props}
-      members={rows}
-      added={added}
-      addedRow={focus.addedRow}
-      foot={next_cursor === null ? undefined : foot}
-    />
+    <ListRows focus={focus.note}>
+      <Rows
+        {...props}
+        members={rows}
+        added={added}
+        addedRow={focus.addedRow}
+        foot={next_cursor === null ? undefined : foot}
+      />
+    </ListRows>
   );
 }
 

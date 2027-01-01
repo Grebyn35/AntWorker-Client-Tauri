@@ -87,7 +87,7 @@ test('shell_150_a_confirmation_shows_what_is_asked_and_what_is_lost_over_its_two
   );
 });
 
-test('shell_150_the_button_that_backs_out_says_what_is_kept_where_the_area_gives_it_the_words', () => {
+test('shell_150_the_button_that_backs_out_says_what_is_kept_where_the_area_gives_it_the_words', async () => {
   giveSystemTheme(window, false);
   draw(
     <Confirmation
@@ -108,7 +108,9 @@ test('shell_150_the_button_that_backs_out_says_what_is_kept_where_the_area_gives
     'Keep order',
     'Cancel order',
   ]);
-  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep order' }));
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep order' })),
+  );
 });
 
 test('shell_150_cancel_and_esc_close_it_with_nothing_done_and_focus_back_and_a_press_outside_it_closes_nothing', async () => {

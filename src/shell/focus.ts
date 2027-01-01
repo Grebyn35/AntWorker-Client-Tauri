@@ -25,7 +25,7 @@ const OVERLAY = '[role="dialog"], [role="alertdialog"], [role="menu"]';
 
 /** The focus that a button of a screen took with it as it went, which the screen holds for the next element. */
 export interface LostFocus {
-  /** Whether a button went with focus, which no element has held since but in a dialog over where it stood. */
+  /** Whether a button went with focus, which no element has held since but the dialog that it stood in, or one in a dialog over where it stood. */
   readonly lost: boolean;
   /** Says that the control goes with the focus that it holds, which stood in the dialog `stood`, or in none. */
   readonly lose: (stood: Element | null) => void;

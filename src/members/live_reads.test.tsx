@@ -168,7 +168,7 @@ test('members_016_a_member_who_joined_as_the_last_of_a_page_did_shows_as_the_nex
 
   await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
 
-  expect(await namesShown(4)).toEqual(['Mia Member', 'Zoe Queen', 'Adam Admin', 'Olivia OwnerYou']);
+  expect(await namesShown(4)).toEqual(['Mia Member', 'Adam Admin', 'Zoe Queen', 'Olivia OwnerYou']);
 });
 
 test('members_016_a_member_who_left_and_joined_again_stands_where_that_has_them_whichever_answers_first', async () => {

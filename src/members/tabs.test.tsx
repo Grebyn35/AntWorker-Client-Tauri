@@ -3,7 +3,20 @@ import userEvent from '@testing-library/user-event';
 import { act, useState } from 'react';
 import { expect, test } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
-import { ADAM, field, MEMBERS, membersRead, namesShown, OLIVIA, searchFor } from '../../tests/window/members';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { SECOND, THIRD } from '../../tests/window/list';
+import {
+  ADAM,
+  choose,
+  field,
+  MEMBERS,
+  membersPage,
+  membersRead,
+  namesShown,
+  OLIVIA,
+  rowOf,
+  searchFor,
+} from '../../tests/window/members';
 import { expectInOrder, expectStillBars } from '../../tests/window/page';
 import type { Reply, StandInShell } from '../../tests/window/shell';
 import { pageDrawnFor } from '../../tests/window/workspace_page';
@@ -73,6 +86,20 @@ test('members_018_each_tab_shows_its_own_and_the_members_stay_as_they_were_while
   expect(shell.requestsOf(MEMBERS)).toHaveLength(2);
 });
 
+test('members_018_the_role_that_the_filter_chose_stays_chosen_while_the_other_tab_shows', async () => {
+  const shell = await withNotes(membersRead(ADAM, OLIVIA), membersRead(ADAM));
+  await namesShown(2);
+  await choose('Admin');
+  await namesShown(1);
+
+  await userEvent.click(screen.getByRole('tab', { name: 'Notes 3' }));
+  await userEvent.click(screen.getByRole('tab', { name: 'Members' }));
+
+  expect(await namesShown(1)).toEqual(['Adam Admin']);
+  expect(screen.getByRole('tab', { name: 'Admin' }).getAttribute('aria-selected')).toBe('true');
+  expect(shell.requestsOf(MEMBERS)).toHaveLength(2);
+});
+
 test('members_018_until_the_members_were_read_once_neither_shows_and_then_both_stay', async () => {
   const shell = await withNotes({ kind: 'waits' });
   expectStillBars(screen.getByRole('main'));
@@ -99,6 +126,32 @@ test('members_019_what_takes_the_place_of_the_bars_fades_in_and_nothing_as_a_tab
   expect(fades()).toBe(false);
   act(() => hide());
   expect(fades()).toBe(false);
+});
+
+test('members_019_what_takes_the_place_of_the_bars_fades_in_again_after_try_again', async () => {
+  const shell = await withNotes(INTERNAL_ERROR, { kind: 'waits' });
+  await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+  expect(screen.queryByRole('searchbox')).toBeNull();
+
+  await act(async () => shell.answerWaiting(MEMBERS, membersRead(ADAM)));
+
+  expect(field().closest('.motion-fade-in')).not.toBeNull();
+});
+
+test('members_019_as_the_tabs_go_the_focus_of_the_lists_own_buttons_goes_on_as_the_list_says', async () => {
+  const shell = await withNotes(membersPage(SECOND, ADAM), membersPage(THIRD, OLIVIA));
+  await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+  await namesShown(2);
+  act(() => screen.getByRole('button', { name: 'Load more' }).focus());
+  act(() => hide());
+  await waitFor(() => expect(document.activeElement).toBe(rowOf(OLIVIA)));
+  undrawAndRemoveStandInShell();
+
+  await withNotes(INTERNAL_ERROR);
+  act(() => screen.getByRole('button', { name: 'Try again' }).focus());
+  act(() => hide());
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Try again' })));
+  expect(shell.requestsOf(MEMBERS)).toHaveLength(2);
 });
 
 test('members_019_the_button_fades_in_with_what_takes_the_place_of_the_bars_and_not_where_it_comes_later', async () => {

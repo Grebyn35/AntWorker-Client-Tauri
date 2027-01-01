@@ -5,7 +5,7 @@
 import type { ReactNode } from 'react';
 import { useCapabilities } from '../startup';
 import { useReceived } from './received';
-import { ReceivedList, showsNone } from './received_rows';
+import { ReceivedList } from './received_rows';
 import { say } from './words';
 
 /** What the page No workspace takes of the invitations. */
@@ -44,7 +44,7 @@ function Waiting({ giveFocus, children }: OnNoWorkspaceProps) {
   return children({
     reading: kind === 'bars',
     line:
-      kind === 'rows' && !showsNone(received)
+      kind === 'rows' && !received.isNone
         ? features.workspace_creation === true
           ? say.createOrAccept
           : say.acceptToJoin

@@ -31,11 +31,20 @@ interface Place {
   readonly onOpened: () => void;
 }
 
+/** An invitation that the person is accepting, with the place of its row among those that showed as they did. */
+interface Accepted {
+  readonly invitation: ReceivedInvitation;
+  readonly place: number;
+}
+
 /** The person's answers to their invitations. */
 export interface Answers {
+  /** The invitations that they are accepting, until each workspace is open: the API lists none of them once it has taken the acceptance. */
+  readonly accepted: readonly Accepted[];
   /** Where `invitation` is that the person answered, as the list that gives it holds it, or `null` where it waits for an answer. */
   readonly answerOf: (invitation: ReceivedInvitation) => Answer | null;
-  readonly accept: (invitation: ReceivedInvitation) => void;
+  /** Accepts `invitation`, whose row stands at `place` among those that show. */
+  readonly accept: (invitation: ReceivedInvitation, place: number) => void;
   readonly decline: (invitation: ReceivedInvitation) => void;
   /** Takes that the invitation `id` was sent again, and so holds again. */
   readonly holdsAgain: (id: string) => void;
@@ -81,11 +90,12 @@ function useSaid() {
   return { places, shows, said, says, forgets };
 }
 
-/** The person's answers, which `changes` holds while they are under way, and each of which has the invitations counted again by `countAgain`. */
+/** The person's answers, which `changes` holds while they are under way, and which have the invitations counted again by `countAgain`, but where one failed and changed nothing. */
 export function useAnswers({ changing, change }: Changes, countAgain: () => void): Answers {
   const { openById } = useOpenWorkspace();
   const untilSessionEnds = useUntilSessionEnds();
   const { places, shows, said, says, forgets } = useSaid();
+  const [accepted, setAccepted] = useState<readonly Accepted[]>([]);
   /** Takes that the invitation `id` was answered, whose row goes, and shows `answer` as it does. */
   const goes = (id: string, answer: Answer): void => {
     says(id, answer);
@@ -123,10 +133,12 @@ export function useAnswers({ changing, change }: Changes, countAgain: () => void
       await openById(workspace_id);
     } catch (failure) {
       goes(id, 'accepting');
-      // What the person asked for is done, so the toast doesn't say that nothing was changed, as a failure's does (UI-05).
-      if ((failure as SendFailure).kind !== 'answered') {
-        untilSessionEnds(toastFailed(say.couldntOpen, say.youJoined(workspace_name)));
-      }
+      // The toast names a workspace, so it goes with the session (ARCH-13).
+      untilSessionEnds(
+        toastFailure(say.couldntOpen, failure as SendFailure, (reference) =>
+          say.youJoined(workspace_name, reference),
+        ),
+      );
       return;
     }
     for (const place of places) {
@@ -151,7 +163,13 @@ export function useAnswers({ changing, change }: Changes, countAgain: () => void
     changing.has(accepting(id)) ? 'accepting' : changing.has(declining(id)) ? 'declining' : null;
   return {
     answerOf: (invitation) => said.get(invitation) ?? underWay(invitation),
-    accept: (invitation) => change(accepting(invitation.id), () => accepts(invitation)),
+    accepted,
+    accept: (invitation, place) =>
+      change(accepting(invitation.id), async () => {
+        setAccepted((before) => [...before, { invitation, place }]);
+        await accepts(invitation);
+        setAccepted((before) => before.filter((each) => each.invitation !== invitation));
+      }),
     decline: (invitation) => change(declining(invitation.id), () => declines(invitation)),
     holdsAgain: forgets,
     shows,

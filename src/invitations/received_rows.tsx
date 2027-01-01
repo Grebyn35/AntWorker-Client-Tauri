@@ -2,7 +2,7 @@
 // workspace draw them (`Nav-04-Menus.dc.html`, `Dlg-09-Notifications.dc.html`, `App-11-No-workspace.dc.html`),
 // with the search and the foot of a list that holds more than a page.
 
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { type RefObject, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button, SearchField, Skeleton } from '../components';
 import type { ReceivedInvitation, Role } from '../contract';
 import {
@@ -104,17 +104,18 @@ function Words({
 function Row({ invitation, received, place, focus, added }: RowProps) {
   const { id, workspace_name } = invitation;
   const words = useId();
-  const row = useRef<HTMLLIElement>(null);
+  // It holds the focus itself once `Load more` brought it (SHELL-101).
+  const row = useLosesFocus<HTMLLIElement>(focus);
   useLayoutEffect(() => {
     added?.(row.current);
     return () => added?.(null);
-  }, [added]);
+  }, [added, row]);
   const move = received.moving.get(id);
   useLayoutEffect(() => {
     if (move !== undefined) {
       row.current?.style.setProperty('--motion-row-height', `${row.current.scrollHeight}px`);
     }
-  }, [move]);
+  }, [move, row]);
   const answer = received.answerOf(invitation);
   const buttons =
     answer === 'void' ? (
@@ -171,8 +172,33 @@ function Bars() {
   ));
 }
 
-/** Whether No workspace shows nothing of `received`, since none waits: not while a search of it is under way, whose field stays. */
-export const showsNone = ({ isNone, list }: Received): boolean => isNone && !list.searching;
+/** The search field of `list`, whose `words` a change gives `onChange`, over what says that it is read, with `field`, its ref. */
+function Search({
+  list,
+  words,
+  onChange,
+  field,
+  focus,
+}: {
+  readonly list: Received['list'];
+  readonly words: string;
+  readonly onChange: (words: string) => void;
+  readonly field: RefObject<HTMLInputElement | null>;
+  readonly focus: LostFocus;
+}) {
+  return (
+    <div ref={useLosesFocus<HTMLDivElement>(focus)} className="flex flex-col gap-1">
+      <SearchField aria-label={say.searchReceived} value={words} onChange={onChange}>
+        <SearchField.Group>
+          <SearchField.SearchIcon />
+          <SearchField.Input ref={field} placeholder={say.searchByWorkspace} />
+          <SearchField.ClearButton />
+        </SearchField.Group>
+      </SearchField>
+      <ListSearching searching={list.searching} />
+    </div>
+  );
+}
 
 /** What the list takes. */
 interface ReceivedListProps {
@@ -190,7 +216,7 @@ interface ReceivedListProps {
  * list's first control as it first shows.
  */
 export function ReceivedList({ received, place, giveFocus }: ReceivedListProps) {
-  const { list, isNone } = received;
+  const { list, rows, isNone } = received;
   const { shown } = list;
   const [hasSearch, setHasSearch] = useState(false);
   const [words, setWords] = useState('');
@@ -209,7 +235,7 @@ export function ReceivedList({ received, place, giveFocus }: ReceivedListProps) 
   };
   // Where the list shows no control, as where its one row is void, the focus that one held stays where it is.
   const hasNoControl =
-    shown.kind === 'rows' && !hasSearch && shown.rows.every((row) => received.answerOf(row) === 'void');
+    shown.kind === 'rows' && !hasSearch && rows.every((row) => received.answerOf(row) === 'void');
   const focus = useListFocus(giveOn, hasNoControl);
   const rowFocus = useLostFocus(giveOn, hasNoControl);
   const opened = useRef(place === 'popover');
@@ -245,7 +271,7 @@ export function ReceivedList({ received, place, giveFocus }: ReceivedListProps) 
         {say.nothingWaits}
       </p>
     );
-  } else if (shown.rows.length === 0 && shown.next_cursor === null) {
+  } else if (rows.length === 0 && shown.next_cursor === null) {
     content = (
       <NoneMatch
         title={say.noneMatch(shown.asks.search)}
@@ -260,7 +286,7 @@ export function ReceivedList({ received, place, giveFocus }: ReceivedListProps) 
   } else {
     content = (
       <ul aria-label={say.invitations} className="m-0 flex list-none flex-col p-0">
-        {shown.rows.map((invitation) => (
+        {rows.map((invitation) => (
           <Row
             key={invitation.id}
             invitation={invitation}
@@ -273,25 +299,17 @@ export function ReceivedList({ received, place, giveFocus }: ReceivedListProps) 
       </ul>
     );
   }
-  if (place === 'page' && showsNone(received)) {
-    return null;
-  }
-  return (
+  // Where none waits, the page shows nothing of them but the field of a search that is typed or read.
+  const isLeftOut = place === 'page' && isNone;
+  return isLeftOut && !list.searching ? null : (
     <div ref={holder} className="flex w-full flex-col gap-1 text-left">
-      {place === 'page' ? <h2 className="type-table m-0 mt-1 text-ink-2">{say.invitations}</h2> : null}
-      {hasSearch && shown.kind !== 'bars' ? (
-        <div className="flex flex-col gap-1">
-          <SearchField aria-label={say.searchReceived} value={words} onChange={searchFor}>
-            <SearchField.Group>
-              <SearchField.SearchIcon />
-              <SearchField.Input ref={field} placeholder={say.searchByWorkspace} />
-              <SearchField.ClearButton />
-            </SearchField.Group>
-          </SearchField>
-          <ListSearching searching={list.searching} />
-        </div>
+      {place === 'page' && !isNone ? (
+        <h2 className="type-table m-0 mt-1 text-ink-2">{say.invitations}</h2>
       ) : null}
-      {place === 'page' && isNone ? null : content}
+      {hasSearch && shown.kind !== 'bars' ? (
+        <Search list={list} words={words} onChange={searchFor} field={field} focus={rowFocus} />
+      ) : null}
+      {isLeftOut ? null : content}
       <ListFoot list={list} focus={focus.foot} />
     </div>
   );

@@ -5,6 +5,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { TOO_MANY } from '../../tests/window/answers';
 import { moveClock, personWithClock } from '../../tests/window/clock';
 import {
+  closedFading,
   expectNoPressTaken,
   expectWaiting,
   expectWorking,
@@ -104,6 +105,20 @@ test('navigation_006_the_account_menu_shows_the_name_the_address_account_the_the
   await focusComesBackTo(accountControl);
   expect(accountControl().getAttribute('aria-expanded')).toBe('false');
   expect(shell.inputsOf('version')).toHaveLength(1);
+});
+
+test('navigation_006_the_menu_is_drawn_anew_where_it_opens_again_while_it_fades_out', async () => {
+  windowFrameShell();
+  draw(windowFrameOf());
+  const account = () => screen.getByRole('button', { name: 'Account' });
+  await openAccountMenu();
+  await waitFor(() => expect(document.activeElement).toBe(account()));
+  const faded = await closedFading(() => userEvent.keyboard('{Escape}'));
+
+  await openAccountMenu();
+
+  await waitFor(() => expect(document.activeElement).toBe(account()));
+  await faded();
 });
 
 test('navigation_006_a_screen_reader_hears_the_group_s_name_and_not_the_label_theme', async () => {

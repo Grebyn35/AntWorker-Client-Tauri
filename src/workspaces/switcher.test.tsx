@@ -1,9 +1,9 @@
-import { screen, within } from '@testing-library/dom';
+import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
-import { focusComesBackTo, pressByKey } from '../../tests/window/controls';
+import { closedFading, focusComesBackTo, pressByKey } from '../../tests/window/controls';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   barsOf,
@@ -291,4 +291,16 @@ test('workspaces_010_a_list_read_with_no_search_that_holds_none_says_youre_not_i
   expect(within(switcher).getByText('Searching')).toBeDefined();
   expect(within(switcher).getByText("You're not in a workspace")).toBeDefined();
   expect(within(switcher).queryByText(/No workspaces match/)).toBeNull();
+});
+
+test('workspaces_004_the_switcher_is_drawn_anew_where_it_opens_again_while_it_fades_out', async () => {
+  const { shell } = await switcherOpened(workspacesRead(ACME, SIDE_PROJECT));
+  const before = shell.requestsOf(LIST).length;
+  const faded = await closedFading(() => userEvent.keyboard('{Escape}'));
+
+  await openSwitcher();
+
+  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(before + 1));
+  await waitFor(() => expect(document.activeElement).toBe(field()));
+  await faded();
 });

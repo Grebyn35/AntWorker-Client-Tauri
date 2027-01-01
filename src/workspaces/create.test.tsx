@@ -298,3 +298,14 @@ test('workspaces_049_too_many_tries_have_the_button_wait_and_enter_sends_nothing
   await userEvent.keyboard('{Enter}');
   expect(shell.requestsOf(CREATE)).toHaveLength(1);
 });
+
+test('workspaces_003_the_focus_of_create_workspace_goes_to_the_control_as_a_workspace_opens', async () => {
+  const shell = await acmeLeft();
+  act(() => button('Create workspace').focus());
+  shell.replies(LIST, workspacesRead(NORTHWIND));
+
+  await act(() => shell.frame(membershipCreated(NORTHWIND.id)));
+
+  expect(await screen.findByRole('button', { name: 'Northwind, switch workspace' })).toBeDefined();
+  await waitFor(() => expect(document.activeElement).toBe(control()));
+});

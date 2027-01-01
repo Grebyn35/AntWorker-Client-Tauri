@@ -473,3 +473,15 @@ test('file_list_011_the_row_of_a_file_whose_id_the_api_gave_in_capitals_fades_as
   moveClock(400);
   expect(filesNow()).toEqual(['logo.png']);
 });
+
+test('shell_161_the_focus_of_a_files_row_goes_to_the_search_field_as_the_last_row_goes', async () => {
+  const shell = await filesOfTwo();
+  reduceMotion();
+  act(() => rowOf(OWN_LOGO)?.focus());
+  await sends(shell, ownFrame('user_file.deleted', OWN_LOGO));
+  expect(rowOf(OWN_REPORT)?.contains(document.activeElement)).toBe(true);
+
+  await sends(shell, ownFrame('user_file.deleted', OWN_REPORT));
+
+  await waitFor(() => expect(document.activeElement).toBe(field()));
+});

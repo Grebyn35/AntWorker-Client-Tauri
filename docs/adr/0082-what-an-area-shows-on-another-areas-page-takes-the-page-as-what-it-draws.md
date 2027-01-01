@@ -12,8 +12,8 @@ What the window's composition file gave an area before is a page for the window'
 
 - **The area gives a component that takes the page as its `children`, a function of what the page needs:** `BesideMembers` gives the tab, with its words, its count and what it shows, and the button. `OnNoWorkspace` gives whether it reads, the line, and the list. The page's area draws itself inside the component that it is given.
 - **The page's area declares the form of what it is given,** and the other area the same form of what it gives. The compiler holds the two to each other in the composition file, and neither names the other.
-- **What outlives the page is held around the window's frame,** by `HeldInvitations`, which the composition file draws there: what the person asked of an invitation and is under way, since the page can go and come back before the API answers, and how many invitations the bell counts, which an answer on No workspace changes too. It reads nothing but that count, which the window's frame shows on every page.
-- **A page that is given none is the page alone,** so a product that deletes `invitations` deletes its lines in `src/main.ts`, and of `members` and `workspaces` only what their index files export for it alone (CODE-13).
+- **What outlives the page is held around the window's frame,** by `HeldInvitations`, which the composition file draws there: each change of an invitation's role, each sending of one again and each answer of the person's to one of their own that is under way, and what became of such an answer, since the page can go and come back before the API answers, and how many invitations the bell counts, which an answer on No workspace changes too. A cancellation is held by its confirmation, over which nothing else can be pressed. It reads nothing but that count, which the window's frame shows on every page.
+- **A page that is given none is the page alone,** so a product that deletes `invitations` deletes its lines in `src/main.ts`, and of `members` and `workspaces` only what they hold for it alone, such as the opening of a workspace by its ID (WORKSPACES-057, CODE-13).
 
 The other designs:
 
