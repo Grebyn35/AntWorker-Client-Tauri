@@ -1,0 +1,42 @@
+{
+ "testRunner": "vitest",
+ "plugins": [
+  "@stryker-mutator/vitest-runner"
+ ],
+ "vitest": {
+  "pool": "forks"
+ },
+ "mutate": [
+  "src/invitations/changes.tsx:17-17",
+  "src/invitations/changes.tsx:36-37",
+  "src/invitations/changes.tsx:62-62",
+  "src/invitations/changes.tsx:64-64",
+  "src/invitations/changes.tsx:97-101",
+  "src/invitations/changes.tsx:110-110",
+  "src/invitations/changes.tsx:112-114",
+  "src/invitations/changes.tsx:152-153",
+  "src/shell/focus.ts:107-108",
+  "src/shell/focus.ts:110-110",
+  "src/shell/focus.ts:115-116",
+  "src/shell/focus.ts:160-162",
+  "src/shell/focus.ts:185-185",
+  "src/shell/focus.ts:191-192",
+  "src/shell/focus.ts:202-202",
+  "src/workspaces/delete.tsx:35-37",
+  "src/workspaces/delete.tsx:61-65",
+  "src/workspaces/delete.tsx:77-77",
+  "src/members/table.tsx:98-98",
+  "src/members/table.tsx:130-131",
+  "src/members/table.tsx:143-144",
+  "src/shell/index.ts:100-100"
+ ],
+ "coverageAnalysis": "perTest",
+ "concurrency": 4,
+ "timeoutMS": 20000,
+ "dryRunTimeoutMinutes": 30,
+ "reporters": [
+  "json",
+  "clear-text"
+ ],
+ "incremental": false
+}

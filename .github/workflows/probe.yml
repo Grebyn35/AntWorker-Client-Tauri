@@ -1,0 +1,35 @@
+name: Probe
+on:
+  push:
+    branches: ['probe/**']
+permissions:
+  contents: read
+jobs:
+  window:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [w0, w1, w2, w3, w4]
+        by: [own, taken]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - run: npm install --no-save --no-audit --no-fund @stryker-mutator/core@10.2.0 @stryker-mutator/vitest-runner@10.2.0
+      - run: |
+          sed -i "/^    sequence: { shuffle: { tests: true } },$/d; s/testTimeout: 30_000/testTimeout: 60_000/" vite.config.ts
+          case ${{ matrix.run }} in words) sed -i "s#include: \\['src/\\*\\*/\\*.test.{ts,tsx}'\\]#include: ['src/invitations/**/*.test.{ts,tsx}']#" vite.config.ts;; esac
+          git diff vite.config.ts
+      - if: matrix.by == 'taken'
+        run: |
+          M=node_modules/@stryker-mutator/instrumenter/dist/src/mutators
+          cp probe/taken-mutators.js $M/taken-mutators.js
+          sed -i "s/^export const allMutators = \\[$/export const allMutators = takenMutators;\\nconst unused = [/; 1i import { takenMutators } from './taken-mutators.js';" $M/mutate.js
+          head -3 $M/mutate.js; grep -n "allMutators" $M/mutate.js
+      - run: npx --no -- stryker run probe/${{ matrix.run }}.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ matrix.run }}-${{ matrix.by }}
+          path: reports/mutation/mutation.json

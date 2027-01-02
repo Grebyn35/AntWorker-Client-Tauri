@@ -1,0 +1,43 @@
+{
+ "testRunner": "vitest",
+ "plugins": [
+  "@stryker-mutator/vitest-runner"
+ ],
+ "vitest": {
+  "pool": "forks"
+ },
+ "mutate": [
+  "src/members/changes.tsx:3-3",
+  "src/members/changes.tsx:19-19",
+  "src/members/changes.tsx:31-31",
+  "src/members/changes.tsx:38-39",
+  "src/members/changes.tsx:55-62",
+  "src/members/changes.tsx:64-64",
+  "src/members/changes.tsx:82-84",
+  "src/members/changes.tsx:123-123",
+  "src/members/changes.tsx:132-132",
+  "src/members/changes.tsx:149-149",
+  "src/members/changes.tsx:152-152",
+  "src/members/changes.tsx:156-156",
+  "src/members/changes.tsx:160-161",
+  "src/members/changes.tsx:170-177",
+  "src/members/changes.tsx:202-202",
+  "src/workspaces/switcher.tsx:85-87",
+  "src/workspaces/switcher.tsx:125-125",
+  "src/workspaces/switcher.tsx:127-127",
+  "src/workspaces/switcher.tsx:135-135",
+  "src/workspaces/switcher.tsx:137-137",
+  "src/workspaces/switcher.tsx:158-158",
+  "src/invitations/held.tsx:3-4",
+  "src/invitations/held.tsx:23-23"
+ ],
+ "coverageAnalysis": "perTest",
+ "concurrency": 4,
+ "timeoutMS": 20000,
+ "dryRunTimeoutMinutes": 30,
+ "reporters": [
+  "json",
+  "clear-text"
+ ],
+ "incremental": false
+}

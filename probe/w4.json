@@ -1,0 +1,34 @@
+{
+ "testRunner": "vitest",
+ "plugins": [
+  "@stryker-mutator/vitest-runner"
+ ],
+ "vitest": {
+  "pool": "forks"
+ },
+ "mutate": [
+  "src/shell/list_parts.tsx:113-121",
+  "src/shell/list_parts.tsx:130-134",
+  "src/components/overlays.tsx:5-7",
+  "src/components/overlays.tsx:29-29",
+  "src/components/overlays.tsx:321-325",
+  "src/components/overlays.tsx:328-329",
+  "src/components/overlays.tsx:337-337",
+  "src/shell/changes.ts:1-1",
+  "src/shell/changes.ts:11-12",
+  "src/shell/changes.ts:18-18",
+  "src/shell/changes.ts:20-20",
+  "src/shell/changes.ts:24-28",
+  "src/workspaces/held.ts:37-41",
+  "src/workspaces/held.ts:43-44"
+ ],
+ "coverageAnalysis": "perTest",
+ "concurrency": 4,
+ "timeoutMS": 20000,
+ "dryRunTimeoutMinutes": 30,
+ "reporters": [
+  "json",
+  "clear-text"
+ ],
+ "incremental": false
+}
