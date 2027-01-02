@@ -16,6 +16,7 @@ import {
   send,
   toastDone,
   toastFailure,
+  useAskedOf,
   useOpened,
 } from '../shell';
 import { useUntilSessionEnds } from '../startup';
@@ -152,6 +153,7 @@ export function useActions(does: Does): {
   const questions = useQuestions(does);
   const [asked, setAsked] = useState<{ readonly what: What; readonly member: Member } | null>(null);
   const { isOpen, open, close } = useOpened(giveFocus);
+  useAskedOf(live, isOpen && asked !== null ? asked.member.user_id : null);
   // The person's own row can show a role from before theirs changed, which then ranks below the one that they have.
   const mayActOn = ({ user_id, role }: Member): boolean => user_id !== you && below.includes(role);
   const may: Readonly<Record<What, boolean>> = { transfer: maySend(TRANSFER), removal: maySend(REMOVE) };

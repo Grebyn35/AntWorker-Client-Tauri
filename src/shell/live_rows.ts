@@ -1,6 +1,6 @@
 // The rows of a list whose items the frames of the stream change one by one, as they arrive, for each area that
 // gives its list here: what the pages, the reads of one item, the answers to a change and the frames say of
-// each item, of which the newest holds (ARCH-13, SHELL-154 to SHELL-159, ADR-0061, ADR-0081).
+// each item, of which the newest holds (ARCH-13, SHELL-154 to SHELL-159, SHELL-162, ADR-0061, ADR-0081).
 
 import { useLayoutEffect, useReducer, useState } from 'react';
 import type { SendFailure } from './bridge';
@@ -103,6 +103,8 @@ class LiveRows<Item, Asks extends ListAsks> {
   private pages: readonly PageRead[] = [];
   /** The rows that move, by the item's ID. */
   private readonly moves: RowMoves;
+  /** The ID of the item of which the person is asked something, or `null`. */
+  private asked: string | null = null;
   /** The list, while it is drawn. */
   private list: Handle<Item, Asks> | null = null;
 
@@ -155,8 +157,23 @@ class LiveRows<Item, Asks extends ListAsks> {
     return this.last;
   };
 
-  /** Has the list read its first page again, as where a frame says that frames were lost. */
-  readonly follow = (): void => this.list?.follow();
+  /** Has the list read its first page again, as where a frame says that frames were lost, and the item read of which the person is asked something. */
+  readonly follow = (): void => {
+    this.list?.follow();
+    this.readsAsked(this.asked);
+  };
+
+  /**
+   * Takes that the person is asked something of the item `id`, until the function that this gives is called. It is
+   * read meanwhile where something says that it changed, as one that a row shows, whether a row shows it or not,
+   * so that {@link known} follows it (SHELL-162).
+   */
+  readonly asksOf = (id: string): (() => void) => {
+    this.asked = id;
+    return () => {
+      this.asked = null;
+    };
+  };
 
   /**
    * Takes that the item `id` is gone, whose row goes, where one shows it (SHELL-155): by a frame, or by the
@@ -200,6 +217,7 @@ class LiveRows<Item, Asks extends ListAsks> {
     if (this.list === null) {
       return;
     }
+    const isRead = this.readsAsked(id);
     const { shown, asks } = this.list.now();
     if (shown.kind !== 'rows' && this.underWay === 0) {
       return;
@@ -213,7 +231,10 @@ class LiveRows<Item, Asks extends ListAsks> {
     }
     if (asks.search !== '' || this.kind.one === null) {
       this.list.follow();
-    } else if (comes || this.underWay > 0 || this.reading.has(id) || this.rowOf(id) !== undefined) {
+    } else if (
+      !isRead &&
+      (comes || this.underWay > 0 || this.reading.has(id) || this.rowOf(id) !== undefined)
+    ) {
       this.read(id, this.kind.one);
     }
   };
@@ -344,6 +365,16 @@ class LiveRows<Item, Asks extends ListAsks> {
     );
   }
 
+  /** Reads the item `id` where the person is asked something of it, and gives whether it does. */
+  private readsAsked(id: string | null): boolean {
+    const { one } = this.kind;
+    if (one === null || id === null || id !== this.asked) {
+      return false;
+    }
+    this.read(id, one);
+    return true;
+  }
+
   /** Reads the item `id` as `one` says, once the read of it under way has ended where one is (ARCH-13). */
   private read(id: string, one: ReadsOne<Item>): void {
     if (this.reading.has(id)) {
@@ -444,4 +475,12 @@ export function useLiveList<Item, Asks extends ListAsks>(
   // Attached in the commit that draws the list, as the frames that change it are asked for.
   useLayoutEffect(() => live.attach({ change, follow, now }), [live, change, follow, now]);
   return { list, live, moving };
+}
+
+/** Has the list that `live` is of follow the item `id`, of which the person is asked something, or none where it is `null`, as {@link LiveRows.asksOf} says. */
+export function useAskedOf<Item, Asks extends ListAsks>(
+  live: LiveList<Item, Asks>['live'],
+  id: string | null,
+): void {
+  useLayoutEffect(() => (id === null ? undefined : live.asksOf(id)), [live, id]);
 }

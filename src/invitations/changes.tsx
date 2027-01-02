@@ -14,6 +14,7 @@ import {
   send,
   toastDone,
   toastFailure,
+  useAskedOf,
   useGivesFocusOn,
 } from '../shell';
 import { useMaySend, useRolesBelow } from '../workspaces';
@@ -108,6 +109,7 @@ function useCancelling(
 ) {
   const { during } = useHeldInvitations().changes;
   const [asked, setAsked] = useState<Asked | null>(null);
+  useAskedOf(live, asked?.open === true ? asked.invitation.id : null);
   /** `invitation` as the list knows it now, also where no row shows it, or as the person was asked about it, where it doesn't. */
   const nowOf = (invitation: Invitation): Invitation => live.known(invitation.id) ?? invitation;
   // The invitations, by their ID, that the person cancelled, whose rows go: none comes back.

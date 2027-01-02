@@ -97,7 +97,7 @@ export {
   NoneMatch,
   NothingFound,
 } from './list_parts';
-export { type LiveKind, type LiveList, useLiveList } from './live_rows';
+export { type LiveKind, type LiveList, useAskedOf, useLiveList } from './live_rows';
 export { write } from './logger';
 export { NameSection } from './name_section';
 export { PersonPicture } from './person_picture';

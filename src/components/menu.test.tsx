@@ -117,3 +117,29 @@ test('components_056_a_popover_that_opens_again_while_it_fades_out_is_drawn_anew
   expect(field().value).toBe('');
   await faded();
 });
+
+test('components_032_a_click_on_a_menus_button_that_works_moves_no_focus_and_opens_nothing', async () => {
+  draw(
+    <>
+      <button type="button">Before</button>
+      <Dropdown>
+        <Dropdown.Trigger className={buttonVariants()} isPending>
+          Actions
+        </Dropdown.Trigger>
+        <Dropdown.Popover>
+          <Dropdown.Menu>
+            <Dropdown.Item textValue="Rename">Rename</Dropdown.Item>
+          </Dropdown.Menu>
+        </Dropdown.Popover>
+      </Dropdown>
+    </>,
+  );
+  await userEvent.tab();
+  const before = screen.getByRole('button', { name: 'Before' });
+  expect(document.activeElement).toBe(before);
+
+  await userEvent.click(button());
+
+  expect(document.activeElement).toBe(before);
+  expect(screen.queryByRole('menu')).toBeNull();
+});

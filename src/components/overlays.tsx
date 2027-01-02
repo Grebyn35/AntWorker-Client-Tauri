@@ -25,6 +25,7 @@ import {
 } from '@heroui/react';
 import { use, useEffect } from 'react';
 import { OverlayTriggerStateContext } from 'react-aria-components';
+import { keepFocus } from './keep-focus';
 import { ModalSteps } from './modal-steps';
 import { useOpening } from './opening';
 import { Spinner } from './spinner';
@@ -316,10 +317,15 @@ function DropdownPopover(props: Parameters<typeof HeroDropdown.Popover>[0]) {
   return <HeroDropdown.Popover {...props} />;
 }
 
+/** The button that opens a menu. While `isPending` holds, it works as the components' `Button` does, whose click moves no focus (COMPONENTS-032). */
+function DropdownTrigger(props: Parameters<typeof HeroDropdown.Trigger>[0]) {
+  return <HeroDropdown.Trigger {...props} {...(props.isPending ? { onMouseDown: keepFocus } : {})} />;
+}
+
 /**
  * A menu that its control opens, whose rows each run an action (COMPONENTS-013, COMPONENTS-015):
- * HeroUI's `Dropdown` and its parts, with HeroUI's properties, but for its rows, which are
- * {@link DropdownMenu}, and the line that may stand between the rows and those that destroy something,
+ * HeroUI's `Dropdown` and its parts, with HeroUI's properties, but for its button, which is
+ * {@link DropdownTrigger}, its rows, which are {@link DropdownMenu}, and the line that may stand between the rows and those that destroy something,
  * which stand last, as the kit's README of the menu has them stand (COMPONENTS-051): HeroUI's
  * `Separator`.
  */
@@ -327,7 +333,7 @@ export function Dropdown(props: Parameters<typeof HeroDropdown>[0]) {
   return <HeroDropdown {...props} />;
 }
 Dropdown.Root = Dropdown;
-Dropdown.Trigger = HeroDropdown.Trigger;
+Dropdown.Trigger = DropdownTrigger;
 Dropdown.Popover = DropdownPopover;
 Dropdown.Menu = DropdownMenu;
 Dropdown.Section = HeroDropdown.Section;

@@ -174,6 +174,19 @@ test('members_021_a_choice_of_another_role_reads_the_member_and_changes_that_ver
   expect(document.activeElement).toBe(roleButtonOf(MIA));
 });
 
+test('members_021_the_role_that_the_person_chose_is_the_one_that_is_sent', async () => {
+  const shell = await managed([MIA, ADAM]);
+  shell.replies(MEMBER, { ...memberRead(ADAM), etag: '"3"' });
+  shell.replies(CHANGE, memberRead(ADAM, { role: 'member' }));
+
+  await choosesIn(roleButtonOf(ADAM), 'Member');
+
+  await waitFor(() => expect(rolesNow()).toEqual(['Member', 'Member']));
+  expect(shell.requestsOf(CHANGE)).toEqual([
+    askedOf(CHANGE, ADAM, { body: { role: 'member' }, if_match: '"3"' }),
+  ]);
+});
+
 test('members_017_a_change_whose_answers_give_the_members_id_in_capitals_shows_in_their_one_row', async () => {
   const shell = await managed([MIA, ADAM]);
   const inCapitals = { user_id: MIA.user_id.toUpperCase() };

@@ -37,6 +37,7 @@ import {
   TRANSFER,
 } from '../../tests/window/members';
 import { toastOf } from '../../tests/window/page';
+import { opened } from '../../tests/window/start';
 import { reduceMotion } from '../../tests/window/system';
 import { closesTheToasts } from '../../tests/window/toasts';
 import { workspaceRead, workspaceUpdated } from '../../tests/window/window_frame_reads';
@@ -92,6 +93,29 @@ test('members_026_a_question_goes_where_the_member_ranks_below_the_person_no_mor
   await waitFor(() => expect(document.activeElement).toBe(field()));
 });
 
+test('members_026_a_question_stays_where_the_member_comes_to_have_another_role_that_ranks_below_the_persons', async () => {
+  const shell = await managed([MIA, ADAM]);
+  await asks(REMOVAL);
+
+  await sends(shell, roleChanged(MIA, 'admin'));
+  await settled();
+
+  expect(question(REMOVAL)).toBeDefined();
+});
+
+test('shell_162_a_member_of_whom_the_person_is_asked_no_more_isnt_read_where_no_row_shows_them', async () => {
+  const shell = await managed([MIA, ADAM], acmeAs('owner'), membersRead(ADAM));
+  await asks(REMOVAL);
+  await userEvent.click(buttonIn(REMOVAL, 'Cancel'));
+  await isGone(REMOVAL);
+  await choose('Admin');
+  await waitFor(() => expect(namesNow()).toEqual(['Adam Admin']));
+
+  await sends(shell, memberFrame('member.updated', MIA));
+
+  expect(shell.requestsOf(MEMBER)).toEqual([]);
+});
+
 test('members_026_a_question_stays_where_the_members_row_goes_and_is_answered_as_the_person_asked', async () => {
   const shell = await managed([MIA, ADAM]);
   reduceMotion();
@@ -144,6 +168,60 @@ test('members_026_a_question_goes_also_where_a_search_left_the_member_no_row_bef
   await isGone(REMOVAL);
 });
 
+test('members_026_a_question_follows_a_member_whom_no_row_shows_where_frames_were_lost_and_where_they_join_again', async () => {
+  // Where the filter leaves her out of the list that is read again, and where a search left her out before.
+  const filtered = await managed([MIA, ADAM], acmeAs('admin'), membersRead(MIA), membersRead());
+  await choose('Member');
+  await waitFor(() => expect(namesNow()).toEqual(['Mia Member']));
+  await asks(REMOVAL);
+  filtered.replies(MEMBER, memberRead(MIA, { role: 'admin' }));
+
+  await sends(filtered, opened(true));
+
+  await isGone(REMOVAL);
+  undrawAndRemoveStandInShell();
+
+  const searched = await managed([MIA, ADAM], acmeAs('admin'), { kind: 'waits' });
+  await searchFor('ada');
+  await asks(REMOVAL);
+  await act(async () => searched.answerWaiting(MEMBERS, membersRead(ADAM)));
+  searched.replies(MEMBER, memberRead(MIA, { role: 'admin' }));
+  searched.replies(MEMBERS, membersRead(ADAM));
+
+  await sends(searched, memberFrame('member.left', MIA));
+  expect(question(REMOVAL)).toBeDefined();
+  await sends(searched, memberFrame('member.joined', MIA));
+
+  await isGone(REMOVAL);
+});
+
+test('members_026_a_question_names_the_member_as_a_page_does_that_was_read_after_them', async () => {
+  const shell = await managed([MIA, ADAM], acmeAs('owner'), { kind: 'waits' });
+  shell.replies(MEMBER, memberRead(MIA, { name: 'Mia Maier' }));
+  await sends(shell, memberFrame('member.updated', MIA));
+  await searchFor('mi');
+  await userEvent.click(actionsButtonOf({ name: 'Mia Maier' }) as HTMLElement);
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Remove from workspace' }));
+  await screen.findByRole('alertdialog', { name: 'Remove Mia Maier from Acme?' });
+
+  await act(async () => shell.answerWaiting(MEMBERS, membersRead({ ...MIA, name: 'Mia Moser' })));
+
+  expect(question('Remove Mia Moser from Acme?')).toBeDefined();
+});
+
+test('members_026_a_question_goes_also_where_a_note_stands_in_the_rows_place_as_the_members_role_changes', async () => {
+  const shell = await managed([MIA, ADAM], acmeAs('admin'), { kind: 'waits' });
+  await choose('Member');
+  await asks(REMOVAL);
+  await act(async () => shell.answerWaiting(MEMBERS, INTERNAL_ERROR));
+  expect(screen.getByRole('alert', { hidden: true }).textContent).toContain("Couldn't load the members");
+  expect(question(REMOVAL)).toBeDefined();
+
+  await sends(shell, roleChanged(MIA, 'admin'));
+
+  await isGone(REMOVAL);
+});
+
 test('members_026_a_question_names_the_member_as_their_row_last_did_once_it_has_gone', async () => {
   const shell = await managed([MIA, ADAM]);
   reduceMotion();
@@ -159,9 +237,9 @@ test('members_026_a_question_names_the_member_as_their_row_last_did_once_it_has_
 });
 
 test('members_022_what_a_question_that_went_asked_for_is_under_way_in_the_row_and_isnt_asked_again', async () => {
-  for (const [title, operation, member] of [
-    [REMOVAL, REMOVE, MIA],
-    [HANDS_OVER, TRANSFER, ADAM],
+  for (const [title, operation, member, failed] of [
+    [REMOVAL, REMOVE, MIA, "Couldn't remove the member"],
+    [HANDS_OVER, TRANSFER, ADAM, "Couldn't transfer ownership"],
   ] as const) {
     const shell = await confirms(title, { kind: 'waits' });
     shell.replies(BY_ID, workspaceRead(acmeAs('member')), workspaceRead(acmeAs('owner')));
@@ -172,10 +250,13 @@ test('members_022_what_a_question_that_went_asked_for_is_under_way_in_the_row_an
 
     expectWorking(actionsButtonOf(member) as HTMLElement, true);
     expectDisabled(roleButtonOf(member) as HTMLElement, true);
+    await userEvent.click(actionsButtonOf(member) as HTMLElement);
+    expect(screen.queryByRole('menu')).toBeNull();
     const other = member === MIA ? ADAM : MIA;
     expectWorking(actionsButtonOf(other) as HTMLElement, false);
     expectDisabled(roleButtonOf(other) as HTMLElement, false);
     await act(async () => shell.answerWaiting(operation, INTERNAL_ERROR));
+    expect(toastOf(failed)).toBeDefined();
     expectWorking(actionsButtonOf(member) as HTMLElement, false);
     expectDisabled(roleButtonOf(member) as HTMLElement, false);
     await closesTheToasts();

@@ -26,6 +26,7 @@ import {
   rowOf,
   rowsShown,
   searchFor,
+  tab,
   tabDrawn,
   ZOE,
 } from '../../tests/window/invitations';
@@ -130,16 +131,23 @@ test('invitations_018_the_confirmation_goes_where_the_role_of_the_invitation_is_
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
 });
 
-test('invitations_016_a_cancellation_whose_confirmation_went_is_under_way_in_the_row_and_isnt_asked_again', async () => {
-  const shell = await invitationsOf([ZOE, INVITEE]);
+/** Has a person cancel Zoe's invitation, whose request waits, and the confirmation go with the permission, which then comes back. */
+async function cancelsUnasked(shell: StandInShell): Promise<void> {
   shell.replies(CANCEL, { kind: 'waits' });
   await choosesIn(actionsButtonOf(ZOE), 'Cancel invitation');
   await userEvent.click(await screen.findByRole('button', { name: 'Cancel invitation' }));
-
   await permissionGoesAndComesBack(shell);
+}
+
+test('invitations_016_a_cancellation_whose_confirmation_went_is_under_way_in_the_row_and_isnt_asked_again', async () => {
+  const shell = await invitationsOf([ZOE, INVITEE]);
+
+  await cancelsUnasked(shell);
 
   expectWorking(actionsButtonOf(ZOE) as HTMLElement, true);
   expectDisabled(roleButtonOf(ZOE) as HTMLElement, true);
+  await userEvent.click(actionsButtonOf(ZOE) as HTMLElement);
+  expect(screen.queryByRole('menu')).toBeNull();
   expectWorking(actionsButtonOf(INVITEE) as HTMLElement, false);
   await act(async () => shell.answerWaiting(CANCEL, INTERNAL_ERROR));
   expect(toastOf("Couldn't cancel the invitation")).toBeDefined();
@@ -147,17 +155,59 @@ test('invitations_016_a_cancellation_whose_confirmation_went_is_under_way_in_the
   expectDisabled(roleButtonOf(ZOE) as HTMLElement, false);
 });
 
-test('invitations_018_the_confirmation_goes_also_where_a_search_leaves_out_one_that_comes_to_offer_such_a_role', async () => {
-  const shell = await tabDrawn({ role: 'admin' }, pageOf(null, ZOE));
+test('invitations_016_a_cancellation_is_under_way_in_the_row_also_once_the_other_tab_was_chosen_meanwhile', async () => {
+  const shell = await invitationsOf([ZOE]);
+  await cancelsUnasked(shell);
+  await userEvent.click(screen.getByRole('tab', { name: 'Members' }));
+  expect(actionsButtonOf(ZOE)).toBeNull();
+
+  await userEvent.click(tab());
+
   await rowsShown(1);
-  shell.replies(INVITATION, { kind: 'waits' });
-  await sends(shell, invitationFrame('invitation.updated', ZOE));
+  expectWorking(actionsButtonOf(ZOE) as HTMLElement, true);
+  await act(async () => shell.answerWaiting(CANCEL, INTERNAL_ERROR));
+  expectWorking(actionsButtonOf(ZOE) as HTMLElement, false);
+});
+
+/** Has a person search for another, be asked whether to cancel Zoe's invitation, and the search then leave its row out. */
+async function asksAndLeavesOut(shell: StandInShell): Promise<void> {
   shell.replies(INVITATIONS, { kind: 'waits' });
   await searchFor('sam');
   await choosesIn(actionsButtonOf(ZOE), 'Cancel invitation');
   await screen.findByRole('alertdialog');
   await act(async () => shell.answerNewestWaiting(INVITATIONS, pageOf(null)));
   expect(screen.queryByText('zoe@example.com')).toBeNull();
+}
+
+test('invitations_018_the_confirmation_follows_an_invitation_that_a_search_left_out_before_it_changed', async () => {
+  const shell = await tabDrawn({ role: 'admin' }, pageOf(null, ZOE));
+  await rowsShown(1);
+  await asksAndLeavesOut(shell);
+  shell.replies(INVITATION, invitationRead(ZOE, { role: 'admin' }));
+
+  await sends(shell, invitationFrame('invitation.updated', ZOE));
+
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+});
+
+test('shell_162_an_invitation_that_the_person_kept_isnt_read_where_a_search_leaves_its_row_out', async () => {
+  const shell = await tabDrawn({}, pageOf(null, ZOE));
+  await rowsShown(1);
+  await asksAndLeavesOut(shell);
+  await userEvent.click(screen.getByRole('button', { name: 'Keep invitation' }));
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+
+  await sends(shell, invitationFrame('invitation.updated', ZOE));
+
+  expect(shell.requestsOf(INVITATION)).toEqual([]);
+});
+
+test('invitations_018_the_confirmation_goes_also_where_a_search_leaves_out_one_that_comes_to_offer_such_a_role', async () => {
+  const shell = await tabDrawn({ role: 'admin' }, pageOf(null, ZOE));
+  await rowsShown(1);
+  shell.replies(INVITATION, { kind: 'waits' });
+  await sends(shell, invitationFrame('invitation.updated', ZOE));
+  await asksAndLeavesOut(shell);
   expect(screen.getByRole('alertdialog')).toBeDefined();
 
   await act(async () => shell.answerWaiting(INVITATION, invitationRead(ZOE, { role: 'admin' })));
