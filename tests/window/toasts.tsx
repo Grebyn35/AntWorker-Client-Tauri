@@ -1,6 +1,6 @@
 // The region of the toasts as a screen draws it where it draws each toast itself, through
-// `Toast.Provider`'s children, with the parts of a toast that the components give, and the toast of a failure of
-// each kind, as a test of a page waits for it.
+// `Toast.Provider`'s children, with the parts of a toast that the components give, the toast of a failure of
+// each kind, as a test of a page waits for it, and the closing of those that show.
 
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
@@ -32,6 +32,25 @@ export function screenDrawnToasts() {
   );
 }
 
+/**
+ * Waits until no toast stands on the page, and a frame has been drawn since. A toast that was closed stands there
+ * while it leaves, hidden from a screen reader, so that no role finds it and its words do. Where it stood over a
+ * dialog, React Aria gives the focus back to the dialog in the frame after, before which a key of the test's would
+ * reach nothing of it.
+ */
+async function toastsLeft(): Promise<void> {
+  await waitFor(() => expect(document.querySelector('[data-slot="toast"]')).toBeNull());
+  await aFrameDrawn();
+}
+
+/** Closes each toast that shows, and waits until they have left, so that what comes next meets none of them. */
+export async function closesTheToasts(): Promise<void> {
+  for (const close of screen.queryAllByRole('button', { name: 'Close' })) {
+    await userEvent.click(close);
+  }
+  await toastsLeft();
+}
+
 /** What the toast of a failure of each kind says, whose title names what was tried where it is `null` here (SHELL-059, SHELL-060). */
 const TOASTS = {
   refusal: { title: null, line: NOTHING_CHANGED },
@@ -44,9 +63,7 @@ const TOASTS = {
 
 /**
  * Waits until the toast of `failure` shows, of a request of a control whose failure has the title `title`,
- * and closes it, or fails where one shows after a failure that an area answered. The focus is back where it was
- * before the press of `Close` then: React Aria gives it back in the frame after the toast has left, before which a
- * key of the test's would reach no dialog.
+ * closes it, and waits until it has left, or fails where one shows after a failure that an area answered.
  */
 export async function expectToastOf(failure: Reply, title: string): Promise<void> {
   if (failure.kind === 'answered') {
@@ -58,6 +75,5 @@ export async function expectToastOf(failure: Reply, title: string): Promise<void
   const toast = await waitFor(() => toastOf(said.title ?? title));
   expect(within(toast).getByText(said.line)).toBeDefined();
   await userEvent.click(within(toast).getByRole('button', { name: 'Close' }));
-  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-  await aFrameDrawn();
+  await toastsLeft();
 }

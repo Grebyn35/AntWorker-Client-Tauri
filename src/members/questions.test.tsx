@@ -44,6 +44,7 @@ import type { Reply, StandInShell } from '../../tests/window/shell';
 import { NOTHING_CHANGED, refusal } from '../../tests/window/sign_in';
 import { opened } from '../../tests/window/start';
 import { reduceMotion } from '../../tests/window/system';
+import { closesTheToasts } from '../../tests/window/toasts';
 import { workspaceRead, workspaceUpdated } from '../../tests/window/window_frame_reads';
 import { BY_ID } from '../../tests/window/workspace_again';
 import { ACME } from '../../tests/window/workspaces';
@@ -77,14 +78,6 @@ async function confirms(
   await asks(title);
   await userEvent.click(buttonIn(title, title === REMOVAL ? 'Remove' : 'Transfer ownership'));
   return shell;
-}
-
-/** Closes each toast that shows, and waits until none does: one that was closed shows until it has left. */
-async function closesTheToasts(): Promise<void> {
-  for (const close of screen.queryAllByRole('button', { name: 'Close' })) {
-    await userEvent.click(close);
-  }
-  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
 }
 
 /** Waits until no question is open. */
