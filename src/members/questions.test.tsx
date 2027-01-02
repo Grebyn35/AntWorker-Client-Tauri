@@ -42,6 +42,7 @@ import { doneWhileTheProofFades, provesOn } from '../../tests/window/proof';
 import { expectToGoWithTheSession } from '../../tests/window/settings';
 import type { Reply, StandInShell } from '../../tests/window/shell';
 import { NOTHING_CHANGED, refusal } from '../../tests/window/sign_in';
+import { opened } from '../../tests/window/start';
 import { reduceMotion } from '../../tests/window/system';
 import { workspaceRead, workspaceUpdated } from '../../tests/window/window_frame_reads';
 import { BY_ID } from '../../tests/window/workspace_again';
@@ -155,6 +156,22 @@ test('shell_155_one_who_joins_again_before_the_answer_to_their_removal_comes_kee
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
     undrawAndRemoveStandInShell();
   }
+});
+
+test('shell_158_a_page_that_was_asked_for_before_the_removal_shows_without_them_whichever_said_so_last', async () => {
+  const shell = await managed([MIA, ADAM, OLIVIA], acmeAs('owner'), { kind: 'waits' });
+  reduceMotion();
+  shell.replies(REMOVE, { kind: 'waits' });
+  await asks(REMOVAL);
+  await userEvent.click(buttonIn(REMOVAL, 'Remove'));
+  await sends(shell, opened(true), memberFrame('member.removed', MIA));
+  await act(async () => shell.answerWaiting(REMOVE, ENDED));
+  await isGone(REMOVAL);
+
+  // What the API had read before it removed her.
+  await act(async () => shell.answerWaiting(MEMBERS, membersRead(MIA, ADAM, OLIVIA)));
+
+  expect(namesNow()).toEqual(['Adam Admin', 'Olivia OwnerYou']);
 });
 
 test('members_024_any_other_failure_stands_in_the_question_and_the_member_stays', async () => {
