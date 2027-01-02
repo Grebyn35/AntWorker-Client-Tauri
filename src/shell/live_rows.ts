@@ -157,7 +157,7 @@ class LiveRows<Item, Asks extends ListAsks> {
     return this.last;
   };
 
-  /** Has the list read its first page again, as where a frame says that frames were lost, and the item read of which the person is asked something. */
+  /** Has the list read its first page again, as where a frame says that frames were lost, and the item read of which the person is asked something (SHELL-162). */
   readonly follow = (): void => {
     this.list?.follow();
     this.readsAsked(this.asked);
@@ -166,10 +166,14 @@ class LiveRows<Item, Asks extends ListAsks> {
   /**
    * Takes that the person is asked something of the item `id`, until the function that this gives is called. It is
    * read meanwhile where something says that it changed, as one that a row shows, whether a row shows it or not,
-   * so that {@link known} follows it (SHELL-162).
+   * so that {@link known} follows it (SHELL-162). So it is where a page is read as they are asked, which may leave
+   * the item out by what was said of it before.
    */
   readonly asksOf = (id: string): (() => void) => {
     this.asked = id;
+    if (this.underWay > 0) {
+      this.readsAsked(id);
+    }
     return () => {
       this.asked = null;
     };
@@ -211,7 +215,8 @@ class LiveRows<Item, Asks extends ListAsks> {
    * Takes that the item `id` changed, or, where `comes` is true, that it came to the list, and has it read:
    * where a row shows it, or `comes` is true, or a read of it, or of a page that may hold it, is under way
    * (SHELL-154). Where a search holds, and where no operation reads one item, has the list read its first
-   * page again instead (SHELL-157), which brings the row of one that came.
+   * page again instead (SHELL-157), which brings the row of one that came. The item of which the person is asked
+   * something is read in each case, where an operation reads one (SHELL-162).
    */
   readonly changed = (id: string, comes: boolean): void => {
     if (this.list === null) {

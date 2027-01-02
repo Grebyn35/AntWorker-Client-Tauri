@@ -4,8 +4,8 @@
 use app_support::{App, Driver, Key, members_shown};
 use serde_json::json;
 
-/// The words of each row of the table whose words stand above the row or under it. One that has none, such
-/// as the last of a row with no menu, stands nowhere.
+/// The words of each row of the table whose words stand above the row or under it. A cell that has none,
+/// such as the last of a row with no menu, is passed over.
 const ROWS_TOO_LOW: &str = "return [...document.querySelectorAll('[role=row]')].filter((row) => {
     const { top, bottom } = row.getBoundingClientRect();
     return [...row.children].filter((cell) => cell.textContent !== '').some((cell) => {

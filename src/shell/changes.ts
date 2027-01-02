@@ -1,4 +1,4 @@
-// The changes of a thing of the API's that a page began, which are held where the thing is, so that a
+// The changes of a thing of the API's that a page began, which are held by what outlives the page, so that a
 // page that comes back while one is under way shows that it is.
 
 import { useCallback, useMemo, useState } from 'react';

@@ -182,6 +182,7 @@ async function asksAndLeavesOut(shell: StandInShell): Promise<void> {
 test('invitations_018_the_confirmation_follows_an_invitation_that_a_search_left_out_before_it_changed', async () => {
   const shell = await tabDrawn({ role: 'admin' }, pageOf(null, ZOE));
   await rowsShown(1);
+  shell.replies(INVITATION, invitationRead(ZOE));
   await asksAndLeavesOut(shell);
   shell.replies(INVITATION, invitationRead(ZOE, { role: 'admin' }));
 
@@ -190,16 +191,32 @@ test('invitations_018_the_confirmation_follows_an_invitation_that_a_search_left_
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
 });
 
+test('invitations_018_the_confirmation_goes_also_where_the_invitation_changed_while_a_search_was_read_before_it_opened', async () => {
+  const shell = await tabDrawn({ role: 'admin' }, pageOf(null, ZOE));
+  await rowsShown(1);
+  shell.replies(INVITATIONS, { kind: 'waits' });
+  await searchFor('sam');
+  await sends(shell, invitationFrame('invitation.updated', ZOE));
+  shell.replies(INVITATION, invitationRead(ZOE, { role: 'admin' }));
+
+  await choosesIn(actionsButtonOf(ZOE), 'Cancel invitation');
+
+  await waitFor(() => expect(shell.requestsOf(INVITATION)).toHaveLength(1));
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+});
+
 test('shell_162_an_invitation_that_the_person_kept_isnt_read_where_a_search_leaves_its_row_out', async () => {
   const shell = await tabDrawn({}, pageOf(null, ZOE));
   await rowsShown(1);
+  shell.replies(INVITATION, invitationRead(ZOE));
   await asksAndLeavesOut(shell);
   await userEvent.click(screen.getByRole('button', { name: 'Keep invitation' }));
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  expect(shell.requestsOf(INVITATION)).toHaveLength(1);
 
   await sends(shell, invitationFrame('invitation.updated', ZOE));
 
-  expect(shell.requestsOf(INVITATION)).toEqual([]);
+  expect(shell.requestsOf(INVITATION)).toHaveLength(1);
 });
 
 test('invitations_018_the_confirmation_goes_also_where_a_search_leaves_out_one_that_comes_to_offer_such_a_role', async () => {
@@ -208,6 +225,8 @@ test('invitations_018_the_confirmation_goes_also_where_a_search_leaves_out_one_t
   shell.replies(INVITATION, { kind: 'waits' });
   await sends(shell, invitationFrame('invitation.updated', ZOE));
   await asksAndLeavesOut(shell);
+  // The read under way was sent before the person was asked, so its answer is dropped, and another sent.
+  shell.replies(INVITATION, invitationRead(ZOE, { role: 'admin' }));
   expect(screen.getByRole('alertdialog')).toBeDefined();
 
   await act(async () => shell.answerWaiting(INVITATION, invitationRead(ZOE, { role: 'admin' })));

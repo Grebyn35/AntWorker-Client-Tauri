@@ -448,3 +448,19 @@ test('workspaces_039_the_page_of_the_workspace_that_was_left_gives_way_to_the_ne
   expect(openTitle()).not.toBe('Settings');
   await waitFor(() => expect(document.activeElement).toBe(control));
 });
+
+test('workspaces_028_a_request_is_under_way_also_where_its_workspace_opens_again_by_an_id_in_capitals', async () => {
+  const shell = await started(acmeAs('admin'), SIDE_PROJECT);
+  shell.replies(BY_ID, versionOf(1, 'admin'));
+  shell.replies(LEAVE, { kind: 'waits' });
+  await leaves('Acme');
+  await act(async () => screen.getByRole('button', { name: 'Members', hidden: true }).click());
+  await chooseInTheSwitcher(SIDE_PROJECT.name);
+  const inCapitals = { ...acmeAs('admin'), id: ACME.id.toUpperCase() };
+  shell.replies(LIST, workspacesRead(inCapitals, SIDE_PROJECT));
+
+  await chooseInTheSwitcher(ACME.name, SIDE_PROJECT.name);
+  await opensPage('Settings');
+
+  expectWorking(await screen.findByRole('button', { name: 'Leave workspace' }), true);
+});

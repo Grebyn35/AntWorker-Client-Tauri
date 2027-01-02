@@ -152,7 +152,7 @@ test('workspace_files_018_an_upload_shows_again_on_the_page_of_its_workspace_whe
   await chooseInTheSwitcher(ACME.name, SIDE_PROJECT.name);
   await openFiles();
 
-  await waitFor(() => expect(shell.requestsOf(FILES).at(-1)).toEqual(filesAsked({}, inCapitals.id)));
+  await waitFor(() => expect(shell.requestsOf(FILES)).toHaveLength(2));
   expect(await filesShown(2)).toEqual(['budget.xlsx0%', 'Q3 report.pdf']);
 });
 

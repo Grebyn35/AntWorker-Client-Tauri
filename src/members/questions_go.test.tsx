@@ -195,18 +195,33 @@ test('members_026_a_question_follows_a_member_whom_no_row_shows_where_frames_wer
   await isGone(REMOVAL);
 });
 
+test('members_026_a_question_goes_also_where_the_page_that_leaves_the_member_out_was_asked_for_before_it_opened', async () => {
+  const shell = await managed([MIA, ADAM], acmeAs('admin'), membersRead(MIA), { kind: 'waits' });
+  await choose('Member');
+  await waitFor(() => expect(namesNow()).toEqual(['Mia Member']));
+  shell.replies(MEMBER, { kind: 'waits' });
+  await sends(shell, opened(true));
+  await asks(REMOVAL);
+
+  await act(async () => shell.answerWaiting(MEMBERS, membersRead()));
+  await act(async () => shell.answerWaiting(MEMBER, memberRead(MIA, { role: 'admin' })));
+
+  await isGone(REMOVAL);
+});
+
 test('members_026_a_question_names_the_member_as_a_page_does_that_was_read_after_them', async () => {
-  const shell = await managed([MIA, ADAM], acmeAs('owner'), { kind: 'waits' });
-  shell.replies(MEMBER, memberRead(MIA, { name: 'Mia Maier' }));
-  await sends(shell, memberFrame('member.updated', MIA));
+  const renamed = { ...MIA, name: 'Mia Moser' };
+  const shell = await managed([MIA, ADAM], acmeAs('owner'), membersRead(MIA), membersRead(renamed));
   await searchFor('mi');
-  await userEvent.click(actionsButtonOf({ name: 'Mia Maier' }) as HTMLElement);
-  await userEvent.click(await screen.findByRole('menuitem', { name: 'Remove from workspace' }));
-  await screen.findByRole('alertdialog', { name: 'Remove Mia Maier from Acme?' });
+  await waitFor(() => expect(namesNow()).toEqual(['Mia Member']));
+  await asks(REMOVAL);
+  // What the API held between two changes of her name.
+  shell.replies(MEMBER, memberRead(MIA, { name: 'Mia Maier' }));
 
-  await act(async () => shell.answerWaiting(MEMBERS, membersRead({ ...MIA, name: 'Mia Moser' })));
+  await sends(shell, memberFrame('member.updated', MIA));
 
-  expect(question('Remove Mia Moser from Acme?')).toBeDefined();
+  expect(await screen.findByRole('alertdialog', { name: 'Remove Mia Moser from Acme?' })).toBeDefined();
+  expect(shell.requestsOf(MEMBER)).toHaveLength(1);
 });
 
 test('members_026_a_question_goes_also_where_a_note_stands_in_the_rows_place_as_the_members_role_changes', async () => {

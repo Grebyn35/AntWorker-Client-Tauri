@@ -34,9 +34,14 @@ interface Opened {
  */
 export type OpenState = { readonly state: 'reading' } | { readonly state: 'failed' } | Opened;
 
-/** What the area holds as the workspace `open` opens, or as the person comes to be in none, where it is `null`. */
+/**
+ * What the area holds as the workspace `open` opens, or as the person comes to be in none, where it is `null`:
+ * the workspace with its ID in the form in which two texts of one ID are the same, by which what reads the open
+ * workspace names what is under way of it.
+ */
 export function opens(open: OpenWorkspace | null, went: string | null = null): Opened {
-  return { state: 'read', open, versions: NO_VERSIONS, went };
+  const held = open === null ? null : { ...open, id: open.id.toLowerCase() };
+  return { state: 'read', open: held, versions: NO_VERSIONS, went };
 }
 
 /** What the area holds while a workspace is open. */

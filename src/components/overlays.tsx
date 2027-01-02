@@ -2,8 +2,9 @@
 // right of the window (`Desk-01-Window.dc.html`), is given focus by no key of its own
 // (`Desk-02-Keyboard.dc.html`), and shows the area's spinner while a toast waits, and whose words
 // are a status (UI-10), the toasts and the two dialogs, whose close buttons are named in the
-// area's words (UI-03, ADR-0029) and carry a tooltip (UI-10), and the menu, whose focus starts on
-// its first row (`Desk-02-Keyboard.dc.html`), with the line between its rows. The dialogs, the menu and
+// area's words (UI-03, ADR-0029) and carry a tooltip (UI-10), and the menu, whose button takes no focus
+// by a click while it works, and whose focus starts on its first row (`Desk-02-Keyboard.dc.html`), with the line
+// between its rows. The dialogs, the menu and
 // the popover take no press while they fade out (COMPONENTS-052), and the menu and the popover that open again
 // meanwhile are drawn anew (COMPONENTS-056). The tooltip is HeroUI's part as it is,
 // which the area's index file gives.
@@ -317,7 +318,7 @@ function DropdownPopover(props: Parameters<typeof HeroDropdown.Popover>[0]) {
   return <HeroDropdown.Popover {...props} />;
 }
 
-/** The button that opens a menu. While `isPending` holds, it works as the components' `Button` does, whose click moves no focus (COMPONENTS-032). */
+/** The button that opens a menu. While `isPending` holds, it is working: it takes no press, and a click on it moves no focus (COMPONENTS-032), and the screen draws the spinner in it. */
 function DropdownTrigger(props: Parameters<typeof HeroDropdown.Trigger>[0]) {
   return <HeroDropdown.Trigger {...props} {...(props.isPending ? { onMouseDown: keepFocus } : {})} />;
 }

@@ -240,5 +240,5 @@ test('workspaces_013_a_frame_that_names_the_workspace_that_opens_in_small_letter
   await act(async () => shell.answerWaiting(LIST, workspacesRead(capitals, SIDE_PROJECT)));
 
   expect(await screen.findByText('open: Acme Corp')).toBeDefined();
-  expect(shell.requestsOf(BY_ID)).toEqual([readOf(capitals.id)]);
+  expect(shell.requestsOf(BY_ID)).toEqual([readOf(ACME.id)]);
 });

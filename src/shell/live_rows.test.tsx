@@ -6,6 +6,7 @@ import { moveClock } from '../../tests/window/clock';
 import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { SECOND } from '../../tests/window/list';
 import { type Reply, type StandInShell, shellTakingLines } from '../../tests/window/shell';
+import { refusal } from '../../tests/window/sign_in';
 import { giveSystemTheme } from '../../tests/window/system';
 import { ACME } from '../../tests/window/workspaces';
 import type { Member, ReceivedInvitation } from '../contract';
@@ -317,6 +318,20 @@ test('shell_158_a_read_of_an_item_that_was_sent_after_a_frame_holds_over_what_th
   expect(rowsNow()).toEqual(['Member 5, member']);
 });
 
+test('shell_158_a_read_that_says_that_an_item_is_gone_says_less_than_a_frame_that_said_so_after_it_was_sent', async () => {
+  const shell = await membersDrawn(page([member(5), member(4)]), { kind: 'waits' });
+  shell.replies(ONE, { kind: 'waits' });
+  await says(() => drawn.live.changed(member(4).user_id, false));
+  await says(() => drawn.live.follow());
+  await says(() => drawn.live.gone(member(4).user_id));
+
+  await act(async () => shell.answerWaiting(ONE, refusal(404, 'workspaces.member_not_found')));
+  // What the API had read before the item went.
+  await act(async () => shell.answerWaiting(LIST, page([member(5), member(4)])));
+
+  expect(rowsNow()).toEqual(['Member 5, member']);
+});
+
 test('shell_158_where_the_note_shows_and_no_page_is_read_nothing_is_read_of_an_item', async () => {
   const shell = await membersDrawn(INTERNAL_ERROR);
   expect(screen.getByText('failed')).toBeDefined();
@@ -421,6 +436,20 @@ test('shell_162_the_item_that_the_person_is_asked_of_is_read_though_no_row_shows
     live.follow();
   });
   expect(reads()).toEqual([6, 3]);
+});
+
+test('shell_162_an_item_that_the_person_is_asked_of_while_a_page_is_read_is_read_then_and_otherwise_not_until_something_is_said', async () => {
+  const shell = await membersDrawn(page([member(4)]), { kind: 'waits' });
+  shell.replies(ONE, readAs(member(4, { role: 'owner' })));
+  drawn.live.asksOf(member(4).user_id)();
+  expect(shell.requestsOf(ONE)).toEqual([]);
+  await says(() => drawn.live.follow());
+
+  await says(() => void drawn.live.asksOf(member(4).user_id));
+
+  expect(shell.requestsOf(ONE)).toHaveLength(1);
+  await act(async () => shell.answerWaiting(LIST, page([])));
+  expect(drawn.live.known(member(4).user_id)?.role).toBe('owner');
 });
 
 test('shell_162_an_item_that_the_person_is_asked_of_is_read_once_where_a_row_shows_it_and_also_where_the_note_shows', async () => {

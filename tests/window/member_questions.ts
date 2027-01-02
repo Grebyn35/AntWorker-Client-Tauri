@@ -39,6 +39,6 @@ export async function confirms(
   return shell;
 }
 
-/** Waits until no question is open. */
+/** Waits until no question named `title` is open. */
 export const isGone = (title: string): Promise<void> =>
   waitFor(() => expect(screen.queryByRole('alertdialog', { name: title })).toBeNull());

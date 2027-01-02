@@ -122,6 +122,19 @@ test('members_022_a_change_goes_on_while_the_other_tab_shows', async () => {
   expect(rolesNow()).toEqual(['Admin', 'Admin']);
 });
 
+test('members_017_a_change_is_under_way_in_the_row_also_where_its_workspace_opens_again_by_an_id_in_capitals', async () => {
+  const shell = await changing();
+  await chooseInTheSwitcher(SIDE_PROJECT.name);
+  const inCapitals = { ...MANAGED, id: MANAGED.id.toUpperCase() };
+  shell.replies('GET /v1/workspaces', workspacesRead(inCapitals, { ...SIDE_PROJECT, ...rightsOf() }));
+
+  await chooseInTheSwitcher(ACME.name, SIDE_PROJECT.name);
+  await opens('Members');
+
+  await namesShown(2);
+  expectUnderWay(true);
+});
+
 test('members_022_what_a_question_asked_for_is_under_way_in_the_row_also_as_the_page_comes_back', async () => {
   const shell = await started();
   shell.replies(REMOVE, { kind: 'waits' });
