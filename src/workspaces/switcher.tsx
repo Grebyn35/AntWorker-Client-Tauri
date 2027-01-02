@@ -82,6 +82,9 @@ interface SwitcherProps {
   readonly onCreate: (() => void) | null;
 }
 
+/** The ID of a row's workspace in the form in which the area holds that of the open one, whatever the letters in which an answer gave it. */
+const idOf = ({ id }: Pick<WorkspaceItem, 'id'>): string => id.toLowerCase();
+
 /** The bars of the list's place (SHELL-092): three, in the shape of rows (WORKSPACES-006). */
 function Bars() {
   return (
@@ -119,9 +122,9 @@ function Rows({ rows, added, addedRow, open, onOpen, close }: RowsProps) {
       selectedKeys={open === null ? [] : [open.id]}
       onSelectionChange={(keys) => {
         // React Aria's list box takes the press of the chosen row as no choice.
-        const chosen = keys === 'all' ? undefined : rows.find((row) => keys.has(row.id));
+        const chosen = keys === 'all' ? undefined : rows.find((row) => keys.has(idOf(row)));
         close();
-        if (chosen !== undefined && chosen.id !== open?.id) {
+        if (chosen !== undefined && idOf(chosen) !== open?.id) {
           onOpen(chosen);
         }
       }}
@@ -129,9 +132,9 @@ function Rows({ rows, added, addedRow, open, onOpen, close }: RowsProps) {
     >
       {rows.map((row) => (
         <ListBox.Item
-          key={row.id}
+          key={idOf(row)}
           ref={row.id === added?.id ? addedRow : undefined}
-          id={row.id}
+          id={idOf(row)}
           textValue={row.name}
           className="h-10 gap-2 px-2"
         >
@@ -152,7 +155,7 @@ function Rows({ rows, added, addedRow, open, onOpen, close }: RowsProps) {
  * (WORKSPACES-019).
  */
 export function Switcher(props: SwitcherProps) {
-  const list = useList(readPage, EVERY_ONE, ({ id }) => id);
+  const list = useList(readPage, EVERY_ONE, idOf);
   const { follow } = list;
   /** The frames that may have changed the person's workspaces since the switcher opened. */
   const came = useRef<Frame[]>([]);

@@ -211,7 +211,8 @@ test('members_025_the_workspace_is_handed_over_and_the_rows_and_their_menus_show
     await act(async () => shell.answerWaiting(TRANSFER, answer));
     await settled();
 
-    expect(shell.requestsOf(MEMBER)).toEqual([readOf(ADAM), readOf(OLIVIA)]);
+    // The first as the person was asked of him.
+    expect(shell.requestsOf(MEMBER)).toEqual([readOf(ADAM), readOf(ADAM), readOf(OLIVIA)]);
     expect(shell.requestsOf(BY_ID)).toHaveLength(1);
     expectWorking(buttonIn(HANDS_OVER, 'Transfer ownership'), true);
     await act(async () => shell.answerWaiting(MEMBER, memberRead(ADAM, { role: 'owner' })));
@@ -336,7 +337,8 @@ test('members_025_any_other_failure_stands_in_the_question', async () => {
       expect(line).toBeNull();
     }
     expectWorking(buttonIn(HANDS_OVER, 'Transfer ownership'), false);
-    expect(shell.requestsOf(MEMBER)).toEqual([]);
+    // As the person was asked, and not again.
+    expect(shell.requestsOf(MEMBER)).toEqual([readOf(ADAM)]);
     await userEvent.click(buttonIn(HANDS_OVER, 'Cancel'));
     await isGone(HANDS_OVER);
     await closesTheToasts();

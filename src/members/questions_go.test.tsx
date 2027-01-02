@@ -110,10 +110,11 @@ test('shell_162_a_member_of_whom_the_person_is_asked_no_more_isnt_read_where_no_
   await isGone(REMOVAL);
   await choose('Admin');
   await waitFor(() => expect(namesNow()).toEqual(['Adam Admin']));
+  expect(shell.requestsOf(MEMBER)).toHaveLength(1);
 
   await sends(shell, memberFrame('member.updated', MIA));
 
-  expect(shell.requestsOf(MEMBER)).toEqual([]);
+  expect(shell.requestsOf(MEMBER)).toHaveLength(1);
 });
 
 test('members_026_a_question_stays_where_the_members_row_goes_and_is_answered_as_the_person_asked', async () => {
@@ -221,7 +222,7 @@ test('members_026_a_question_names_the_member_as_a_page_does_that_was_read_after
   await sends(shell, memberFrame('member.updated', MIA));
 
   expect(await screen.findByRole('alertdialog', { name: 'Remove Mia Moser from Acme?' })).toBeDefined();
-  expect(shell.requestsOf(MEMBER)).toHaveLength(1);
+  expect(shell.requestsOf(MEMBER)).toHaveLength(2);
 });
 
 test('members_026_a_question_goes_also_where_a_note_stands_in_the_rows_place_as_the_members_role_changes', async () => {

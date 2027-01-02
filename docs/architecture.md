@@ -160,7 +160,7 @@ The design's general boards say what holds for every screen, or for every screen
 | `Motion-02-Moments.dc.html` | UI-09: what a screen moves | Each moment, in the area or the component that shows it |
 | `Desk-01-Window.dc.html` | UI-12: dates and times | `shell`: the window's title bar and its sizes, the theme that the window itself opens in and takes, and the device's region. `navigation`: how the page and the sidebar scroll, the widths, and the theme that the page shows. `components`: how a date and a time are written, and, in its Design, where the toasts sit and how a dialog, a menu and a popover scroll |
 | `Desk-02-Keyboard.dc.html` | UI-10: its six rules, and where focus starts | `components`: the keys of each component |
-| `Desk-03-Built-from.dc.html` | UI-02: what is a component and what is layout | The components that it names are those that `components` builds, and what it has a screen build of them, such as a row's menu, is in the Design of the area that draws it |
+| `Desk-03-Built-from.dc.html` | UI-02: what is a component and what is layout | The components that it names are those that `components` builds, and what it has a screen build of them, such as a row's menu, is in the spec of the area that draws it |
 
 ## The foundation
 

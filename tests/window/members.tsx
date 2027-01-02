@@ -11,6 +11,7 @@ import userEvent from '@testing-library/user-event';
 import type { Frame, Member, Role, WorkspaceItem } from '../../src/contract';
 import { useMembersPage } from '../../src/members';
 import { ConfirmItsYou } from '../../src/sign_in';
+import { INTERNAL_ERROR } from './answers';
 import { changeTheSearch, SECOND } from './list';
 import type { Reply, StandInShell } from './shell';
 import { USER } from './start';
@@ -245,7 +246,8 @@ export const acmeAs = (role: Role, ...gone: readonly string[]): WorkspaceItem =>
 /**
  * Draws the page Members of Acme for Olivia, who may do there what `workspace`, Acme as she has it, says, beside
  * Confirm it's you, whose first read answers `first`, with no next page, and whose reads after it give `replies`,
- * in turn, once it shows a row of each of `first`. A read of Acme again gives an admin's.
+ * in turn, once it shows a row of each of `first`. A read of Acme again gives an admin's, and one of a member, as a
+ * question about them sends (SHELL-162), fails, where the test gives neither.
  */
 export async function managed(
   first: readonly Member[],
@@ -255,7 +257,10 @@ export async function managed(
   const shell = await pageDrawnFor(
     {
       ...MEMBERS_PAGE,
-      prepare: (prepared) => prepared.replies(BY_ID, workspaceRead(acmeAs('admin'))),
+      prepare: (prepared) => {
+        prepared.replies(BY_ID, workspaceRead(acmeAs('admin')));
+        prepared.replies(MEMBER, INTERNAL_ERROR);
+      },
       around: ({ children }) => (
         <>
           {children}

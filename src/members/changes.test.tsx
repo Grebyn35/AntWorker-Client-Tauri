@@ -30,6 +30,7 @@ import {
   roleChanged,
   rolesNow,
   rowOf,
+  searchFor,
   sends,
   ZOE,
 } from '../../tests/window/members';
@@ -245,6 +246,21 @@ test('members_021_where_the_version_was_changed_since_the_member_is_read_again_a
   expect(await screen.findByText('mia@new.example')).toBeDefined();
   expect(shell.requestsOf(CHANGE)).toHaveLength(1);
   expect(rolesNow()).toEqual(['Member']);
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+test('members_021_while_a_search_holds_a_change_refused_since_the_version_was_changed_has_the_list_read_again', async () => {
+  const now = { ...MIA, email: 'mia@new.example' };
+  const shell = await managed([MIA, ADAM], acmeAs('owner'), membersRead(MIA), membersRead(now));
+  await searchFor('mi');
+  await waitFor(() => expect(namesNow()).toEqual(['Mia Member']));
+  shell.replies(MEMBER, mia(7));
+  shell.replies(CHANGE, CHANGED_SINCE);
+
+  await choosesIn(roleButtonOf(MIA), 'Admin');
+
+  expect(await screen.findByText('mia@new.example')).toBeDefined();
+  expect(shell.requestsOf(MEMBER)).toHaveLength(1);
   expect(screen.queryByRole('alertdialog')).toBeNull();
 });
 

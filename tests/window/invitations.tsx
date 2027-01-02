@@ -21,6 +21,7 @@ import { useMembersPage } from '../../src/members';
 import { Toasts } from '../../src/shell';
 import { useCapabilities } from '../../src/startup';
 import { HeldWorkspace, NoWorkspace, useOpenWorkspace, WorkspaceControl } from '../../src/workspaces';
+import { INTERNAL_ERROR } from './answers';
 import { changeTheSearch } from './list';
 import { ADAM, MEMBER, memberRead, OLIVIA } from './members';
 import type { Reply, StandInShell } from './shell';
@@ -189,7 +190,8 @@ interface OfThePage {
 /**
  * Draws the page Members of Acme with what the area shows on it, for a person of the role that `of` names, on
  * a stand-in whose reads of the invitations give `replies`, in turn, of which the first answers the count, and
- * whose members are Olivia and Adam, once the page shows them.
+ * whose members are Olivia and Adam, once the page shows them. A read of one invitation, as the question whether to
+ * cancel it sends (SHELL-162), fails where the test gives no other.
  */
 export async function membersDrawn(of: OfThePage, ...replies: Reply[]): Promise<StandInShell> {
   const shell = await pageDrawnFor(
@@ -201,6 +203,7 @@ export async function membersDrawn(of: OfThePage, ...replies: Reply[]): Promise<
         prepared.replies(RECEIVED, pageOf(null));
         prepared.replies(INVITATIONS, ...replies);
         prepared.replies(MEMBER, memberRead(ADAM), memberRead(OLIVIA));
+        prepared.replies(INVITATION, INTERNAL_ERROR);
       },
     },
     {

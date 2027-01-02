@@ -194,6 +194,18 @@ test('workspaces_005_where_the_person_is_in_no_workspace_a_press_of_a_row_opens_
   expect(opened).toEqual([ACME]);
 });
 
+test('workspaces_004_the_open_workspaces_row_is_chosen_and_its_press_opens_nothing_also_where_the_list_gives_its_id_in_capitals', async () => {
+  const inCapitals = { ...ACME, id: ACME.id.toUpperCase() };
+  const { opened } = await switcherOf([NORTHWIND, inCapitals]);
+  const chosen = () => [row('Northwind'), row('Acme')].map((each) => each.getAttribute('aria-selected'));
+  expect(chosen()).toEqual(['false', 'true']);
+
+  await userEvent.click(row('Acme'));
+
+  await focusComesBack();
+  expect(opened).toEqual([]);
+});
+
 test('workspaces_005_a_press_of_the_open_workspaces_row_closes_the_switcher_and_opens_nothing', async () => {
   const { shell, opened } = await switcherOf([NORTHWIND, ACME]);
 

@@ -401,33 +401,33 @@ test('shell_159_an_answer_that_comes_before_the_search_was_read_has_the_first_pa
   expect(shell.requestsOf(LIST).at(-1)).toMatchObject({ query: { search: 'member5' } });
 });
 
-test('shell_162_the_item_that_the_person_is_asked_of_is_read_though_no_row_shows_it_until_they_are_asked_no_more', async () => {
+test('shell_162_the_item_that_the_person_is_asked_of_is_read_then_and_as_it_changes_though_no_row_shows_it', async () => {
   const shell = await membersDrawn(page([member(5)]), page([member(5)]));
-  shell.replies(
-    ONE,
-    readAs(member(4)),
-    readAs(member(4, { name: 'Ada' })),
-    readAs(member(4, { role: 'owner' })),
-  );
-  const reads = (): number[] => [shell.requestsOf(LIST).length, shell.requestsOf(ONE).length];
+  const reads = [{}, { name: 'Ada' }, { name: 'Ava' }, { role: 'owner' }] as const;
+  shell.replies(ONE, ...reads.map((changed) => readAs(member(4, changed))));
+  const sent = (): number[] => [shell.requestsOf(LIST).length, shell.requestsOf(ONE).length];
   const { live } = drawn;
-  const asked = live.asksOf(member(4).user_id);
+  let asked = (): void => undefined;
 
+  await says(() => {
+    asked = live.asksOf(member(4).user_id);
+  });
+
+  expect([live.known(member(4).user_id)?.name, ...sent()]).toEqual(['Member 4', 1, 1]);
   await says(() => live.changed(member(4).user_id, false));
-
-  expect([live.known(member(4).user_id)?.name, ...reads()]).toEqual(['Member 4', 1, 1]);
+  expect([live.known(member(4).user_id)?.name, ...sent()]).toEqual(['Ada', 1, 2]);
   await says(() => live.changed(member(3).user_id, false));
-  expect(reads()).toEqual([1, 1]);
+  expect(sent()).toEqual([1, 2]);
   // While the search field holds words, the list is read again too, and no row comes.
   act(() => drawn.list.search('member5'));
   moveClock(300);
   await act(async () => undefined);
   await says(() => live.changed(member(4).user_id, true));
-  expect([live.known(member(4).user_id)?.name, ...reads()]).toEqual(['Ada', 3, 2]);
+  expect([live.known(member(4).user_id)?.name, ...sent()]).toEqual(['Ava', 3, 3]);
   expect(rowsNow()).toEqual(['Member 5, member']);
   // Where frames were lost, which may have been of it.
   await says(() => live.follow());
-  expect([live.known(member(4).user_id)?.role, ...reads()]).toEqual(['owner', 4, 3]);
+  expect([live.known(member(4).user_id)?.role, ...sent()]).toEqual(['owner', 4, 4]);
   await says(() => live.gone(member(4).user_id));
   expect(live.known(member(4).user_id)?.role).toBe('owner');
   asked();
@@ -435,15 +435,14 @@ test('shell_162_the_item_that_the_person_is_asked_of_is_read_though_no_row_shows
     live.changed(member(4).user_id, false);
     live.follow();
   });
-  expect(reads()).toEqual([6, 3]);
+  expect(sent()).toEqual([6, 4]);
 });
 
-test('shell_162_an_item_that_the_person_is_asked_of_while_a_page_is_read_is_read_then_and_otherwise_not_until_something_is_said', async () => {
+test('shell_162_an_item_that_changed_before_the_person_was_asked_of_it_is_read_though_the_page_under_way_leaves_it_out', async () => {
   const shell = await membersDrawn(page([member(4)]), { kind: 'waits' });
   shell.replies(ONE, readAs(member(4, { role: 'owner' })));
-  drawn.live.asksOf(member(4).user_id)();
-  expect(shell.requestsOf(ONE)).toEqual([]);
   await says(() => drawn.live.follow());
+  expect(shell.requestsOf(ONE)).toEqual([]);
 
   await says(() => void drawn.live.asksOf(member(4).user_id));
 
@@ -452,7 +451,7 @@ test('shell_162_an_item_that_the_person_is_asked_of_while_a_page_is_read_is_read
   expect(drawn.live.known(member(4).user_id)?.role).toBe('owner');
 });
 
-test('shell_162_an_item_that_the_person_is_asked_of_is_read_once_where_a_row_shows_it_and_also_where_the_note_shows', async () => {
+test('shell_162_an_item_that_the_person_is_asked_of_is_read_once_for_each_change_where_a_row_shows_it_and_also_where_the_note_shows', async () => {
   for (const [first, shown] of [
     [page([member(4)]), 'Member 4, member'],
     [INTERNAL_ERROR, 'failed'],
@@ -460,11 +459,12 @@ test('shell_162_an_item_that_the_person_is_asked_of_is_read_once_where_a_row_sho
     const shell = await membersDrawn(first);
     expect(screen.getByText(shown)).toBeDefined();
     shell.replies(ONE, readAs(member(4)));
-    drawn.live.asksOf(member(4).user_id);
+    await says(() => void drawn.live.asksOf(member(4).user_id));
+    expect(shell.requestsOf(ONE)).toHaveLength(1);
 
     await says(() => drawn.live.changed(member(4).user_id, false));
 
-    expect([shell.requestsOf(LIST).length, shell.requestsOf(ONE).length]).toEqual([1, 1]);
+    expect([shell.requestsOf(LIST).length, shell.requestsOf(ONE).length]).toEqual([1, 2]);
     vi.useRealTimers();
     undrawAndRemoveStandInShell();
   }

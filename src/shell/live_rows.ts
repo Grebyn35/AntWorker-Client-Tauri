@@ -151,7 +151,7 @@ class LiveRows<Item, Asks extends ListAsks> {
     }
   };
 
-  /** The number of a request that is about to be sent, which {@link answered} takes with its answer. */
+  /** The number of a request that is about to be sent, which {@link answered}, {@link gone} and {@link failed} take with what became of it. */
   readonly sends = (): number => {
     this.last += 1;
     return this.last;
@@ -165,15 +165,13 @@ class LiveRows<Item, Asks extends ListAsks> {
 
   /**
    * Takes that the person is asked something of the item `id`, until the function that this gives is called. It is
-   * read meanwhile where something says that it changed, as one that a row shows, whether a row shows it or not,
-   * so that {@link known} follows it (SHELL-162). So it is where a page is read as they are asked, which may leave
-   * the item out by what was said of it before.
+   * read then, since a page that is under way, or a search that waits to be sent, may leave it out by what was said
+   * of it before, and again where something says that it changed, as one that a row shows, whether a row shows it or
+   * not, so that {@link known} follows it (SHELL-162).
    */
   readonly asksOf = (id: string): (() => void) => {
     this.asked = id;
-    if (this.underWay > 0) {
-      this.readsAsked(id);
-    }
+    this.readsAsked(id);
     return () => {
       this.asked = null;
     };
