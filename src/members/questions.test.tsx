@@ -79,6 +79,14 @@ async function confirms(
   return shell;
 }
 
+/** Closes each toast that shows, and waits until none does: one that was closed shows until it has left. */
+async function closesTheToasts(): Promise<void> {
+  for (const close of screen.queryAllByRole('button', { name: 'Close' })) {
+    await userEvent.click(close);
+  }
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+}
+
 /** Waits until no question is open. */
 const isGone = (title: string): Promise<void> =>
   waitFor(() => expect(screen.queryByRole('alertdialog', { name: title })).toBeNull());
@@ -153,7 +161,7 @@ test('shell_155_one_who_joins_again_before_the_answer_to_their_removal_comes_kee
 
     await isGone(REMOVAL);
     expect(namesNow()).toEqual(['Mia Member', 'Adam Admin', 'Olivia OwnerYou']);
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await closesTheToasts();
     undrawAndRemoveStandInShell();
   }
 });
@@ -251,7 +259,7 @@ test('members_025_the_workspace_is_handed_over_and_the_rows_and_their_menus_show
     expect(within(toast).getByText('You are an admin now.')).toBeDefined();
     expect([roleButtonOf(MIA), actionsButtonOf(ADAM), actionsButtonOf(OLIVIA)]).toEqual([null, null, null]);
     expect(await menuOf(actionsButtonOf(MIA))).toEqual(['Remove from workspace']);
-    await userEvent.click(within(toast).getByRole('button', { name: 'Close' }));
+    await closesTheToasts();
     undrawAndRemoveStandInShell();
   }
 });
@@ -348,10 +356,7 @@ test('members_025_any_other_failure_stands_in_the_question', async () => {
     expect(shell.requestsOf(MEMBER)).toEqual([]);
     await userEvent.click(buttonIn(HANDS_OVER, 'Cancel'));
     await isGone(HANDS_OVER);
-    for (const close of screen.queryAllByRole('button', { name: 'Close' })) {
-      await userEvent.click(close);
-    }
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await closesTheToasts();
     expect(rolesNow()).toEqual(['Member', 'Admin', 'Owner']);
     undrawAndRemoveStandInShell();
   }
