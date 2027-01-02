@@ -6,6 +6,7 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect } from 'vitest';
 import { Toast } from '../../src/components';
+import { aFrameDrawn } from './controls';
 import { settled } from './draw';
 import { toastOf } from './page';
 import type { Reply } from './shell';
@@ -43,7 +44,9 @@ const TOASTS = {
 
 /**
  * Waits until the toast of `failure` shows, of a request of a control whose failure has the title `title`,
- * and closes it, or fails where one shows after a failure that an area answered.
+ * and closes it, or fails where one shows after a failure that an area answered. The focus is back where it was
+ * before the press of `Close` then: React Aria gives it back in the frame after the toast has left, before which a
+ * key of the test's would reach no dialog.
  */
 export async function expectToastOf(failure: Reply, title: string): Promise<void> {
   if (failure.kind === 'answered') {
@@ -56,4 +59,5 @@ export async function expectToastOf(failure: Reply, title: string): Promise<void
   expect(within(toast).getByText(said.line)).toBeDefined();
   await userEvent.click(within(toast).getByRole('button', { name: 'Close' }));
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  await aFrameDrawn();
 }
