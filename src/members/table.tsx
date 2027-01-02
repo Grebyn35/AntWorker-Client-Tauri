@@ -4,7 +4,17 @@
 import type { ReactNode } from 'react';
 import { Chip, formatDate, Skeleton, Table } from '../components';
 import type { Member, Role } from '../contract';
-import { CellBar, ChangingText, type Moving, PersonPicture, rowMotion } from '../shell';
+import {
+  CellBar,
+  ChangingText,
+  type Moving,
+  PersonPicture,
+  RowMenu,
+  type RowMenuFocus,
+  RowValue,
+  rowMotion,
+} from '../shell';
+import type { Actions } from './changes';
 import { idOf } from './live';
 import { say } from './words';
 
@@ -16,16 +26,16 @@ export const ROLE_WORDS: Readonly<Record<Role, string>> = {
 };
 
 /**
- * The four columns of a row: the role's and the day's at the boards' 150 and 130 pixels, which
- * narrow with the page, and the name's and the address's, which share the rest. Under their least
- * widths, 368 pixels together, the table keeps them and scrolls sideways.
+ * The five columns of a row: the role's, the day's and the menu's at the boards' 150, 130 and 56 pixels, of
+ * which the first two narrow with the page, and the name's and the address's, which share the rest. Under
+ * their least widths, 472 pixels together, the table keeps them and scrolls sideways.
  */
 const ROW =
-  'grid grid-cols-[minmax(110px,1fr)_minmax(110px,1fr)_clamp(76px,22%,150px)_clamp(72px,19%,130px)]';
+  'grid grid-cols-[minmax(110px,1fr)_minmax(110px,1fr)_clamp(116px,22%,150px)_clamp(80px,19%,130px)_56px]';
 
 /** The header's row, whose element is React Aria's, on the columns of {@link ROW}. */
 const HEADER =
-  'block [&>tr]:grid [&>tr]:grid-cols-[minmax(110px,1fr)_minmax(110px,1fr)_clamp(76px,22%,150px)_clamp(72px,19%,130px)]';
+  'block [&>tr]:grid [&>tr]:grid-cols-[minmax(110px,1fr)_minmax(110px,1fr)_clamp(116px,22%,150px)_clamp(80px,19%,130px)_56px]';
 
 /** A cell of a row, whose words wrap where the page is narrow, and never leave it. */
 const CELL = 'flex h-auto min-h-[35px] min-w-0 items-center [overflow-wrap:anywhere]';
@@ -43,7 +53,7 @@ function MembersTable({
   return (
     <Table>
       <Table.ScrollContainer>
-        <Table.Content aria-label={label} className="type-table block min-w-[368px]">
+        <Table.Content aria-label={label} className="type-table block min-w-[472px]">
           <Table.Header className={HEADER}>
             <Table.Column isRowHeader={true} className="flex items-center">
               {say.name}
@@ -51,6 +61,9 @@ function MembersTable({
             <Table.Column className="flex items-center">{say.email}</Table.Column>
             <Table.Column className="flex items-center">{say.role}</Table.Column>
             <Table.Column className="flex items-center">{say.joined}</Table.Column>
+            <Table.Column className="flex items-center">
+              <span className="sr-only">{say.actions}</span>
+            </Table.Column>
           </Table.Header>
           <Table.Body className="block">{rows}</Table.Body>
         </Table.Content>
@@ -60,63 +73,81 @@ function MembersTable({
   );
 }
 
-/**
- * What the table of the members takes: its rows, the ID of the person who reads it, how each row
- * that moves does, by the member's ID in small letters, the member of the row that a page of the
- * list added, where one did, with the ref of that row, and its foot, where there is one.
- */
-interface RowsProps {
+/** What the table of the members takes. */
+interface RowsProps extends RowMenuFocus {
   readonly members: readonly Member[];
+  /** The ID of the person who reads it. */
   readonly you: string;
+  /** What the person may do with each member. */
+  readonly actionsOf: (member: Member) => Actions;
+  /** How each row that moves does, by the member's ID in small letters. */
   readonly moving: Moving;
+  /** The member of the row that a page of the list added, where one did, with the ref of that row. */
   readonly added: Member | null;
   readonly addedRow: (row: HTMLElement | null) => void;
   readonly foot?: ReactNode;
 }
 
 /**
- * The table of `members`, in their order: each one's picture or initials, name, address, role and
- * the day they joined, with `You` beside the name of the person whose ID is `you` (MEMBERS-002).
+ * The table of `members`, in their order: each one's picture or initials, name, address, role and the day they
+ * joined, with `You` beside the name of the person whose ID is `you` (MEMBERS-002), and the menus of what the
+ * person may do with each (MEMBERS-020).
  */
-export function Rows({ members, you, moving, added, addedRow, foot }: RowsProps) {
-  return (
-    <MembersTable
-      label={say.members}
-      foot={foot}
-      rows={members.map(({ user_id, name, email, role, joined_at, avatar_url }) => (
-        <Table.Row
-          key={user_id}
-          ref={user_id === added?.user_id ? addedRow : undefined}
-          id={user_id}
-          textValue={name}
-          className={`${ROW} ${rowMotion(moving.get(idOf(user_id)))}`}
-        >
-          <Table.Cell className={CELL}>
-            <span className="flex min-w-0 items-center gap-2.5">
-              <PersonPicture name={name} avatar_url={avatar_url} />
-              <span className="flex min-w-0 flex-wrap items-center gap-x-2.5">
-                <span className="min-w-0 text-ink">
-                  <ChangingText value={name} />
-                </span>
-                {idOf(user_id) === idOf(you) ? <Chip className="shrink-0">{say.you}</Chip> : null}
+export function Rows({ members, you, actionsOf, moving, added, addedRow, foot, ...menu }: RowsProps) {
+  const row = (member: Member) => {
+    const { user_id, name, email, role, joined_at, avatar_url } = member;
+    const { roles, giveRole, others, isChanging } = actionsOf(member);
+    return (
+      <Table.Row
+        key={user_id}
+        ref={user_id === added?.user_id ? addedRow : undefined}
+        id={user_id}
+        textValue={name}
+        className={`${ROW} ${rowMotion(moving.get(idOf(user_id)))}`}
+      >
+        <Table.Cell className={CELL}>
+          <span className="flex min-w-0 items-center gap-2.5">
+            <PersonPicture name={name} avatar_url={avatar_url} />
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2.5">
+              <span className="min-w-0 text-ink">
+                <ChangingText value={name} />
               </span>
+              {idOf(user_id) === idOf(you) ? <Chip className="shrink-0">{say.you}</Chip> : null}
             </span>
-          </Table.Cell>
-          <Table.Cell className={CELL}>
-            <span className="min-w-0 text-ink-2">
-              <ChangingText value={email} />
-            </span>
-          </Table.Cell>
-          <Table.Cell className={CELL}>
-            <ChangingText value={ROLE_WORDS[role]} />
-          </Table.Cell>
-          <Table.Cell className={CELL}>
-            <span className="text-ink-2">{formatDate(new Date(joined_at), 'date')}</span>
-          </Table.Cell>
-        </Table.Row>
-      ))}
-    />
-  );
+          </span>
+        </Table.Cell>
+        <Table.Cell className={CELL}>
+          <span className="min-w-0 text-ink-2">
+            <ChangingText value={email} />
+          </span>
+        </Table.Cell>
+        <Table.Cell className={CELL}>
+          <RowValue
+            label={say.roleOf(ROLE_WORDS[role], name)}
+            value={role}
+            values={roles}
+            words={ROLE_WORDS}
+            onChoose={giveRole}
+            isPending={isChanging}
+            {...menu}
+          />
+        </Table.Cell>
+        <Table.Cell className={CELL}>
+          <span className="text-ink-2">{formatDate(new Date(joined_at), 'date')}</span>
+        </Table.Cell>
+        <Table.Cell className={CELL}>
+          <RowMenu
+            label={say.actionsFor(name)}
+            tooltip={say.actions}
+            actions={others}
+            isDisabled={isChanging}
+            {...menu}
+          />
+        </Table.Cell>
+      </Table.Row>
+    );
+  };
+  return <MembersTable label={say.members} foot={foot} rows={members.map(row)} />;
 }
 
 /**
@@ -145,6 +176,7 @@ export function Bars() {
           <Table.Cell className={CELL}>
             <CellBar width="w-[72px]" />
           </Table.Cell>
+          <Table.Cell className={CELL}>{null}</Table.Cell>
         </Table.Row>
       ))}
     />

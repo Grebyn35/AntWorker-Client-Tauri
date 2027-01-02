@@ -50,16 +50,16 @@ function toolbar(): Element {
 }
 
 /** The columns of the table of the members, and of the one of the bars in its place. */
-const COLUMNS = ['Name', 'Email', 'Role', 'Joined'];
+const COLUMNS = ['Name', 'Email', 'Role', 'Joined', 'Actions'];
 
 test('members_002_the_page_shows_its_title_over_a_row_of_each_member_in_the_answers_order', async () => {
   followRegion('SE');
   const shell = await membersDrawn(membersRead(MIA, ADAM, OLIVIA));
 
   expect(await rowsShown(3)).toEqual([
-    ['Mia Member', 'member@example.com', 'Member', '19 May 2026'],
-    ['Adam Admin', 'admin@example.com', 'Admin', '2 Apr 2026'],
-    ['Olivia OwnerYou', 'owner@example.com', 'Owner', '12 Mar 2026'],
+    ['Mia Member', 'member@example.com', 'Member', '19 May 2026', ''],
+    ['Adam Admin', 'admin@example.com', 'Admin', '2 Apr 2026', ''],
+    ['Olivia OwnerYou', 'owner@example.com', 'Owner', '12 Mar 2026', ''],
   ]);
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Members');
   expect(columnsOf(table())).toEqual(COLUMNS);
@@ -116,7 +116,7 @@ test('members_004_while_the_first_page_is_read_three_rows_of_still_bars_stand_un
   expect(rows).toHaveLength(3);
   for (const row of rows) {
     expect(within(row).getByRole('rowheader').textContent).toBe('Loading');
-    expect(within(row).getAllByRole('gridcell')).toHaveLength(3);
+    expect(within(row).getAllByRole('gridcell')).toHaveLength(4);
     expect(row.querySelectorAll('.skeleton')).toHaveLength(5);
     expectStillBars(row);
   }

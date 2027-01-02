@@ -51,7 +51,7 @@ An area is the unit that a spec covers ([spec README](spec/README.md)). The area
 | `your_data` | Account: your data | `DELETE /v1/users/me`<br>`GET /v1/users/me/audit-entries`<br>`GET /v1/users/me/exports`<br>`POST /v1/users/me/exports`<br>`GET /v1/users/me/exports/{export_id}`<br>`GET /v1/users/me/exports/{export_id}/content`<br>`PUT /v1/users/me/telemetry-consent` | `export.completed`<br>`export.failed`<br>`export.requested` |
 | `your_files` | Account: your files | | |
 | `workspaces` | Workspaces | | |
-| `members` | Members | `DELETE /v1/workspaces/{workspace_id}/members/{user_id}`<br>`PATCH /v1/workspaces/{workspace_id}/members/{user_id}` | |
+| `members` | Members | | |
 | `invitations` | Invitations | | |
 | `workspace_files` | Workspace files | | |
 | `superadmin` | Superadmin | `GET /v1/superadmin/workspaces`<br>`POST /v1/superadmin/workspaces`<br>`DELETE /v1/superadmin/workspaces/{workspace_id}`<br>`POST /v1/superadmin/workspaces/{workspace_id}/transfer`<br>`GET /v1/users/me/superadmin` | `superadmin.added`<br>`superadmin.removed` |

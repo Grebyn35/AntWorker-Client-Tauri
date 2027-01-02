@@ -6,7 +6,6 @@ import {
   acmeAs,
   actionsButtonOf,
   bell,
-  choosesIn,
   HOLDINGS,
   INVITATIONS,
   pageOf,
@@ -17,6 +16,7 @@ import {
   workspacesNow,
   ZOE,
 } from '../../tests/window/invitations';
+import { choosesIn } from '../../tests/window/row_menus';
 import type { StandInShell } from '../../tests/window/shell';
 import { capabilities, read, signedIn } from '../../tests/window/start';
 import { shellOfTheWindow, startTheWindow } from '../../tests/window/window';

@@ -21,26 +21,28 @@ interface RowChange<Item> {
  * what the row showed. A row shows an item with no version of it, so the item is read first, and what was read is
  * the version that the change is sent against. Where it holds something else by then, or comes to before the
  * change, nothing is changed, and the row shows what it holds now. Rejects with the {@link SendFailure} of a
- * request that failed otherwise.
+ * request that failed otherwise, after which the row has gone where that says that there is no such item.
  */
 export async function changeRow<Item, Asks extends ListAsks>(
   live: LiveList<Item, Asks>['live'],
   id: string,
   { read, isAsShown, change }: RowChange<Item>,
 ): Promise<void> {
-  const readAt = live.sends();
-  const { body: now, etag } = await read();
-  live.answered(now, readAt);
-  if (!isAsShown(now)) {
-    return;
-  }
-  const changedAt = live.sends();
+  let at = live.sends();
   try {
-    live.answered((await change(ifMatch(etag))).body, changedAt);
-  } catch (failure) {
-    if (!isOutdated(failure as SendFailure)) {
+    const { body: now, etag } = await read();
+    live.answered(now, at);
+    if (isAsShown(now)) {
+      at = live.sends();
+      live.answered((await change(ifMatch(etag))).body, at);
+    }
+  } catch (caught) {
+    const failure = caught as SendFailure;
+    if (isOutdated(failure)) {
+      live.changed(id, false);
+    } else {
+      live.failed(id, failure, at);
       throw failure;
     }
-    live.changed(id, false);
   }
 }

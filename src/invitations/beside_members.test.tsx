@@ -8,7 +8,6 @@ import {
   acmeAs,
   acmeWithout,
   actionsButtonOf,
-  choosesIn,
   INVITATIONS,
   INVITEE,
   invitationFrame,
@@ -23,6 +22,7 @@ import {
 } from '../../tests/window/invitations';
 import { FAILURES, SECOND } from '../../tests/window/list';
 import { MIA, memberFrame } from '../../tests/window/members';
+import { choosesIn } from '../../tests/window/row_menus';
 import { capabilities, opened } from '../../tests/window/start';
 import { sends } from '../../tests/window/table';
 import { workspaceRead, workspaceUpdated } from '../../tests/window/window_frame_reads';

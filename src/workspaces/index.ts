@@ -20,3 +20,4 @@ export {
 export { type SomeoneNamed, usePeople } from './people';
 export { useSettingsPage } from './settings';
 export { Tile } from './tile';
+export { useTransfer } from './transfer';

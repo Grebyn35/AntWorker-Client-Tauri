@@ -1,14 +1,15 @@
 // The page Members of the open workspace: its title, the search and the role filter, and the list
 // of the workspace's members, a page at a time (`App-01-Members.dc.html`,
 // `App-02-Members-states.dc.html`, MEMBERS-001 to MEMBERS-009), which follows the frames of the
-// stream, with the tab and the button that the window's composition file gives it beside them
-// (MEMBERS-018).
+// stream, with what the person may do with each member, and the tab and the button that the window's
+// composition file gives it beside them (MEMBERS-018).
 
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ComponentProps, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { SearchField, SegmentedControl, Skeleton, Table, Tabs } from '../components';
 import type { Member, Role } from '../contract';
 import type { Page } from '../navigation';
 import {
+  type Changes,
   FailureNote,
   type List,
   ListCard,
@@ -18,16 +19,17 @@ import {
   ListSearching,
   type ListShown,
   type LostFocus,
-  type Moving,
   NoneMatch,
   NothingFound,
   PicturesWithin,
+  useChanges,
   useListFocus,
   useLosesFocus,
   useLostFocus,
 } from '../shell';
 import { useSession } from '../startup';
 import { useMaySend, useOpenWorkspace } from '../workspaces';
+import { useActions } from './changes';
 import { type Asks, MEMBERS, useMembers } from './live';
 import { Bars, ROLE_WORDS, Rows } from './table';
 import { say } from './words';
@@ -88,15 +90,13 @@ function OnceRead({ fades, children }: { readonly fades: boolean; readonly child
 type ShownOnceRead = Exclude<ListShown<Member, Asks>, { readonly kind: 'bars' }>;
 
 /** What stands in the list's place once the first page was read: what it takes. */
-interface PlaceProps {
+interface PlaceProps extends Pick<ComponentProps<typeof Rows>, 'you' | 'actionsOf' | 'moving' | 'giveFocus'> {
   readonly list: List<Member, Asks>;
   readonly shown: ShownOnceRead;
-  readonly you: string;
-  readonly moving: Moving;
   readonly clearSearch: () => void;
   readonly clearFilter: () => void;
   readonly focus: ListFocus;
-  /** What holds the focus that a row takes with it. */
+  /** What holds the focus that a row, or a menu's button in one, takes with it. */
   readonly rowFocus: LostFocus;
 }
 
@@ -153,6 +153,7 @@ function Place({ list, shown, clearSearch, clearFilter, focus, rowFocus, ...prop
         members={rows}
         added={added}
         addedRow={focus.addedRow}
+        focus={rowFocus}
         foot={next_cursor === null ? undefined : foot}
       />
     </ListRows>
@@ -236,11 +237,44 @@ function UnderTitle({ focus, children }: { readonly focus: LostFocus; readonly c
   );
 }
 
-/** What the page Members takes: the workspace whose members it shows, the ID of the person who reads it, and what draws it with what another area shows there. */
+/** What the search field and the role filter take, with the list that they ask. */
+interface AskingProps {
+  readonly list: List<Member, Asks>;
+  /** Takes the search field, the list's first control. */
+  readonly field: RefObject<HTMLInputElement | null>;
+  readonly words: string;
+  readonly onSearch: (words: string) => void;
+  readonly role: Role | null;
+  readonly onFilter: (role: Role | null) => void;
+}
+
+/** The search field and the role filter, beside what says that the list searches (MEMBERS-006, MEMBERS-007). */
+function Asking({ list, field, words, onSearch, role, onFilter }: AskingProps) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <SearchField aria-label={say.searchMembers} value={words} onChange={onSearch} className="w-[280px]">
+        <SearchField.Group>
+          <SearchField.SearchIcon />
+          <SearchField.Input ref={field} placeholder={say.searchMembers} />
+          <SearchField.ClearButton />
+        </SearchField.Group>
+      </SearchField>
+      <RoleFilter role={role} onChoose={onFilter} />
+      <ListSearching searching={list.searching} />
+    </div>
+  );
+}
+
+/** What the page Members takes. */
 interface MembersProps {
+  /** The workspace whose members it shows. */
   readonly workspace: BesideProps['workspace'];
+  /** The ID of the person who reads it. */
   readonly you: string;
+  /** What draws it with what another area shows there. */
   readonly draws: DrawsBeside;
+  /** What the person asked of a member that is under way, also since before the page showed. */
+  readonly changes: Changes;
 }
 
 /**
@@ -248,16 +282,18 @@ interface MembersProps {
  * members of `workspace`, which it reads as it is drawn. While the list's place shows bars
  * (SHELL-092), bars stand in the place of the field and the filter too, so that nothing of the list can be
  * pressed (UI-08), and what takes their place fades in. The tab and the button that another area gives the page
- * stay, also over such bars, from the first time on that the members' place showed something else.
+ * stay, also over such bars, from the first time on that the members' place showed something else. What asks
+ * before something is done with a member stands beside the tabs, and stays as they come or go.
  */
-function Members({ workspace, you, draws: Draws }: MembersProps) {
-  const { list, moving } = useMembers(workspace.id);
+function Members({ workspace, you, draws: Draws, changes }: MembersProps) {
+  const { list, live, moving } = useMembers(workspace.id);
   const [words, setWords] = useState('');
   const [role, setRole] = useState<Role | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const focus = useListFocus(field);
   const giveFocus = (): void => field.current?.focus();
   const underFocus = useLostFocus(giveFocus);
+  const { actionsOf, dialog } = useActions({ workspace, you, live, moving, changes, giveFocus });
   const searchFor = (next: string): void => {
     setWords(next);
     list.search(next);
@@ -285,27 +321,21 @@ function Members({ workspace, you, draws: Draws }: MembersProps) {
       </ListRows>
     ) : (
       <OnceRead fades={fades}>
-        <div className="flex flex-wrap items-center gap-3">
-          <SearchField
-            aria-label={say.searchMembers}
-            value={words}
-            onChange={searchFor}
-            className="w-[280px]"
-          >
-            <SearchField.Group>
-              <SearchField.SearchIcon />
-              <SearchField.Input ref={field} placeholder={say.searchMembers} />
-              <SearchField.ClearButton />
-            </SearchField.Group>
-          </SearchField>
-          <RoleFilter role={role} onChoose={filterBy} />
-          <ListSearching searching={list.searching} />
-        </div>
+        <Asking
+          list={list}
+          field={field}
+          words={words}
+          onSearch={searchFor}
+          role={role}
+          onFilter={filterBy}
+        />
         <Place
           list={list}
           shown={shown}
           you={you}
+          actionsOf={actionsOf}
           moving={moving}
+          giveFocus={giveFocus}
           clearSearch={cleared(() => searchFor(''))}
           clearFilter={cleared(() => filterBy(null))}
           focus={focus}
@@ -331,6 +361,7 @@ function Members({ workspace, you, draws: Draws }: MembersProps) {
               <PageTabs other={tab}>{content}</PageTabs>
             </UnderTitle>
           )}
+          {dialog}
         </>
       )}
     </Draws>
@@ -342,12 +373,14 @@ function Members({ workspace, you, draws: Draws }: MembersProps) {
  * where no workspace is open, or where its permissions don't let the person read its members
  * (MEMBERS-001). The page of another workspace is another page: its list, its search, its filter and
  * the pictures of its members go as another workspace opens (MEMBERS-009, ARCH-13). `draws`, where it is
- * given, draws it with what another area shows there (MEMBERS-018).
+ * given, draws it with what another area shows there (MEMBERS-018). What the person asked of a member goes on
+ * while they look at another page, and the page says so as they come back (MEMBERS-022).
  */
 export function useMembersPage(draws: DrawsBeside = Alone): Page | null {
   const read = useOpenWorkspace();
   const session = useSession();
   const maySend = useMaySend();
+  const changes = useChanges();
   if (read.state !== 'read' || read.open === null || session.kind !== 'signed_in' || !maySend(MEMBERS)) {
     return null;
   }
@@ -358,7 +391,7 @@ export function useMembersPage(draws: DrawsBeside = Alone): Page | null {
     words: say.members,
     page: (
       <PicturesWithin key={id}>
-        <Members workspace={{ id, name }} you={session.session.user_id} draws={draws} />
+        <Members workspace={{ id, name }} you={session.session.user_id} draws={draws} changes={changes} />
       </PicturesWithin>
     ),
   };

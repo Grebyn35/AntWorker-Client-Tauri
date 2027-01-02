@@ -7,7 +7,10 @@ import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { SECOND, THIRD } from '../../tests/window/list';
 import {
   ADAM,
+  acmeAs,
+  actionsButtonOf,
   choose,
+  choosesIn,
   field,
   MEMBERS,
   membersPage,
@@ -216,4 +219,20 @@ test('members_019_where_nothing_holds_the_focus_it_stays_so_as_the_tabs_come_or_
     await settled();
     expect(document.activeElement).toBe(document.body);
   }
+});
+
+test('members_026_a_question_stays_as_the_tabs_come_and_go_and_gives_the_focus_to_the_search_field', async () => {
+  const page = { usePage: () => useMembersPage(Notes), list: MEMBERS } as const;
+  await pageDrawnFor(page, { workspace: acmeAs('owner') }, membersRead(ADAM, OLIVIA));
+  await namesShown(2);
+  await choosesIn(actionsButtonOf(ADAM), 'Remove from workspace');
+  const question = await screen.findByRole('alertdialog', { name: 'Remove Adam Admin from Acme?' });
+
+  await act(async () => hide());
+  await act(async () => show());
+
+  expect(screen.getByRole('alertdialog')).toBe(question);
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(field()));
 });

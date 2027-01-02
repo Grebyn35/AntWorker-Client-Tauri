@@ -54,6 +54,35 @@ export function Ownership({ workspace, giveFocus }: EndingProps) {
   );
 }
 
+/**
+ * What hands `workspace` over to another of its members, for the dialog, and for the question that the page
+ * Members asks of one. It sends the transfer, calls `answered` once the API has answered it, and reads the
+ * workspace again, so that the page shows what an admin may do, and then gives what says that it is done, for
+ * once what asked has closed. Where the member came to own the workspace meanwhile, what the person asked for
+ * holds (WORKSPACES-044). It rejects with the {@link SendFailure} of a transfer that failed.
+ */
+export function useTransfer({ id, name }: Pick<OpenWorkspace, 'id' | 'name'>) {
+  const { readOne } = useOpenWorkspace();
+  const untilSessionEnds = useUntilSessionEnds();
+  return async (to: Member, answered?: () => void): Promise<() => void> => {
+    try {
+      await send({
+        operation: 'POST /v1/workspaces/{workspace_id}/transfer',
+        path: { workspace_id: id },
+        body: { user_id: to.user_id },
+      });
+    } catch (failure) {
+      if (!refusedAs(failure as SendFailure, 'workspaces.already_owner')) {
+        throw failure;
+      }
+    }
+    answered?.();
+    await readOne(id);
+    // The toast names a member and the workspace, so it goes with the session (ARCH-13).
+    return () => untilSessionEnds(toastDone(say.nowOwns(to.name, name), say.youAreAdmin));
+  };
+}
+
 /** What the dialog takes. */
 interface TransferOwnershipProps {
   readonly workspace: OpenWorkspace;
@@ -78,13 +107,12 @@ function Dialog({ workspace, isOpen, onClose }: TransferOwnershipProps) {
 
 /** What the dialog holds: the list of the members but the owner, of whom the person chooses one, and the two buttons. */
 function Choice({
-  workspace: { id, name },
+  workspace,
   onClose,
   requests,
 }: Omit<TransferOwnershipProps, 'isOpen'> & { readonly requests: ReturnType<typeof useRequests> }) {
-  const { readOne } = useOpenWorkspace();
-  const untilSessionEnds = useUntilSessionEnds();
-  const list = useMembersToChoose(id, ({ role }) => role === 'owner');
+  const transfer = useTransfer(workspace);
+  const list = useMembersToChoose(workspace.id, ({ role }) => role === 'owner');
   const [words, setWords] = useState('');
   const [chosenId, setChosenId] = useState<string | null>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -94,27 +122,13 @@ function Choice({
   const chosen =
     (shown.kind === 'rows' ? shown.rows : []).find((member) => member.user_id === chosenId) ?? null;
   const { working, until, failed } = requests;
-  const transfer = (to: Member): void =>
+  const transfersTo = (to: Member): void =>
     requests.sends({
       title: say.couldntTransfer,
       send: async () => {
-        try {
-          await send({
-            operation: 'POST /v1/workspaces/{workspace_id}/transfer',
-            path: { workspace_id: id },
-            body: { user_id: to.user_id },
-          });
-        } catch (failure) {
-          // Where they came to own the workspace meanwhile, what the person asked for holds.
-          if (!refusedAs(failure as SendFailure, 'workspaces.already_owner')) {
-            throw failure;
-          }
-        }
-        // The page shows what an admin may do as the dialog closes.
-        await readOne(id);
+        const says = await transfer(to);
         onClose();
-        // The toast names a member and the workspace, so it goes with the session (ARCH-13).
-        untilSessionEnds(toastDone(say.nowOwns(to.name, name), say.youAreAdmin));
+        says();
       },
       shows: (failure) => {
         if (refusedAs(failure, 'workspaces.member_not_found')) {
@@ -125,7 +139,7 @@ function Choice({
     });
   return (
     <>
-      <DialogTitle icon={null} title={say.transferOwnershipOf(name)} />
+      <DialogTitle icon={null} title={say.transferOwnershipOf(workspace.name)} />
       <Modal.Body className="flex flex-col gap-4">
         <p className="type-body m-0 text-ink-2">{say.chooseNewOwner}</p>
         <div className="flex flex-col gap-1">
@@ -168,7 +182,7 @@ function Choice({
             isWaiting={until !== null}
             onPress={() => {
               if (chosen !== null) {
-                transfer(chosen);
+                transfersTo(chosen);
               }
             }}
           />

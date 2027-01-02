@@ -153,8 +153,22 @@ class LiveRows<Item, Asks extends ListAsks> {
   /** Has the list read its first page again, as where a frame says that frames were lost. */
   readonly follow = (): void => this.list?.follow();
 
-  /** Takes that the item `id` is gone, whose row goes, where one shows it (SHELL-155). */
-  readonly gone = (id: string): void => this.hold(id, { gone: this.sends() });
+  /**
+   * Takes that the item `id` is gone, whose row goes, where one shows it (SHELL-155): by a frame, or by the
+   * answer to a request that was sent as {@link sends} gave the number `at`, since which it may have come again.
+   */
+  readonly gone = (id: string, at: number = this.sends()): void =>
+    this.hold(id, { gone: Math.max(at, this.heldOf(id).gone) });
+
+  /**
+   * Takes that a request of the person's of the item `id`, which was sent as {@link sends} gave the number `at`,
+   * ended with `failure`: where that says that there is no such item, as the code of a read of one does, it is gone.
+   */
+  readonly failed = (id: string, failure: SendFailure, at: number): void => {
+    if (this.kind.one !== null && refusedAs(failure, this.kind.one.goneAs)) {
+      this.gone(id, at);
+    }
+  };
 
   /**
    * Takes that the item `id` is gone, as {@link gone} does, but leaves its row, of which the area says something,

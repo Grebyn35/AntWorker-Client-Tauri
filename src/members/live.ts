@@ -7,8 +7,12 @@ import type { Frame, Member, Role } from '../contract';
 import { type LiveKind, type LiveList, send, useLiveList } from '../shell';
 import { useFrames } from '../startup';
 
-/** The operation that reads the members of a workspace. */
+/** The operations that read the members of a workspace, and one of them. */
 export const MEMBERS = 'GET /v1/workspaces/{workspace_id}/members';
+export const MEMBER = 'GET /v1/workspaces/{workspace_id}/members/{user_id}';
+
+/** The code of the refusal that says that the workspace has no such member. */
+export const NO_MEMBER = 'workspaces.member_not_found';
 
 /** How many members a page of the list holds: the contract's default for `limit`. */
 const PAGE = 50;
@@ -42,11 +46,8 @@ function membersOf(workspace: string): LiveKind<Member, Asks> {
     },
     idOf: ({ user_id }) => idOf(user_id),
     one: {
-      read: async (id) => {
-        const operation = 'GET /v1/workspaces/{workspace_id}/members/{user_id}';
-        return (await send({ operation, path: { ...path, user_id: id } })).body;
-      },
-      goneAs: 'workspaces.member_not_found',
+      read: async (id) => (await send({ operation: MEMBER, path: { ...path, user_id: id } })).body,
+      goneAs: NO_MEMBER,
       timeOf: ({ joined_at }) => joined_at,
     },
     fits: ({ role }, member) => role === null || role === member.role,
@@ -59,9 +60,10 @@ function membersOf(workspace: string): LiveKind<Member, Asks> {
  * those of a member of the workspace, whatever the case of the ID's letters, `workspace.transferred` of it,
  * which changes the roles of two, and `stream.opened`, where it says that the replay was cut short.
  */
-export function useMembers(workspace: string): Omit<LiveList<Member, Asks>, 'live'> {
-  const { list, live, moving } = useLiveList(membersOf(workspace), EVERYONE);
-  const { now } = list;
+export function useMembers(workspace: string): LiveList<Member, Asks> {
+  const held = useLiveList(membersOf(workspace), EVERYONE);
+  const { live } = held;
+  const { now } = held.list;
   const frame = useCallback(
     (frame: Frame): void => {
       /** Takes that the member `id` was given `role`, and has them read where the filter chose it and the rows may lack them. */
@@ -107,5 +109,5 @@ export function useMembers(workspace: string): Omit<LiveList<Member, Asks>, 'liv
   useFrames('member.updated', frame);
   useFrames('workspace.transferred', frame);
   useFrames('stream.opened', frame);
-  return { list, moving };
+  return held;
 }

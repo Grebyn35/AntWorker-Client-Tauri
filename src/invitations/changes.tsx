@@ -62,10 +62,9 @@ const sent = (id: string): string => `sent ${id}`;
 /** What gives an invitation another role, and what sends it again, with what of them is under way, also since before the tab showed. */
 function useChangesOfRows({ workspace, live, countAgain }: Does) {
   const { changing, change } = useHeldInvitations().changes;
-  /** Says that what the person asked of `invitation` failed, as `title` names it, whose row goes where it has gone (UI-06). */
-  const failed = (invitation: Invitation, title: string, failure: SendFailure): void => {
+  /** Says that what the person asked of an invitation failed, as `title` names it, and counts again where the invitation has gone (UI-06). */
+  const failed = (title: string, failure: SendFailure): void => {
     if (refusedAs(failure, 'invitations.not_found')) {
-      live.gone(invitation.id);
       countAgain();
     }
     toastFailure(title, failure);
@@ -82,7 +81,7 @@ function useChangesOfRows({ workspace, live, countAgain }: Does) {
         read: () => answered(send({ operation: INVITATION, path })),
         isAsShown: (now) => now.role === invitation.role,
         change: (version) => answered(send({ operation: CHANGE, path, body: { role: next }, ...version })),
-      }).catch((failure: SendFailure) => failed(invitation, say.couldntChangeRole, failure)),
+      }).catch((failure: SendFailure) => failed(say.couldntChangeRole, failure)),
     );
   };
   const sendAgain = (invitation: Invitation): void =>
@@ -93,7 +92,8 @@ function useChangesOfRows({ workspace, live, countAgain }: Does) {
         live.answered(named(body), at);
         toastDone(say.sentAgain);
       } catch (failure) {
-        failed(invitation, say.couldntSendAgain, failure as SendFailure);
+        live.failed(invitation.id, failure as SendFailure, at);
+        failed(say.couldntSendAgain, failure as SendFailure);
       }
     });
   const underWayOf = ({ id }: Invitation): Actions['underWay'] =>

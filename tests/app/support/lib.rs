@@ -60,7 +60,7 @@ pub use sign_in::{PASSWORD, SignIn, challenge, held_failure, offering, signed_in
 #[cfg(any(target_os = "linux", windows))]
 pub use theme::in_each_theme;
 pub use window_frame::{
-    account_opened, framed, framed_offering, members_shown, page, three_members, workspace,
+    account_opened, framed, framed_offering, member, members_shown, page, three_members, workspace,
 };
 pub use workspace_files::{CONTENT, UPLOAD, file, files_shown, four_files};
 #[cfg(any(target_os = "linux", windows))]

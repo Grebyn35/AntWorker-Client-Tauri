@@ -1,0 +1,152 @@
+import { screen, waitFor } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { act } from 'react';
+import { expect, test, vi } from 'vitest';
+import { moveClock } from '../../tests/window/clock';
+import { aFrameDrawn, focusComesBackTo, tabTo } from '../../tests/window/controls';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import {
+  ADAM,
+  acmeAs,
+  actionsButtonOf,
+  CHANGE,
+  choose,
+  field,
+  MEMBER,
+  MIA,
+  managed,
+  memberFrame,
+  memberRead,
+  membersRead,
+  namesNow,
+  namesShown,
+  roleButtonOf,
+  rowOf,
+  sends,
+} from '../../tests/window/members';
+import { reduceMotion } from '../../tests/window/system';
+import { workspaceRead, workspaceUpdated } from '../../tests/window/window_frame_reads';
+import { BY_ID } from '../../tests/window/workspace_again';
+import { ACME } from '../../tests/window/workspaces';
+
+test('members_020_where_a_menu_goes_and_its_row_stays_the_focus_of_its_button_goes_to_the_search_field', async () => {
+  for (const [button, acme] of [
+    [roleButtonOf, acmeAs('admin')],
+    [actionsButtonOf, acmeAs('admin')],
+    [roleButtonOf, acmeAs('owner', 'members.update')],
+  ] as const) {
+    const shell = await managed([MIA, ADAM]);
+    await userEvent.click(field());
+    await tabTo(button(ADAM) as HTMLElement);
+    shell.replies(BY_ID, workspaceRead(acme));
+
+    await sends(shell, workspaceUpdated(ACME.id));
+
+    expect(button(ADAM)).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(field()));
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('members_020_an_open_menu_that_goes_gives_the_search_field_the_focus_with_its_row_or_without_it', async () => {
+  for (const [button, goes] of [
+    [actionsButtonOf, 'menu'],
+    [roleButtonOf, 'menu'],
+    [actionsButtonOf, 'row'],
+    [roleButtonOf, 'row'],
+  ] as const) {
+    const shell = await managed([MIA, ADAM]);
+    await userEvent.click(button(ADAM) as HTMLElement);
+    await screen.findByRole('menu');
+    shell.replies(BY_ID, workspaceRead(acmeAs('admin')));
+
+    await sends(shell, goes === 'row' ? memberFrame('member.left', ADAM) : workspaceUpdated(ACME.id));
+
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(field()));
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('members_020_the_focus_of_a_menus_button_goes_to_the_search_field_as_its_row_goes_and_stays_there', async () => {
+  for (const button of [roleButtonOf, actionsButtonOf]) {
+    for (const first of [[MIA, ADAM], [ADAM]]) {
+      const shell = await managed(first);
+      await userEvent.click(field());
+      await tabTo(button(ADAM) as HTMLElement);
+      vi.useFakeTimers();
+
+      await sends(shell, memberFrame('member.removed', ADAM));
+
+      // Its menus go as the row begins to.
+      expect(rowOf(ADAM)?.className).toContain('motion-row-out');
+      expect([roleButtonOf(ADAM), actionsButtonOf(ADAM)]).toEqual([null, null]);
+      moveClock(400);
+      // And whatever comes once the row has gone.
+      moveClock(1_000);
+      expect(screen.queryByText('Adam Admin')).toBeNull();
+      expect(document.activeElement).toBe(field());
+      vi.useRealTimers();
+      undrawAndRemoveStandInShell();
+    }
+  }
+});
+
+test('members_020_the_focus_of_another_rows_button_stays_as_a_row_goes', async () => {
+  const shell = await managed([MIA, ADAM]);
+  reduceMotion();
+  await userEvent.click(field());
+  await tabTo(actionsButtonOf(MIA) as HTMLElement);
+
+  await sends(shell, memberFrame('member.removed', ADAM));
+
+  expect(namesNow()).toEqual(['Mia Member']);
+  await aFrameDrawn();
+  expect(document.activeElement).toBe(actionsButtonOf(MIA));
+});
+
+test('members_021_the_focus_goes_to_the_search_field_where_the_role_that_a_key_chose_takes_the_row', async () => {
+  const shell = await managed([MIA, ADAM], acmeAs('owner'), membersRead(ADAM));
+  reduceMotion();
+  await choose('Admin');
+  await namesShown(1);
+  shell.replies(MEMBER, memberRead(ADAM));
+  shell.replies(CHANGE, { kind: 'waits' });
+  await userEvent.click(field());
+  await tabTo(roleButtonOf(ADAM) as HTMLElement);
+  await userEvent.keyboard('{Enter}');
+  await screen.findByRole('menu');
+  await userEvent.keyboard('{ArrowDown} ');
+  await waitFor(() => expect(shell.requestsOf(CHANGE)).toHaveLength(1));
+  await focusComesBackTo(() => roleButtonOf(ADAM) as HTMLElement);
+
+  await act(async () => shell.answerWaiting(CHANGE, memberRead(ADAM, { role: 'member' })));
+
+  await screen.findByText('Nothing matches this filter');
+  await waitFor(() => expect(document.activeElement).toBe(field()));
+});
+
+test('members_024_backing_out_by_a_key_gives_the_focus_back_to_the_button_that_tab_reached', async () => {
+  for (const [words, down] of [
+    ['Remove Adam Admin from Acme?', '{ArrowDown}'],
+    ['Make Adam Admin the owner of Acme?', ''],
+  ] as const) {
+    for (const key of ['{Escape}', '{Enter}']) {
+      await managed([MIA, ADAM]);
+      await userEvent.click(field());
+      await tabTo(actionsButtonOf(ADAM) as HTMLElement);
+      await userEvent.keyboard('{Enter}');
+      await screen.findByRole('menu');
+      await userEvent.keyboard(`${down}{Enter}`);
+      await screen.findByRole('alertdialog', { name: words });
+      await waitFor(() => expect(document.activeElement?.textContent).toBe('Cancel'));
+
+      await userEvent.keyboard(key);
+
+      await focusComesBackTo(() => actionsButtonOf(ADAM) as HTMLElement);
+      await aFrameDrawn();
+      expect(document.activeElement).toBe(actionsButtonOf(ADAM));
+      undrawAndRemoveStandInShell();
+    }
+  }
+});

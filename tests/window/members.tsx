@@ -2,20 +2,27 @@
 // and one of them, three members of Acme and Zoe, who joins it, the answers of 200 that hold them,
 // the queries of a read of the list, the page Members drawn, by `workspace_page.tsx`, on a stand-in
 // whose reads of the list the test gives, the frames that name a member, and how a test reads the
-// table's rows, finds the search field and the role filter, and chooses a role.
+// table's rows, finds the search field and the role filter, and chooses a role; and, of what a person does
+// with a member, the operations with their answers, the page for a person who may, what asks for a proof, and
+// the buttons of a row's menus.
 
 import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
-import type { Frame, Member, Role } from '../../src/contract';
+import type { Frame, Member, Role, WorkspaceItem } from '../../src/contract';
 import { useMembersPage } from '../../src/members';
+import { ConfirmItsYou } from '../../src/sign_in';
 import { changeTheSearch, SECOND } from './list';
 import type { Reply, StandInShell } from './shell';
 import { USER } from './start';
 import { rowsIn, wordsIn, wordsShownIn } from './table';
+import { workspaceRead } from './window_frame_reads';
+import { BY_ID } from './workspace_again';
 import { type PageOfAnArea, pageDrawnFor, type Whose } from './workspace_page';
 import { ACME, MEMBERS, MIA, membersPage, membersRead } from './workspaces';
 
+export { ENDED } from './answers';
 export { SECOND } from './list';
+export { choosesIn, menuOf } from './row_menus';
 export { sends } from './table';
 export { MEMBERS, MIA, membersPage, membersRead } from './workspaces';
 
@@ -208,3 +215,69 @@ export async function namesAndRoles(count: number): Promise<(string | undefined)
 export function rowOf({ name }: Pick<Member, 'name'>): HTMLElement | undefined {
   return memberRows().find((row) => within(row).queryByText(name) !== null);
 }
+
+/** The operations by which a person gives a member another role, hands the workspace over to one, and removes one. */
+export const CHANGE = 'PATCH /v1/workspaces/{workspace_id}/members/{user_id}';
+export const TRANSFER = 'POST /v1/workspaces/{workspace_id}/transfer';
+export const REMOVE = 'DELETE /v1/workspaces/{workspace_id}/members/{user_id}';
+
+/** The request of `operation` of `member` of Acme, as the stand-in takes it, with `more` beside its path. */
+export const askedOf = (operation: string, { user_id }: Pick<Member, 'user_id'>, more: object = {}) => ({
+  operation,
+  path: { workspace_id: ACME.id, user_id },
+  ...more,
+});
+
+/** What each role may do with the members of Acme, as an answer of it gives the permissions of the operations that the tests send. */
+const PERMISSIONS: Readonly<Record<Role, string[]>> = {
+  owner: ['workspace.read', 'members.read', 'members.update', 'members.remove', 'workspace.transfer'],
+  admin: ['workspace.read', 'members.read', 'members.update', 'members.remove'],
+  member: ['workspace.read', 'members.read'],
+};
+
+/** Acme, in which the person has the role `role`, without what the permissions `gone` allow. */
+export const acmeAs = (role: Role, ...gone: readonly string[]): WorkspaceItem => ({
+  ...ACME,
+  role,
+  permissions: PERMISSIONS[role].filter((held) => !gone.includes(held)),
+});
+
+/**
+ * Draws the page Members of Acme for Olivia, who may do there what `workspace`, Acme as she has it, says, beside
+ * Confirm it's you, whose first read answers `first`, with no next page, and whose reads after it give `replies`,
+ * in turn, once it shows a row of each of `first`. A read of Acme again gives an admin's.
+ */
+export async function managed(
+  first: readonly Member[],
+  workspace: WorkspaceItem = acmeAs('owner'),
+  ...replies: Reply[]
+): Promise<StandInShell> {
+  const shell = await pageDrawnFor(
+    {
+      ...MEMBERS_PAGE,
+      prepare: (prepared) => prepared.replies(BY_ID, workspaceRead(acmeAs('admin'))),
+      around: ({ children }) => (
+        <>
+          {children}
+          <ConfirmItsYou />
+        </>
+      ),
+    },
+    { workspace },
+    membersRead(...first),
+    ...replies,
+  );
+  await namesShown(first.length);
+  return shell;
+}
+
+/** The button of the menu of the role of `member`, or `null` where their row has none. */
+export const roleButtonOf = ({ name }: Pick<Member, 'name'>): HTMLElement | null =>
+  screen.queryByRole('button', { name: new RegExp(`, role of ${name}$`) });
+
+/** The button of the menu of what else the person may do with `member`, or `null` where their row has none. */
+export const actionsButtonOf = ({ name }: Pick<Member, 'name'>): HTMLElement | null =>
+  screen.queryByRole('button', { name: `Actions for ${name}` });
+
+/** The role that each row shows, in their order. */
+export const rolesNow = (): (string | undefined)[] => wordsIn('Members').map((row) => row[2]);

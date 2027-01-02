@@ -127,6 +127,7 @@ pub fn three_members(window: &SignIn) {
 }
 
 /// The member `name`, of `role`, whose ID is `id`, as the copy's `Member` describes one.
+#[must_use]
 pub fn member(id: &str, name: &str, role: &str) -> Value {
     let address = name.to_lowercase().replace(' ', ".");
     json!({

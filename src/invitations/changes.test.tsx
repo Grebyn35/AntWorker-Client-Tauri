@@ -10,7 +10,6 @@ import {
   actionsButtonOf,
   askedOf,
   CHANGE,
-  choosesIn,
   emailsNow,
   field,
   INVITATION,
@@ -20,7 +19,6 @@ import {
   invitationFrame,
   invitationRead,
   invitationsOf,
-  menuOf,
   NO_SUCH,
   pageOf,
   roleButtonOf,
@@ -32,6 +30,7 @@ import {
 } from '../../tests/window/invitations';
 import { FAILURES } from '../../tests/window/list';
 import { toastOf, tooltip } from '../../tests/window/page';
+import { choosesIn, menuOf } from '../../tests/window/row_menus';
 import { reduceMotion } from '../../tests/window/system';
 import { sends, wordsIn } from '../../tests/window/table';
 import { expectToastOf } from '../../tests/window/toasts';

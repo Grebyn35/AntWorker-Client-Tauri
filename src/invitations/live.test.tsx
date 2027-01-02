@@ -8,7 +8,6 @@ import {
   actionsButtonOf,
   askedOf,
   CHANGE,
-  choosesIn,
   emailsNow,
   emailsShown,
   INVITATION,
@@ -30,6 +29,7 @@ import {
   ZOE,
 } from '../../tests/window/invitations';
 import { MIA, memberFrame } from '../../tests/window/members';
+import { choosesIn } from '../../tests/window/row_menus';
 import { opened } from '../../tests/window/start';
 import { reduceMotion } from '../../tests/window/system';
 import { sends, wordsIn } from '../../tests/window/table';

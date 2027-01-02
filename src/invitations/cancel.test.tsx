@@ -10,7 +10,6 @@ import {
   actionsButtonOf,
   askedOf,
   CANCEL,
-  choosesIn,
   emailsNow,
   field,
   INVITATION,
@@ -19,7 +18,6 @@ import {
   invitationFrame,
   invitationRead,
   invitationsOf,
-  menuOf,
   NO_SUCH,
   NOTHING,
   pageOf,
@@ -30,6 +28,7 @@ import {
   ZOE,
 } from '../../tests/window/invitations';
 import { toastOf } from '../../tests/window/page';
+import { choosesIn, menuOf } from '../../tests/window/row_menus';
 import { reduceMotion } from '../../tests/window/system';
 import { sends } from '../../tests/window/table';
 import { workspaceRead, workspaceUpdated } from '../../tests/window/window_frame_reads';
