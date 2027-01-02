@@ -206,7 +206,7 @@ test('members_005_once_the_last_page_came_focus_goes_from_load_more_to_the_row_o
 
 test('members_006_a_change_of_the_search_reads_the_first_page_with_it_and_searching_stands_beside_the_filter', async () => {
   const shell = await membersOf([MIA, ADAM], { kind: 'waits' }, membersRead(MIA, ADAM));
-  expect(field().value).toBe('');
+  expect([field().value, field().placeholder]).toEqual(['', 'Search members']);
 
   await searchFor('ada');
 

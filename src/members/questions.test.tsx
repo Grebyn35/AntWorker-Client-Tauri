@@ -11,6 +11,7 @@ import {
   acmeAs,
   actionsButtonOf,
   askedOf,
+  choose,
   choosesIn,
   ENDED,
   field,
@@ -291,6 +292,20 @@ test('members_025_where_the_workspace_couldnt_be_read_again_the_question_closes_
   await isGone(HANDS_OVER);
   expect(toastOf('Adam Admin now owns Acme')).toBeDefined();
   await waitFor(() => expect(document.activeElement).toBe(actionsButtonOf(ADAM)));
+});
+
+test('members_025_of_the_two_the_one_whom_no_row_shows_is_not_read', async () => {
+  const shell = await managed([MIA, ADAM, OLIVIA], acmeAs('owner'), membersRead(ADAM));
+  await choose('Admin');
+  await waitFor(() => expect(namesNow()).toEqual(['Adam Admin']));
+  shell.replies(TRANSFER, ENDED);
+  shell.replies(MEMBER, { kind: 'waits' });
+  await asks(HANDS_OVER);
+
+  await userEvent.click(buttonIn(HANDS_OVER, 'Transfer ownership'));
+
+  await waitFor(() => expect(toastOf('Adam Admin now owns Acme')).toBeDefined());
+  expect(shell.requestsOf(MEMBER)).toEqual([readOf(ADAM)]);
 });
 
 test('members_025_while_a_search_holds_the_list_is_read_again_in_the_place_of_the_two', async () => {

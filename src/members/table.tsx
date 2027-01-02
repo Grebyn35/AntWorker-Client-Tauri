@@ -15,7 +15,6 @@ import {
   rowMotion,
 } from '../shell';
 import type { Actions } from './changes';
-import { idOf } from './live';
 import { say } from './words';
 
 /** The words of each role. */
@@ -76,11 +75,11 @@ function MembersTable({
 /** What the table of the members takes. */
 interface RowsProps extends RowMenuFocus {
   readonly members: readonly Member[];
-  /** The ID of the person who reads it. */
+  /** The ID of the person who reads it, as the area holds a member's. */
   readonly you: string;
   /** What the person may do with each member. */
   readonly actionsOf: (member: Member) => Actions;
-  /** How each row that moves does, by the member's ID in small letters. */
+  /** How each row that moves does, by the member's ID. */
   readonly moving: Moving;
   /** The member of the row that a page of the list added, where one did, with the ref of that row. */
   readonly added: Member | null;
@@ -103,7 +102,7 @@ export function Rows({ members, you, actionsOf, moving, added, addedRow, foot, .
         ref={user_id === added?.user_id ? addedRow : undefined}
         id={user_id}
         textValue={name}
-        className={`${ROW} ${rowMotion(moving.get(idOf(user_id)))}`}
+        className={`${ROW} ${rowMotion(moving.get(user_id))}`}
       >
         <Table.Cell className={CELL}>
           <span className="flex min-w-0 items-center gap-2.5">
@@ -112,7 +111,7 @@ export function Rows({ members, you, actionsOf, moving, added, addedRow, foot, .
               <span className="min-w-0 text-ink">
                 <ChangingText value={name} />
               </span>
-              {idOf(user_id) === idOf(you) ? <Chip className="shrink-0">{say.you}</Chip> : null}
+              {user_id === you ? <Chip className="shrink-0">{say.you}</Chip> : null}
             </span>
           </span>
         </Table.Cell>

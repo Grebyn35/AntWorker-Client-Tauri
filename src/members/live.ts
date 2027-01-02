@@ -44,7 +44,8 @@ function membersOf(workspace: string): LiveKind<Member, Asks> {
       };
       return (await send({ operation: MEMBERS, path, query })).body;
     },
-    idOf: ({ user_id }) => idOf(user_id),
+    held: (member) => ({ ...member, user_id: idOf(member.user_id) }),
+    idOf: ({ user_id }) => user_id,
     one: {
       read: async (id) => (await send({ operation: MEMBER, path: { ...path, user_id: id } })).body,
       goneAs: NO_MEMBER,

@@ -18,7 +18,7 @@ import {
 } from '../shell';
 import { useMaySend, useRolesBelow } from '../workspaces';
 import { useHeldInvitations } from './held';
-import { type Asks, INVITATION, named } from './live';
+import { type Asks, INVITATION } from './live';
 import { say } from './words';
 
 const CHANGE = 'PATCH /v1/workspaces/{workspace_id}/invitations/{invitation_id}';
@@ -69,18 +69,13 @@ function useChangesOfRows({ workspace, live, countAgain }: Does) {
     }
     toastFailure(title, failure);
   };
-  /** An answer that holds an invitation, as the area holds it. */
-  const answered = async (answer: Promise<{ readonly body: Invitation; readonly etag?: string }>) => {
-    const { body, ...version } = await answer;
-    return { ...version, body: named(body) };
-  };
   const giveRole = (invitation: Invitation, next: Role): void => {
     const path = pathOf(workspace, invitation);
     change(role(invitation.id), () =>
       changeRow(live, invitation.id, {
-        read: () => answered(send({ operation: INVITATION, path })),
+        read: () => send({ operation: INVITATION, path }),
         isAsShown: (now) => now.role === invitation.role,
-        change: (version) => answered(send({ operation: CHANGE, path, body: { role: next }, ...version })),
+        change: (version) => send({ operation: CHANGE, path, body: { role: next }, ...version }),
       }).catch((failure: SendFailure) => failed(say.couldntChangeRole, failure)),
     );
   };
@@ -89,7 +84,7 @@ function useChangesOfRows({ workspace, live, countAgain }: Does) {
       const at = live.sends();
       try {
         const { body } = await send({ operation: SEND_AGAIN, path: pathOf(workspace, invitation) });
-        live.answered(named(body), at);
+        live.answered(body, at);
         toastDone(say.sentAgain);
       } catch (failure) {
         live.failed(invitation.id, failure as SendFailure, at);
@@ -175,7 +170,6 @@ export function useActions(does: Does): {
     const others: RowAction[] = [];
     if (mayAct && maySend(SEND_AGAIN)) {
       others.push({
-        id: 'again',
         icon: 'Mail',
         words: say.sendAgain,
         takesAway: false,
@@ -184,7 +178,6 @@ export function useActions(does: Does): {
     }
     if (mayAct && mayCancel(invitation)) {
       others.push({
-        id: 'cancel',
         icon: 'Xmark',
         words: say.cancelInvitation,
         takesAway: true,

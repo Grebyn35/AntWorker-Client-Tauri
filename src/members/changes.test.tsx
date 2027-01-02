@@ -166,6 +166,20 @@ test('members_021_a_choice_of_another_role_reads_the_member_and_changes_that_ver
   expect(document.activeElement).toBe(roleButtonOf(MIA));
 });
 
+test('members_017_a_change_whose_answers_give_the_members_id_in_capitals_shows_in_their_one_row', async () => {
+  const shell = await managed([MIA, ADAM]);
+  const inCapitals = { user_id: MIA.user_id.toUpperCase() };
+  shell.replies(MEMBER, mia(7, { ...inCapitals, name: 'Mia Maier' }));
+  shell.replies(CHANGE, { kind: 'waits' });
+
+  await choosesIn(roleButtonOf(MIA), 'Admin');
+
+  await waitFor(() => expect(namesNow()).toEqual(['Mia Maier', 'Adam Admin']));
+  await act(async () => shell.answerWaiting(CHANGE, mia(8, { ...inCapitals, role: 'admin' })));
+  expect(namesNow()).toEqual(['Mia Member', 'Adam Admin']);
+  expect(rolesNow()).toEqual(['Admin', 'Admin']);
+});
+
 test('members_021_the_row_of_a_member_who_gets_another_role_than_the_filters_goes', async () => {
   const shell = await managed([MIA, ADAM], acmeAs('owner'), membersRead(MIA));
   reduceMotion();

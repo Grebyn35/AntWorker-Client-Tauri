@@ -121,7 +121,6 @@ function actionsOf(
   const actions: RowAction[] = [];
   if (visibility === 'public') {
     actions.push({
-      id: 'copy',
       icon: 'Link',
       words: say.copyPublicLink,
       takesAway: false,
@@ -129,7 +128,7 @@ function actionsOf(
     });
   }
   if (onDelete !== null) {
-    actions.push({ id: 'delete', icon: 'Trash', words: say.delete, takesAway: true, act: onDelete });
+    actions.push({ icon: 'Trash', words: say.delete, takesAway: true, act: onDelete });
   }
   return actions;
 }

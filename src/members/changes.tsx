@@ -20,7 +20,7 @@ import {
 } from '../shell';
 import { useUntilSessionEnds } from '../startup';
 import { useMaySend, useRolesBelow, useTransfer } from '../workspaces';
-import { type Asks, idOf, MEMBER, NO_MEMBER } from './live';
+import { type Asks, MEMBER, NO_MEMBER } from './live';
 import { say } from './words';
 
 const CHANGE = 'PATCH /v1/workspaces/{workspace_id}/members/{user_id}';
@@ -53,11 +53,11 @@ interface Does {
 /** What gives a member another role, and whether that is under way of one, also since before the page showed. */
 function useRoleChanges({ workspace, live, changes: { changing, change } }: Does) {
   /** The name of the change of the role of `member`, who may be a member of another workspace of the person's too. */
-  const nameOf = ({ user_id }: Member): string => `role ${idOf(workspace.id)} ${idOf(user_id)}`;
+  const nameOf = ({ user_id }: Member): string => `role ${workspace.id} ${user_id}`;
   const giveRole = (member: Member, role: Role): void => {
     const path = { workspace_id: workspace.id, user_id: member.user_id };
     change(nameOf(member), () =>
-      changeRow(live, idOf(member.user_id), {
+      changeRow(live, member.user_id, {
         read: () => send({ operation: MEMBER, path }),
         isAsShown: (now) => now.role === member.role,
         change: (version) => send({ operation: CHANGE, path, body: { role }, ...version }),
@@ -84,11 +84,11 @@ function useQuestions({ workspace, you, live }: Does): Readonly<Record<What, (me
     try {
       return await transfer(member, () => {
         for (const id of [member.user_id, you]) {
-          live.changed(idOf(id), false);
+          live.changed(id, false);
         }
       });
     } catch (failure) {
-      live.failed(idOf(member.user_id), failure as SendFailure, at);
+      live.failed(member.user_id, failure as SendFailure, at);
       throw failure;
     }
   };
@@ -103,7 +103,7 @@ function useQuestions({ workspace, you, live }: Does): Readonly<Record<What, (me
       }
     }
     return () => {
-      live.gone(idOf(user_id), at);
+      live.gone(user_id, at);
       // The toast names a member and the workspace, so it goes with the session (ARCH-13).
       untilSessionEnds(toastDone(say.removed(name), say.noLongerHave(workspace.name)));
     };
@@ -149,12 +149,11 @@ export function useActions(does: Does): {
   const [asked, setAsked] = useState<{ readonly what: What; readonly member: Member } | null>(null);
   const { isOpen, open, close } = useOpened(giveFocus);
   // The person's own row can show a role from before theirs changed, which then ranks below the one that they have.
-  const mayActOn = ({ user_id, role }: Member): boolean =>
-    idOf(user_id) !== idOf(you) && below.includes(role);
+  const mayActOn = ({ user_id, role }: Member): boolean => user_id !== you && below.includes(role);
   const may: Readonly<Record<What, boolean>> = { transfer: maySend(TRANSFER), removal: maySend(REMOVE) };
-  /** The member that the question is about, as their row shows them now, or as the person was asked, where it has gone. */
-  const member = asked === null ? null : (live.rowOf(idOf(asked.member.user_id)) ?? asked.member);
-  if (isOpen && asked !== null && member !== null && !(may[asked.what] && mayActOn(member))) {
+  /** `member`, as their row shows them now, or as the person was asked about them, where it has gone. */
+  const nowOf = (member: Member): Member => live.rowOf(member.user_id) ?? member;
+  if (isOpen && asked !== null && !(may[asked.what] && mayActOn(nowOf(asked.member)))) {
     // The question goes with the permission, or as the member ranks below the person no more, and doesn't come back with either.
     close();
   }
@@ -163,11 +162,10 @@ export function useActions(does: Does): {
     open(button);
   };
   const actionsOf = (member: Member): Actions => {
-    const offered = mayActOn(member) && moving.get(idOf(member.user_id)) !== 'out';
+    const offered = mayActOn(member) && moving.get(member.user_id) !== 'out';
     const others: RowAction[] = [];
     if (offered && may.transfer) {
       others.push({
-        id: 'owner',
         icon: 'UserBadgeCheck',
         words: say.makeOwner,
         takesAway: false,
@@ -176,7 +174,6 @@ export function useActions(does: Does): {
     }
     if (offered && may.removal) {
       others.push({
-        id: 'remove',
         icon: 'UserXmark',
         words: say.removeFromWorkspace,
         takesAway: true,
@@ -192,8 +189,8 @@ export function useActions(does: Does): {
     };
   };
   const dialog =
-    asked === null || member === null ? null : (
-      <Confirmation isOpen={isOpen} onClose={close} {...questions[asked.what](member)} />
+    asked === null ? null : (
+      <Confirmation isOpen={isOpen} onClose={close} {...questions[asked.what](nowOf(asked.member))} />
     );
   return { actionsOf, dialog };
 }

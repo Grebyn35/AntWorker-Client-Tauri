@@ -42,13 +42,12 @@ function invitationsOf(workspace: string): LiveKind<Invitation, Asks> {
         ...(search === '' ? {} : { search }),
         ...(cursor === null ? {} : { cursor }),
       };
-      const { body } = await send({ operation: INVITATIONS, path, query });
-      return { ...body, items: body.items.map(named) };
+      return (await send({ operation: INVITATIONS, path, query })).body;
     },
+    held: named,
     idOf: ({ id }) => id,
     one: {
-      read: async (id) =>
-        named((await send({ operation: INVITATION, path: { ...path, invitation_id: id } })).body),
+      read: async (id) => (await send({ operation: INVITATION, path: { ...path, invitation_id: id } })).body,
       goneAs: 'invitations.not_found',
       timeOf: ({ created_at }) => created_at,
     },

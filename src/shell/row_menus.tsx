@@ -19,8 +19,6 @@ export interface RowMenuFocus {
 interface MenuProps extends RowMenuFocus {
   /** The name of the menu's button, which says of which item it is. */
   readonly label: string;
-  /** Whether what the person chose in the menu is under way, which its button then shows. */
-  readonly isPending?: boolean;
   /** Whether the button takes no press, as while what they chose in the row's other menu is under way. */
   readonly isDisabled?: boolean;
 }
@@ -35,9 +33,8 @@ function useMenu({ giveFocus, focus }: RowMenuFocus) {
 
 /** One thing that the person may do with the item of a row. */
 export interface RowAction {
-  /** What tells it from the others of its menu. */
-  readonly id: string;
   readonly icon: IconName;
+  /** What the menu's row says, which no other of the menu does. */
   readonly words: string;
   /** Whether it takes something away, which has its row in red, after a line where others stand over it. */
   readonly takesAway: boolean;
@@ -49,6 +46,8 @@ export interface RowAction {
 interface RowMenuProps extends MenuProps {
   /** The words of the button's tooltip. */
   readonly tooltip: string;
+  /** Whether what the person chose in the menu is under way, which its button then shows. */
+  readonly isPending?: boolean;
   /** What the person may do, in the menu's order, of which the last alone may take something away. */
   readonly actions: readonly RowAction[];
 }
@@ -68,12 +67,11 @@ function ActionsMenu({
   ...menu
 }: RowMenuProps) {
   const { button, isOpen, onOpenChange } = useMenu(menu);
-  const rows = actions.map(({ id, icon, words, takesAway, act }, at) => {
+  const rows = actions.map(({ icon, words, takesAway, act }, at) => {
     const Shown = Icons[icon];
     const row = (
       <Dropdown.Item
-        key={id}
-        id={id}
+        key={words}
         textValue={words}
         {...(takesAway ? { variant: 'danger' } : {})}
         onAction={() => act(button.current)}
@@ -116,6 +114,8 @@ interface RowValueProps<Value extends string> extends MenuProps {
   readonly words: Readonly<Record<Value, string>>;
   /** Takes another value that the person chose. */
   readonly onChoose: (value: Value) => void;
+  /** Whether such a choice is under way, which the button then shows. */
+  readonly isPending: boolean;
 }
 
 /** A value of a row's item, by its words, which fade in as they change, on the button of a menu where the person may give the item another. */
@@ -134,7 +134,7 @@ function ValueMenu<Value extends string>({
   values,
   words,
   onChoose,
-  isPending = false,
+  isPending,
   isDisabled = false,
   ...menu
 }: RowValueProps<Value>) {

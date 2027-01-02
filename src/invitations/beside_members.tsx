@@ -10,7 +10,7 @@ import { useCapabilities, useFrames } from '../startup';
 import { useMaySend, useRolesBelow } from '../workspaces';
 import { PAGE, useCount } from './count';
 import { INVITE, InviteSomeone } from './invite';
-import { INVITATIONS, isOf, named } from './live';
+import { INVITATIONS, isOf } from './live';
 import { InvitationsTab, type ShownList } from './tab';
 import { say } from './words';
 
@@ -117,7 +117,7 @@ export function BesideMembers({ workspace, giveFocus, children }: BesideMembersP
     const shown = list.current;
     const at = shown?.sends() ?? 0;
     return (invitation: Parameters<ShownList['answered']>[0]): void => {
-      shown?.answered(named(invitation), at);
+      shown?.answered(invitation, at);
       countAgain();
     };
   };

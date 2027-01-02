@@ -30,7 +30,7 @@ import {
 import { useSession } from '../startup';
 import { useMaySend, useOpenWorkspace } from '../workspaces';
 import { useActions } from './changes';
-import { type Asks, MEMBERS, useMembers } from './live';
+import { type Asks, idOf, MEMBERS, useMembers } from './live';
 import { Bars, ROLE_WORDS, Rows } from './table';
 import { say } from './words';
 
@@ -391,7 +391,12 @@ export function useMembersPage(draws: DrawsBeside = Alone): Page | null {
     words: say.members,
     page: (
       <PicturesWithin key={id}>
-        <Members workspace={{ id, name }} you={session.session.user_id} draws={draws} changes={changes} />
+        <Members
+          workspace={{ id, name }}
+          you={idOf(session.session.user_id)}
+          draws={draws}
+          changes={changes}
+        />
       </PicturesWithin>
     ),
   };

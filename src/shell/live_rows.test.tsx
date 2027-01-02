@@ -26,6 +26,7 @@ const MEMBERS: LiveKind<Member, Asks> = {
     const query = { ...(search === '' ? {} : { search }), ...(cursor === null ? {} : { cursor }) };
     return (await send({ operation: LIST, path: { workspace_id: ACME.id }, query })).body;
   },
+  held: (member) => member,
   idOf: ({ user_id }) => user_id,
   one: {
     read: async (userId) =>
@@ -40,6 +41,7 @@ const MEMBERS: LiveKind<Member, Asks> = {
 const RECEIVED: LiveKind<ReceivedInvitation, Asks> = {
   readPage: async (_, cursor) =>
     (await send({ operation: WITH_NO_ONE, ...(cursor === null ? {} : { query: { cursor } }) })).body,
+  held: (invitation) => invitation,
   idOf: ({ id }) => id,
   one: null,
   fits: () => true,

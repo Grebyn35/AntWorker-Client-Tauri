@@ -22,7 +22,9 @@ interface ReadsOne<Item> {
 export interface LiveKind<Item, Asks extends ListAsks> {
   /** Reads a page of the list, as {@link useList} asks. */
   readonly readPage: ReadPage<Item, Asks>;
-  /** The ID of an item, in the form in which two texts of one ID are the same. */
+  /** An item that an answer gave, as the list holds it: with its ID in the form in which two texts of one ID are the same. */
+  readonly held: (item: Item) => Item;
+  /** The ID of an item that the list holds, in that form, in which the area names an item to the list too. */
   readonly idOf: (item: Item) => string;
   /** How one item is read, or `null` where the API has no operation that reads one: the list then reads its first page again for it. */
   readonly one: ReadsOne<Item> | null;
@@ -128,7 +130,8 @@ class LiveRows<Item, Asks extends ListAsks> {
     const at = this.sends();
     this.underWay += 1;
     try {
-      const page = await this.kind.readPage(asks, cursor);
+      const { items, next_cursor } = await this.kind.readPage(asks, cursor);
+      const page = { items: items.map(this.kind.held), next_cursor };
       const settle = (rows: readonly Item[]): readonly Item[] => {
         if (cursor !== null) {
           return this.settled(rows, page, asks, at);
@@ -214,11 +217,12 @@ class LiveRows<Item, Asks extends ListAsks> {
   };
 
   /**
-   * Takes `item`, what the API answered to a request that made it or changed it, which was sent as
+   * Takes `given`, what the API answered to a request that made it or changed it, which was sent as
    * {@link sends} gave the number `at`: its row shows it, or comes (SHELL-159). Where a search holds and no
    * row shows the item, has the list read its first page again instead.
    */
-  readonly answered = (item: Item, at: number): void => {
+  readonly answered = (given: Item, at: number): void => {
+    const item = this.kind.held(given);
     const id = this.kind.idOf(item);
     if (this.list !== null && this.list.now().asks.search !== '' && this.rowOf(id) === undefined) {
       this.list.follow();
@@ -337,7 +341,7 @@ class LiveRows<Item, Asks extends ListAsks> {
     this.reading.set(id, false);
     const at = this.sends();
     one.read(id).then(
-      (item) => this.readEnded(id, one, { item, at }, 0),
+      (item) => this.readEnded(id, one, { item: this.kind.held(item), at }, 0),
       (failure: SendFailure) => this.readEnded(id, one, null, refusedAs(failure, one.goneAs) ? at : 0),
     );
   }

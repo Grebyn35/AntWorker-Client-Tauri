@@ -25,9 +25,9 @@ const OWN: LiveKind<ReceivedInvitation, Asks> = {
       ...(search === '' ? {} : { search }),
       ...(cursor === null ? {} : { cursor }),
     };
-    const { body } = await send({ operation: RECEIVED, query });
-    return { ...body, items: body.items.map(named) };
+    return (await send({ operation: RECEIVED, query })).body;
   },
+  held: named,
   idOf: ({ id }) => id,
   one: null,
   fits: () => true,
