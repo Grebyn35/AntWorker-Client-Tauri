@@ -88,6 +88,7 @@ A window test draws the window's code on a stand-in for the shell, which answers
 | The page of the open workspace that an area gives, drawn on its own | `workspace_page.tsx` |
 | Sending frames to a page that shows a list in a table, and reading the table's rows and the names of its columns | `table.ts` |
 | Reading that still bars show, that one part stands under or beside another, or that a state in the middle of a test passes the accessibility check | `page.ts` |
+| Choosing from a menu of a row, and reading what one offers | `row_menus.ts` |
 | Time that passes | `clock.ts` |
 
 A test of the whole window picks the entries that it means among those of the sidebar's section, and doesn't say by a page's name which one stands first: a product has pages of its own beside them, as the copy of `just check-rename` has.

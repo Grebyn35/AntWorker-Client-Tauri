@@ -152,7 +152,7 @@ export function Rows({
             words={ROLE_WORDS}
             onChoose={actions.giveRole}
             isPending={actions.underWay === 'role'}
-            isDisabled={actions.underWay === 'sent'}
+            isDisabled={actions.underWay === 'other'}
             {...menu}
           />
         </Table.Cell>
@@ -167,7 +167,7 @@ export function Rows({
             label={say.actionsFor(email)}
             tooltip={say.actions}
             actions={actions.others}
-            isPending={actions.underWay === 'sent'}
+            isPending={actions.underWay === 'other'}
             isDisabled={actions.underWay === 'role'}
             {...menu}
           />

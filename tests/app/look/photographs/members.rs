@@ -1,5 +1,5 @@
-//! The screens of `members`: the page, as each role reads it, the two menus of a row, and the questions that
-//! the second asks.
+//! The screens of `members`: the page, as each role reads it, the two menus of a row, the questions that the
+//! second asks, and the toast of a removal.
 
 use app_support::{App, SignIn, framed_offering, member, members_shown, offering, page, workspace};
 use serde_json::{Value, json};

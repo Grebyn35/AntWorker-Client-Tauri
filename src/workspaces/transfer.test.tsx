@@ -39,7 +39,7 @@ import {
 import type { Reply, StandInShell } from '../../tests/window/shell';
 import { NOTHING_CHANGED, refusal } from '../../tests/window/sign_in';
 import { opened } from '../../tests/window/start';
-import { workspaceTransferred } from '../../tests/window/window_frame_reads';
+import { workspaceTransferred, workspaceUpdated } from '../../tests/window/window_frame_reads';
 import { ACME, MEMBERS, MIA, membersPage, membersRead, SIDE_PROJECT } from '../../tests/window/workspaces';
 
 const TITLE = 'Transfer ownership of Acme';
@@ -347,6 +347,20 @@ test('workspaces_044_the_button_works_while_confirm_its_you_asks_for_the_proof',
 
   const over = screen.getByRole('dialog', { name: TITLE, hidden: true });
   expectWorking(within(over).getByRole('button', { name: 'Transfer ownership', hidden: true }), true);
+});
+
+test('workspaces_028_the_button_that_opens_the_dialog_works_while_a_transfer_whose_dialog_went_is_under_way', async () => {
+  const shell = await transfers({ kind: 'waits' });
+  shell.replies(BY_ID, versionOf(2, 'admin'), versionOf(3));
+  await act(() => shell.frame(workspaceUpdated(ACME.id)));
+  await isGone(TITLE);
+
+  await act(() => shell.frame(workspaceUpdated(ACME.id)));
+
+  await waitFor(() => expectWorking(button('Transfer ownership'), true));
+  await act(async () => shell.answerWaiting(TRANSFER, INTERNAL_ERROR));
+  expectWorking(button('Transfer ownership'), false);
+  expect(toastOf(FAILED)).toBeDefined();
 });
 
 test('workspaces_045_any_other_failure_stands_above_the_buttons_and_the_dialog_stays', async () => {

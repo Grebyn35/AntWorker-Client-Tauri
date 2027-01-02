@@ -1,6 +1,7 @@
-// The section of the page Settings in which its owner hands the workspace to another member, and the dialog
-// in which they choose who (`App-09-Settings.dc.html`, `App-15-Transfer-ownership.dc.html`,
-// `POST /v1/workspaces/{workspace_id}/transfer`, WORKSPACES-041 to WORKSPACES-045).
+// The section of the page Settings in which its owner hands the workspace to another member, the dialog in
+// which they choose who, and what hands it over, for the page Members too (`App-09-Settings.dc.html`,
+// `App-15-Transfer-ownership.dc.html`, `POST /v1/workspaces/{workspace_id}/transfer`, WORKSPACES-041 to
+// WORKSPACES-045).
 
 import { type ReactNode, useRef, useState } from 'react';
 import { Button, EmptyState, ListBox, Modal, SearchField, Skeleton, useOpening } from '../components';
@@ -38,14 +39,22 @@ import { say } from './words';
 /** The words of each role. */
 const ROLES = { owner: say.owner, admin: say.admin, member: say.member } as const;
 
+/** The name of the transfer of the workspace `id`, which is under way until it has ended, also once its dialog has gone with the section. */
+const handingOver = (id: string): string => `transfer ${id}`;
+
 /** The section, whose button opens the dialog that hands `workspace` over. */
 export function Ownership({ workspace, giveFocus }: EndingProps) {
   const { isOpen, open, close } = useOpened(giveFocus);
+  const { changes } = useOpenWorkspace();
   return (
     <Section title={say.ownership}>
       <SectionLine>{say.youOwnIt}</SectionLine>
       <div className="flex">
-        <Button variant="secondary" onPress={({ target }) => open(target)}>
+        <Button
+          variant="secondary"
+          isPending={changes.changing.has(handingOver(workspace.id))}
+          onPress={({ target }) => open(target)}
+        >
           {say.transferOwnership}
         </Button>
       </div>
@@ -112,6 +121,7 @@ function Choice({
   requests,
 }: Omit<TransferOwnershipProps, 'isOpen'> & { readonly requests: ReturnType<typeof useRequests> }) {
   const transfer = useTransfer(workspace);
+  const { changes } = useOpenWorkspace();
   const list = useMembersToChoose(workspace.id, ({ role }) => role === 'owner');
   const [words, setWords] = useState('');
   const [chosenId, setChosenId] = useState<string | null>(null);
@@ -125,11 +135,12 @@ function Choice({
   const transfersTo = (to: Member): void =>
     requests.sends({
       title: say.couldntTransfer,
-      send: async () => {
-        const says = await transfer(to);
-        onClose();
-        says();
-      },
+      send: () =>
+        changes.during(handingOver(workspace.id), async () => {
+          const says = await transfer(to);
+          onClose();
+          says();
+        }),
       shows: (failure) => {
         if (refusedAs(failure, 'workspaces.member_not_found')) {
           list.follow();

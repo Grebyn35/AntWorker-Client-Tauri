@@ -1,8 +1,7 @@
 // What the window tests of `invitations` share (TEST-07): the operations, the invitations of Acme and those of
 // the person's own with their answers of 200 and their frames, the page Members drawn with the tab Invitations,
 // by `workspace_page.tsx`, the bell drawn beside the name of the open workspace, No workspace drawn beside the bell,
-// and how a test opens the tab, a menu of a row, the dialog that
-// invites someone and the bell's popover.
+// the buttons of a row's menus, and how a test opens the tab, the dialog that invites someone and the bell's popover.
 
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';

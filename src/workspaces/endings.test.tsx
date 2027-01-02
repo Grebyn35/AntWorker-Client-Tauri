@@ -22,6 +22,7 @@ import { toastOf } from '../../tests/window/page';
 import { PROVE, PROVED, proveWith } from '../../tests/window/proof';
 import {
   answersEnded,
+  BY_ID,
   button,
   control,
   DELETE,
@@ -38,7 +39,10 @@ import {
   presses,
   section,
   settingsShown,
+  versionOf,
 } from '../../tests/window/settings';
+import { closesTheToasts } from '../../tests/window/toasts';
+import { workspaceUpdated } from '../../tests/window/window_frame_reads';
 import { kept, LIST, LIST_READ } from '../../tests/window/workspace_again';
 import {
   ACME,
@@ -112,6 +116,28 @@ test('workspaces_038_the_section_says_what_goes_and_nothing_is_asked_once_the_pe
   await act(async () => shell.answerWaiting(MEMBERS, membersRead(OLIVIA)));
 
   await expectNoToast();
+});
+
+test('workspaces_028_the_button_of_a_section_that_went_and_came_back_works_until_its_request_has_ended', async () => {
+  for (const [ending, without] of [
+    [LEAVING, 'owner'],
+    [DELETION, 'admin'],
+  ] as const) {
+    const shell = await asked(ending);
+    await confirms(shell, ending, { kind: 'waits' });
+    await act(() => shell.frame(workspaceUpdated(ACME.id)));
+    await act(async () => shell.answerWaiting(BY_ID, versionOf(2, without)));
+    await waitFor(() => expect(screen.queryByRole('button', { name: ending.name })).toBeNull());
+
+    await act(() => shell.frame(workspaceUpdated(ACME.id)));
+    await act(async () => shell.answerWaiting(BY_ID, versionOf(3, ending.role)));
+
+    expectWorking(await screen.findByRole('button', { name: ending.name }), true);
+    await act(async () => shell.answerWaiting(ending.operation, INTERNAL_ERROR));
+    expectWorking(button(ending.name), false);
+    await closesTheToasts();
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('workspaces_039_the_next_workspace_opens_with_one_toast_that_says_what_was_done_and_the_focus_on_its_control', async () => {

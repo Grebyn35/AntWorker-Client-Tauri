@@ -32,8 +32,8 @@ export interface Actions {
   readonly giveRole: (role: Role) => void;
   /** What else they may do with it, in the order of its menu: send it again, and cancel it, which asks first. */
   readonly others: readonly RowAction[];
-  /** What was asked of it and is under way: a change of its role, or that it is sent again. */
-  readonly underWay: 'role' | 'sent' | null;
+  /** What was asked of it and is under way: a change of its role, or what its other menu asked. */
+  readonly underWay: 'role' | 'other' | null;
 }
 
 /** An invitation that the person was asked whether to cancel, and whether they still are. */
@@ -58,8 +58,9 @@ const pathOf = (workspace: string, { id }: Invitation) => ({ workspace_id: works
 /** The names under which what was asked of the invitation `id` is under way. */
 const role = (id: string): string => `role ${id}`;
 const sent = (id: string): string => `sent ${id}`;
+const cancellation = (id: string): string => `cancellation ${id}`;
 
-/** What gives an invitation another role, and what sends it again, with what of them is under way, also since before the tab showed. */
+/** What gives an invitation another role, and what sends it again, with what is under way of an invitation, also since before the tab showed. */
 function useChangesOfRows({ workspace, live, countAgain }: Does) {
   const { changing, change } = useHeldInvitations().changes;
   /** Says that what the person asked of an invitation failed, as `title` names it, and counts again where the invitation has gone (UI-06). */
@@ -92,7 +93,11 @@ function useChangesOfRows({ workspace, live, countAgain }: Does) {
       }
     });
   const underWayOf = ({ id }: Invitation): Actions['underWay'] =>
-    changing.has(role(id)) ? 'role' : changing.has(sent(id)) ? 'sent' : null;
+    changing.has(role(id))
+      ? 'role'
+      : changing.has(sent(id)) || changing.has(cancellation(id))
+        ? 'other'
+        : null;
   return { giveRole, sendAgain, underWayOf };
 }
 
@@ -101,9 +106,10 @@ function useCancelling(
   { workspace, live, countAgain, giveFocus }: Does,
   mayCancel: (invitation: Invitation) => boolean,
 ) {
+  const { during } = useHeldInvitations().changes;
   const [asked, setAsked] = useState<Asked | null>(null);
-  /** `invitation`, as its row shows it now, or as it was as the person was asked, where its row has gone. */
-  const nowOf = (invitation: Invitation): Invitation => live.rowOf(invitation.id) ?? invitation;
+  /** `invitation` as the list knows it now, also where no row shows it, or as the person was asked about it, where it doesn't. */
+  const nowOf = (invitation: Invitation): Invitation => live.known(invitation.id) ?? invitation;
   // The invitations, by their ID, that the person cancelled, whose rows go: none comes back.
   const [cancelled, setCancelled] = useState<ReadonlySet<string>>(new Set());
   const opener = useRef<Element>(null);
@@ -141,7 +147,8 @@ function useCancelling(
         line={say.stopsWorking}
         confirm={say.cancelInvitation}
         keep={say.keepInvitation}
-        act={() => cancels(asked.invitation)}
+        // Under way until it has ended, also once the confirmation has gone.
+        act={() => during(cancellation(asked.invitation.id), () => cancels(asked.invitation))}
         failedTitle={say.couldntCancel}
       />
     );

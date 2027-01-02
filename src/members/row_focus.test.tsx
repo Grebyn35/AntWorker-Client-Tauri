@@ -71,6 +71,25 @@ test('members_020_an_open_menu_that_goes_gives_the_search_field_the_focus_with_i
   }
 });
 
+test('members_020_the_row_of_an_open_menu_that_stays_keeps_the_focus_as_the_other_goes', async () => {
+  const shell = await managed([MIA, ADAM]);
+  await userEvent.click(field());
+  await tabTo(actionsButtonOf(MIA) as HTMLElement);
+  await userEvent.keyboard('{Enter}');
+  await screen.findByRole('menu');
+  await userEvent.keyboard('{ArrowDown}');
+  const removal = screen.getByRole('menuitem', { name: 'Remove from workspace' });
+  expect(document.activeElement).toBe(removal);
+  shell.replies(BY_ID, workspaceRead(acmeAs('admin')));
+
+  await sends(shell, workspaceUpdated(ACME.id));
+
+  expect(screen.getAllByRole('menuitem')).toEqual([removal]);
+  expect(document.activeElement).toBe(removal);
+  await userEvent.keyboard('{Enter}');
+  expect(await screen.findByRole('alertdialog', { name: 'Remove Mia Member from Acme?' })).toBeDefined();
+});
+
 test('members_020_the_focus_of_a_menus_button_goes_to_the_search_field_as_its_row_goes_and_stays_there', async () => {
   for (const button of [roleButtonOf, actionsButtonOf]) {
     for (const first of [[MIA, ADAM], [ADAM]]) {

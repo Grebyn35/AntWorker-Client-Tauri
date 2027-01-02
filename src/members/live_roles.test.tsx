@@ -5,11 +5,13 @@ import { expect, test } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
 import {
   ADAM,
+  acmeAs,
   choose,
   field,
   MEMBER,
   MEMBERS,
   MIA,
+  managed,
   memberRead,
   membersOf,
   membersOfThree,
@@ -20,6 +22,7 @@ import {
   namesShown,
   OLIVIA,
   readOf,
+  roleButtonOf,
   roleChanged,
   rowOf,
   rowsShown,
@@ -30,6 +33,9 @@ import {
   ZOE,
 } from '../../tests/window/members';
 import { reduceMotion } from '../../tests/window/system';
+import { workspaceRead, workspaceUpdated } from '../../tests/window/window_frame_reads';
+import { BY_ID } from '../../tests/window/workspace_again';
+import { ACME } from '../../tests/window/workspaces';
 import type { Member } from '../contract';
 
 test('members_012_a_row_shows_the_role_that_a_frame_gives_at_once_with_no_read', async () => {
@@ -64,6 +70,29 @@ test('members_012_a_transfer_shows_the_new_owner_and_the_one_before_as_an_admin'
 
   expect((await rowsShown(3)).map(([, , role]) => role)).toEqual(['Member', 'Owner', 'Admin']);
   expect(shell.requestsOf(MEMBER)).toEqual([]);
+});
+
+test('members_012_a_role_fades_in_also_where_its_menu_goes_as_it_changes_and_not_where_the_menu_comes_or_goes_alone', async () => {
+  const shell = await managed([MIA, ADAM]);
+  const fades = (member: Member, role: string): boolean =>
+    within(rowOf(member) as HTMLElement)
+      .getByText(role)
+      .classList.contains('motion-fade-in');
+
+  await sends(shell, roleChanged(MIA, 'admin'));
+
+  expect([roleButtonOf(MIA) === null, fades(MIA, 'Admin')]).toEqual([false, true]);
+  for (const role of ['admin', 'owner'] as const) {
+    shell.replies(BY_ID, workspaceRead(acmeAs(role)));
+    await sends(shell, workspaceUpdated(ACME.id));
+    expect([roleButtonOf(MIA) === null, fades(MIA, 'Admin')]).toEqual([role === 'admin', false]);
+  }
+  await sends(shell, transferredTo(ADAM, OLIVIA));
+  expect([roleButtonOf(ADAM) === null, fades(ADAM, 'Owner'), fades(MIA, 'Admin')]).toEqual([
+    true,
+    true,
+    false,
+  ]);
 });
 
 test('members_012_where_the_filter_chose_a_role_the_row_of_a_member_who_holds_it_no_more_goes', async () => {

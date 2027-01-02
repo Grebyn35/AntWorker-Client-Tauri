@@ -60,7 +60,9 @@ test('invitations_004_the_tab_shows_a_row_of_each_invitation_in_the_answers_orde
       ['invitee@example.com', 'Admin', 'Olivia Owner', 'in 2 days'],
     ]),
   );
-  expect(columnsOf(screen.getByRole('grid', { name: 'Invitations' }))).toEqual(COLUMNS);
+  const table = screen.getByRole('grid', { name: 'Invitations' });
+  expect(columnsOf(table)).toEqual(COLUMNS);
+  expect(within(table).getByText('Actions').className).toBe('sr-only');
   expect(shell.requestsOf(INVITATIONS)).toEqual([pageAsked(), pageAsked()]);
 });
 

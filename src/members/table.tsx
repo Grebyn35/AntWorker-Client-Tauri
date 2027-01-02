@@ -95,7 +95,7 @@ interface RowsProps extends RowMenuFocus {
 export function Rows({ members, you, actionsOf, moving, added, addedRow, foot, ...menu }: RowsProps) {
   const row = (member: Member) => {
     const { user_id, name, email, role, joined_at, avatar_url } = member;
-    const { roles, giveRole, others, isChanging } = actionsOf(member);
+    const { roles, giveRole, others, underWay } = actionsOf(member);
     return (
       <Table.Row
         key={user_id}
@@ -127,7 +127,8 @@ export function Rows({ members, you, actionsOf, moving, added, addedRow, foot, .
             values={roles}
             words={ROLE_WORDS}
             onChoose={giveRole}
-            isPending={isChanging}
+            isPending={underWay === 'role'}
+            isDisabled={underWay === 'other'}
             {...menu}
           />
         </Table.Cell>
@@ -139,7 +140,8 @@ export function Rows({ members, you, actionsOf, moving, added, addedRow, foot, .
             label={say.actionsFor(name)}
             tooltip={say.actions}
             actions={others}
-            isDisabled={isChanging}
+            isPending={underWay === 'other'}
+            isDisabled={underWay === 'role'}
             {...menu}
           />
         </Table.Cell>

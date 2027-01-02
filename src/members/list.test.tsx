@@ -63,6 +63,7 @@ test('members_002_the_page_shows_its_title_over_a_row_of_each_member_in_the_answ
   ]);
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Members');
   expect(columnsOf(table())).toEqual(COLUMNS);
+  expect(within(table()).getByText('Actions').className).toBe('sr-only');
   expect(shell.requestsOf(MEMBERS)).toEqual([membersAsked()]);
 });
 

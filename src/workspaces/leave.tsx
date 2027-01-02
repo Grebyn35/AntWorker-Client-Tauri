@@ -17,7 +17,9 @@ export interface EndingProps {
 
 /** The section, whose button asks before the person leaves `workspace`. */
 export function Leave({ workspace: { id, name }, giveFocus }: EndingProps) {
-  const { ends } = useOpenWorkspace();
+  const { ends, changes } = useOpenWorkspace();
+  /** The name of what is under way until it has ended, also once the section has gone and come back. */
+  const ending = `leave ${id}`;
   const untilSessionEnds = useUntilSessionEnds();
   const { isOpen, open, close } = useOpened(giveFocus);
   const leave = async (): Promise<() => void> => {
@@ -31,7 +33,11 @@ export function Leave({ workspace: { id, name }, giveFocus }: EndingProps) {
     <Section title={say.leaveWorkspace}>
       <SectionLine>{say.whatLeavingEnds}</SectionLine>
       <div className="flex">
-        <Button variant="secondary" onPress={({ target }) => open(target)}>
+        <Button
+          variant="secondary"
+          isPending={changes.changing.has(ending)}
+          onPress={({ target }) => open(target)}
+        >
           {say.leaveWorkspace}
         </Button>
       </div>
@@ -43,7 +49,7 @@ export function Leave({ workspace: { id, name }, giveFocus }: EndingProps) {
         title={say.leaveThis(name)}
         line={say.accessEnds}
         confirm={say.leaveWorkspace}
-        act={leave}
+        act={() => changes.during(ending, leave)}
         failedTitle={say.couldntLeave(name)}
         // A toast stays past the session, so it names no workspace (ARCH-13).
         goneTitle={say.couldntLeaveIt}

@@ -7,12 +7,20 @@ import { moveClock } from '../../tests/window/clock';
 import { expectDisabled, expectWaiting, expectWorking, waitLine } from '../../tests/window/controls';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
+  asks,
+  buttonIn,
+  confirms,
+  HANDS_OVER,
+  isGone,
+  question,
+  REMOVAL,
+} from '../../tests/window/member_questions';
+import {
   ADAM,
   acmeAs,
   actionsButtonOf,
   askedOf,
   choose,
-  choosesIn,
   ENDED,
   field,
   MEMBER,
@@ -29,7 +37,6 @@ import {
   REMOVE,
   readOf,
   roleButtonOf,
-  roleChanged,
   rolesNow,
   rowOf,
   searchFor,
@@ -41,7 +48,6 @@ import {
 import { toastOf } from '../../tests/window/page';
 import { doneWhileTheProofFades, provesOn } from '../../tests/window/proof';
 import { expectToGoWithTheSession } from '../../tests/window/settings';
-import type { Reply, StandInShell } from '../../tests/window/shell';
 import { NOTHING_CHANGED, refusal } from '../../tests/window/sign_in';
 import { opened } from '../../tests/window/start';
 import { reduceMotion } from '../../tests/window/system';
@@ -49,41 +55,6 @@ import { closesTheToasts } from '../../tests/window/toasts';
 import { workspaceRead, workspaceUpdated } from '../../tests/window/window_frame_reads';
 import { BY_ID } from '../../tests/window/workspace_again';
 import { ACME } from '../../tests/window/workspaces';
-import type { Member } from '../contract';
-
-const REMOVAL = 'Remove Mia Member from Acme?';
-const HANDS_OVER = 'Make Adam Admin the owner of Acme?';
-
-/** The question named `title`, which is open. */
-const question = (title: string): HTMLElement => screen.getByRole('alertdialog', { name: title });
-
-/** The button `name` of the question named `title`. */
-const buttonIn = (title: string, name: string): HTMLElement =>
-  within(question(title)).getByRole('button', { name });
-
-/** Has a person choose `Remove from workspace` of Mia, or `Make owner` of Adam, and waits for its question. */
-async function asks(title: typeof REMOVAL | typeof HANDS_OVER): Promise<void> {
-  await (title === REMOVAL
-    ? choosesIn(actionsButtonOf(MIA), 'Remove from workspace')
-    : choosesIn(actionsButtonOf(ADAM), 'Make owner'));
-  await screen.findByRole('alertdialog', { name: title });
-}
-
-/** Draws Mia, Adam and Olivia, and has a person confirm the question named `title`, whose request is answered with `replies`, in turn. */
-async function confirms(
-  title: typeof REMOVAL | typeof HANDS_OVER,
-  ...replies: Reply[]
-): Promise<StandInShell> {
-  const shell = await managed([MIA, ADAM, OLIVIA]);
-  shell.replies(title === REMOVAL ? REMOVE : TRANSFER, ...replies);
-  await asks(title);
-  await userEvent.click(buttonIn(title, title === REMOVAL ? 'Remove' : 'Transfer ownership'));
-  return shell;
-}
-
-/** Waits until no question is open. */
-const isGone = (title: string): Promise<void> =>
-  waitFor(() => expect(screen.queryByRole('alertdialog', { name: title })).toBeNull());
 
 test('members_024_remove_from_workspace_asks_first_and_cancel_removes_nobody', async () => {
   const shell = await managed([MIA, ADAM]);
@@ -370,6 +341,20 @@ test('members_025_any_other_failure_stands_in_the_question', async () => {
   }
 });
 
+test('shell_155_one_who_joins_again_before_a_transfer_to_them_is_refused_keeps_their_new_row', async () => {
+  const shell = await confirms(HANDS_OVER, { kind: 'waits' });
+  reduceMotion();
+  shell.replies(MEMBER, memberRead(ADAM, { joined_at: ZOE.joined_at }));
+  await sends(shell, memberFrame('member.left', ADAM), memberFrame('member.joined', ADAM));
+
+  await act(async () => shell.answerWaiting(TRANSFER, NO_SUCH));
+
+  await within(question(HANDS_OVER)).findByRole('alert');
+  await userEvent.click(buttonIn(HANDS_OVER, 'Cancel'));
+  await isGone(HANDS_OVER);
+  expect(namesNow()).toEqual(['Adam Admin', 'Mia Member', 'Olivia OwnerYou']);
+});
+
 test('members_025_a_member_who_is_no_more_cant_own_it_and_their_row_goes_too', async () => {
   const shell = await managed([MIA, ADAM]);
   reduceMotion();
@@ -385,79 +370,4 @@ test('members_025_a_member_who_is_no_more_cant_own_it_and_their_row_goes_too', a
   await isGone(HANDS_OVER);
   await waitFor(() => expect(document.activeElement).toBe(field()));
   expect(namesNow()).toEqual(['Mia Member']);
-});
-
-test('members_026_a_question_goes_with_its_permission_and_doesnt_come_back_with_it', async () => {
-  for (const [title, permission] of [
-    [REMOVAL, 'members.remove'],
-    [HANDS_OVER, 'workspace.transfer'],
-  ] as const) {
-    const shell = await managed([MIA, ADAM]);
-    await asks(title);
-    shell.replies(BY_ID, workspaceRead(acmeAs('owner', permission)), workspaceRead(acmeAs('owner')));
-
-    await sends(shell, workspaceUpdated(ACME.id));
-    await isGone(title);
-    await sends(shell, workspaceUpdated(ACME.id));
-    await settled();
-
-    expect(screen.queryByRole('alertdialog')).toBeNull();
-    expect(actionsButtonOf(title === REMOVAL ? MIA : ADAM)).not.toBeNull();
-    undrawAndRemoveStandInShell();
-  }
-});
-
-test('members_026_a_question_stays_where_another_permission_goes', async () => {
-  for (const [title, permission] of [
-    [REMOVAL, 'workspace.transfer'],
-    [HANDS_OVER, 'members.remove'],
-  ] as const) {
-    const shell = await managed([MIA, ADAM]);
-    await asks(title);
-    shell.replies(BY_ID, workspaceRead(acmeAs('owner', permission)));
-
-    await sends(shell, workspaceUpdated(ACME.id));
-    await settled();
-
-    expect(question(title)).toBeDefined();
-    undrawAndRemoveStandInShell();
-  }
-});
-
-test('members_026_a_question_goes_where_the_member_ranks_below_the_person_no_more', async () => {
-  const shell = await managed([MIA, ADAM], acmeAs('admin'));
-  await asks(REMOVAL);
-
-  await sends(shell, roleChanged(MIA, 'admin'));
-
-  await isGone(REMOVAL);
-  expect(actionsButtonOf(MIA)).toBeNull();
-  await waitFor(() => expect(document.activeElement).toBe(field()));
-});
-
-test('members_026_a_question_stays_where_the_members_row_goes_and_is_answered_as_the_person_asked', async () => {
-  const shell = await managed([MIA, ADAM]);
-  reduceMotion();
-  await asks(REMOVAL);
-  await sends(shell, memberFrame('member.left', MIA));
-  expect(screen.queryByText('member@example.com')).toBeNull();
-  shell.replies(REMOVE, NO_SUCH);
-
-  await userEvent.click(buttonIn(REMOVAL, 'Remove'));
-
-  await waitFor(() => expect(toastOf('Mia Member removed')).toBeDefined());
-  expect(namesNow()).toEqual(['Adam Admin']);
-  await waitFor(() => expect(document.activeElement).toBe(field()));
-});
-
-test('members_026_a_question_names_the_member_as_their_row_does_now', async () => {
-  const shell = await managed([MIA, ADAM]);
-  await asks(REMOVAL);
-  const renamed: Partial<Member> = { name: 'Mia Maier' };
-  shell.replies(MEMBER, memberRead(MIA, renamed));
-
-  await sends(shell, memberFrame('member.updated', MIA));
-
-  expect(await screen.findByRole('alertdialog', { name: 'Remove Mia Maier from Acme?' })).toBeDefined();
-  expect(shell.requestsOf(MEMBERS)).toHaveLength(1);
 });

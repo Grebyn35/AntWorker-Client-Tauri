@@ -2,7 +2,7 @@
 // gives its list here: what the pages, the reads of one item, the answers to a change and the frames say of
 // each item, of which the newest holds (ARCH-13, SHELL-154 to SHELL-159, ADR-0061, ADR-0081).
 
-import { useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useReducer, useState } from 'react';
 import type { SendFailure } from './bridge';
 import { type List, type ListAsks, type ListPage, type ReadPage, useList } from './list';
 import { refusedAs } from './refusals';
@@ -59,8 +59,8 @@ interface Held<Item> {
   readonly told: readonly Told<Item>[];
   /** What the last read of it, or the last answer to a change of it, gave. */
   readonly read: Answered<Item> | null;
-  /** The number of the last page that held it, which its row is of where no answer of its own is newer, or 0. */
-  readonly page: number;
+  /** What the last page that held it gave, which its row is of where no answer of its own is newer, or `null`. */
+  readonly page: Answered<Item> | null;
 }
 
 /**
@@ -109,6 +109,8 @@ class LiveRows<Item, Asks extends ListAsks> {
   constructor(
     private readonly kind: LiveKind<Item, Asks>,
     draw: (moving: Moving) => void,
+    /** Has the list drawn again as something is said of an item, also where no row changes, so that what is drawn by {@link known} follows. */
+    private readonly said: () => void,
   ) {
     this.moves = new RowMoves(draw);
   }
@@ -237,6 +239,15 @@ class LiveRows<Item, Asks extends ListAsks> {
     return shown?.kind === 'rows' ? shown.rows[this.placeOf(shown.rows, id)] : undefined;
   };
 
+  /**
+   * The item `id` by what was said last of it, whether a row shows it or not, also where it is gone since, as what
+   * the person is asked of it reads it, or `undefined` where neither a page nor an answer of its own gave it.
+   */
+  readonly known = (id: string): Item | undefined => {
+    const held = this.heldOf(id);
+    return latest({ ...held, gone: 0 }, held.page)?.item;
+  };
+
   /** The row of the item `id`, as {@link rowOf} gives it, but none where it is going. */
   readonly staying = (id: string): Item | undefined => (this.moves.isGoing(id) ? undefined : this.rowOf(id));
 
@@ -245,7 +256,7 @@ class LiveRows<Item, Asks extends ListAsks> {
 
   /** What is held of the item `id`, of which nothing may have been said yet. */
   private heldOf(id: string): Held<Item> {
-    return this.held.get(id) ?? { gone: 0, told: [], read: null, page: 0 };
+    return this.held.get(id) ?? { gone: 0, told: [], read: null, page: null };
   }
 
   /** The place in `rows` of the row of the item `id`, or -1 where they show none. */
@@ -293,8 +304,9 @@ class LiveRows<Item, Asks extends ListAsks> {
     for (const given of items) {
       const id = this.kind.idOf(given);
       const held = this.heldOf(id);
-      this.held.set(id, { ...held, page: at });
-      const item = latest(held, { item: given, at })?.item;
+      const page = { item: given, at };
+      this.held.set(id, { ...held, page });
+      const item = latest(held, page)?.item;
       if (item !== undefined && this.kind.fits(asks, item)) {
         this.moves[this.awaited.has(id) ? 'comes' : 'stays'](id);
         // It stands where this page has it (SHELL-093), or, where a newer answer gives it another time, where that has it.
@@ -328,7 +340,7 @@ class LiveRows<Item, Asks extends ListAsks> {
       asks.search === '' &&
       this.kind.fits(asks, item) &&
       page !== undefined &&
-      Math.max(page.at, held.page) < at
+      Math.max(page.at, held.page?.at ?? 0) < at
     );
   }
 
@@ -377,8 +389,12 @@ class LiveRows<Item, Asks extends ListAsks> {
     const held = { ...this.heldOf(id), ...said };
     this.held.set(id, held);
     const { list } = this;
-    const shown = list?.now().shown;
-    if (list === null || shown?.kind !== 'rows') {
+    if (list === null) {
+      return;
+    }
+    this.said();
+    const { shown } = list.now();
+    if (shown.kind !== 'rows') {
       return;
     }
     const { asks } = shown;
@@ -391,7 +407,7 @@ class LiveRows<Item, Asks extends ListAsks> {
       }
       return;
     }
-    const item = latest(held, { item: row, at: held.page })?.item;
+    const item = latest(held, held.page)?.item;
     if (item !== undefined && this.kind.fits(asks, item)) {
       this.moves.stays(id);
       list.change(({ rows }) => this.withItem(rows, item));
@@ -421,7 +437,8 @@ export function useLiveList<Item, Asks extends ListAsks>(
   asks: Asks,
 ): LiveList<Item, Asks> {
   const [moving, draw] = useState<Moving>(new Map());
-  const [live] = useState(() => new LiveRows(kind, draw));
+  const [, drawAgain] = useReducer((times: number) => times + 1, 0);
+  const [live] = useState(() => new LiveRows(kind, draw, drawAgain));
   const list = useList(live.readPage, asks, kind.idOf);
   const { change, follow, now } = list;
   // Attached in the commit that draws the list, as the frames that change it are asked for.

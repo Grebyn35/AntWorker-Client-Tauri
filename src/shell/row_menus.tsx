@@ -2,10 +2,10 @@
 // has them built: the one of what the person may do with the row's item, on a button of three dots, and the one
 // by which they give the item another value of a few, on a button of that value's words.
 
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { buttonVariants, Dropdown, type IconName, Icons, Label, Spinner, Tooltip } from '../components';
 import { type LostFocus, useGivesFocusOn, useLosesFocus } from './focus';
-import { ChangingText } from './list_parts';
+import { useChangingText } from './list_parts';
 
 /** What a menu of a row takes of the list that draws it. */
 export interface RowMenuFocus {
@@ -67,7 +67,8 @@ function ActionsMenu({
   ...menu
 }: RowMenuProps) {
   const { button, isOpen, onOpenChange } = useMenu(menu);
-  const rows = actions.map(({ icon, words, takesAway, act }, at) => {
+  // In one list, so that the last row, which may hold the focus, stays as it is where its line goes with the others.
+  const rows = actions.flatMap(({ icon, words, takesAway, act }, at) => {
     const Shown = Icons[icon];
     const row = (
       <Dropdown.Item
@@ -80,7 +81,7 @@ function ActionsMenu({
         <Label>{words}</Label>
       </Dropdown.Item>
     );
-    return takesAway && at > 0 ? [<Dropdown.Separator key="line" />, row] : row;
+    return takesAway && at > 0 ? [<Dropdown.Separator key="line" />, row] : [row];
   });
   return (
     <Dropdown isOpen={isOpen} onOpenChange={onOpenChange}>
@@ -120,16 +121,15 @@ interface RowValueProps<Value extends string> extends MenuProps {
 
 /** A value of a row's item, by its words, which fade in as they change, on the button of a menu where the person may give the item another. */
 export function RowValue<Value extends string>(props: RowValueProps<Value>) {
-  return props.values.length === 0 ? (
-    <ChangingText value={props.words[props.value]} />
-  ) : (
-    <ValueMenu {...props} />
-  );
+  const hasMenu = props.values.length > 0;
+  const text = useChangingText(props.words[props.value], hasMenu);
+  return hasMenu ? <ValueMenu {...props} text={text} /> : text;
 }
 
-/** The menu of the values that the person may give the item of a row, of which the one that it holds is ticked. */
+/** The menu of the values that the person may give the item of a row, of which the one that it holds is ticked, on a button of `text`, the words of that one. */
 function ValueMenu<Value extends string>({
   label,
+  text,
   value,
   values,
   words,
@@ -137,7 +137,7 @@ function ValueMenu<Value extends string>({
   isPending,
   isDisabled = false,
   ...menu
-}: RowValueProps<Value>) {
+}: RowValueProps<Value> & { readonly text: ReactNode }) {
   const { button, isOpen, onOpenChange } = useMenu(menu);
   return (
     <Dropdown isOpen={isOpen} onOpenChange={onOpenChange}>
@@ -149,7 +149,7 @@ function ValueMenu<Value extends string>({
         isPending={isPending}
         isDisabled={isDisabled}
       >
-        <ChangingText value={words[value]} />
+        {text}
         {isPending ? (
           <Spinner aria-hidden size="sm" color="current" />
         ) : (

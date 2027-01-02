@@ -4,6 +4,7 @@ import { act } from 'react';
 import { expect, test, vi } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { moveClock } from '../../tests/window/clock';
+import { expectDisabled, expectWorking } from '../../tests/window/controls';
 import {
   acmeAs,
   acmeWithout,
@@ -24,11 +25,13 @@ import {
   roleButtonOf,
   rowOf,
   rowsShown,
+  searchFor,
   tabDrawn,
   ZOE,
 } from '../../tests/window/invitations';
 import { toastOf } from '../../tests/window/page';
 import { choosesIn, menuOf } from '../../tests/window/row_menus';
+import type { StandInShell } from '../../tests/window/shell';
 import { reduceMotion } from '../../tests/window/system';
 import { sends } from '../../tests/window/table';
 import { workspaceRead, workspaceUpdated } from '../../tests/window/window_frame_reads';
@@ -97,15 +100,20 @@ test('invitations_018_one_that_was_gone_already_is_cancelled_as_the_person_asked
   await expectCancelledBy(NO_SUCH);
 });
 
+/** Has the person be allowed to cancel no invitation, with which the confirmation that is open goes, and then again. */
+async function permissionGoesAndComesBack(shell: StandInShell): Promise<void> {
+  shell.replies(BY_ID, workspaceRead(acmeWithout('invitations.cancel')), workspaceRead(acmeAs('owner')));
+  await sends(shell, workspaceUpdated(ACME.id));
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  await sends(shell, workspaceUpdated(ACME.id));
+}
+
 test('invitations_018_the_confirmation_goes_where_the_person_may_cancel_it_no_more_and_doesnt_come_back', async () => {
   const shell = await invitationsOf([ZOE]);
   await choosesIn(actionsButtonOf(ZOE), 'Cancel invitation');
   await screen.findByRole('alertdialog');
-  shell.replies(BY_ID, workspaceRead(acmeWithout('invitations.cancel')), workspaceRead(acmeAs('owner')));
 
-  await sends(shell, workspaceUpdated(ACME.id));
-  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-  await sends(shell, workspaceUpdated(ACME.id));
+  await permissionGoesAndComesBack(shell);
 
   expect(await menuOf(actionsButtonOf(ZOE))).toEqual(['Send again', '—', 'Cancel invitation']);
   expect(screen.queryByRole('alertdialog')).toBeNull();
@@ -118,6 +126,41 @@ test('invitations_018_the_confirmation_goes_where_the_role_of_the_invitation_is_
   shell.replies(BY_ID, workspaceRead(acmeAs('admin')));
 
   await sends(shell, workspaceUpdated(ACME.id));
+
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+});
+
+test('invitations_016_a_cancellation_whose_confirmation_went_is_under_way_in_the_row_and_isnt_asked_again', async () => {
+  const shell = await invitationsOf([ZOE, INVITEE]);
+  shell.replies(CANCEL, { kind: 'waits' });
+  await choosesIn(actionsButtonOf(ZOE), 'Cancel invitation');
+  await userEvent.click(await screen.findByRole('button', { name: 'Cancel invitation' }));
+
+  await permissionGoesAndComesBack(shell);
+
+  expectWorking(actionsButtonOf(ZOE) as HTMLElement, true);
+  expectDisabled(roleButtonOf(ZOE) as HTMLElement, true);
+  expectWorking(actionsButtonOf(INVITEE) as HTMLElement, false);
+  await act(async () => shell.answerWaiting(CANCEL, INTERNAL_ERROR));
+  expect(toastOf("Couldn't cancel the invitation")).toBeDefined();
+  expectWorking(actionsButtonOf(ZOE) as HTMLElement, false);
+  expectDisabled(roleButtonOf(ZOE) as HTMLElement, false);
+});
+
+test('invitations_018_the_confirmation_goes_also_where_a_search_leaves_out_one_that_comes_to_offer_such_a_role', async () => {
+  const shell = await tabDrawn({ role: 'admin' }, pageOf(null, ZOE));
+  await rowsShown(1);
+  shell.replies(INVITATION, { kind: 'waits' });
+  await sends(shell, invitationFrame('invitation.updated', ZOE));
+  shell.replies(INVITATIONS, { kind: 'waits' });
+  await searchFor('sam');
+  await choosesIn(actionsButtonOf(ZOE), 'Cancel invitation');
+  await screen.findByRole('alertdialog');
+  await act(async () => shell.answerNewestWaiting(INVITATIONS, pageOf(null)));
+  expect(screen.queryByText('zoe@example.com')).toBeNull();
+  expect(screen.getByRole('alertdialog')).toBeDefined();
+
+  await act(async () => shell.answerWaiting(INVITATION, invitationRead(ZOE, { role: 'admin' })));
 
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
 });

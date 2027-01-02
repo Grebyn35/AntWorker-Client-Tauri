@@ -32,7 +32,9 @@ async function countMembers(id: string): Promise<number | null> {
 
 /** The section, whose button asks before `workspace` is deleted, and says of how many members. */
 export function Delete({ workspace: { id, name }, giveFocus }: EndingProps) {
-  const { ends } = useOpenWorkspace();
+  const { ends, changes } = useOpenWorkspace();
+  /** The name of what is under way until it has ended, also once the section has gone and come back. */
+  const ending = `deletion ${id}`;
   const untilSessionEnds = useUntilSessionEnds();
   const [members, setMembers] = useState<number | null>(null);
   const [isCounting, setCounting] = useState(false);
@@ -56,7 +58,11 @@ export function Delete({ workspace: { id, name }, giveFocus }: EndingProps) {
     <Section title={say.deleteWorkspace}>
       <SectionLine>{say.whatDeletingEnds}</SectionLine>
       <div className="flex">
-        <Button variant="secondary" isPending={isCounting} onPress={({ target }) => void ask(target)}>
+        <Button
+          variant="secondary"
+          isPending={isCounting || changes.changing.has(ending)}
+          onPress={({ target }) => void ask(target)}
+        >
           {say.deleteWorkspace}
         </Button>
       </div>
@@ -68,7 +74,7 @@ export function Delete({ workspace: { id, name }, giveFocus }: EndingProps) {
         title={say.deleteThis(name)}
         line={members === null ? say.deletedForEveryone : say.deletedForEach(members)}
         confirm={say.deleteWorkspace}
-        act={deletes}
+        act={() => changes.during(ending, deletes)}
         failedTitle={say.couldntDelete(name)}
         // A toast stays past the session, so it names no workspace (ARCH-13).
         goneTitle={say.couldntDeleteIt}

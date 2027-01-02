@@ -1,6 +1,6 @@
 // What the person does with a member of the workspace from their row: gives them another role, hands the
 // workspace over to them, and removes them, the last two after a confirmation (`App-02-Members-states.dc.html`,
-// `App-15-Transfer-ownership.dc.html`, `Dlg-06-Confirmations.dc.html`, MEMBERS-020 to MEMBERS-025).
+// `App-15-Transfer-ownership.dc.html`, `Dlg-06-Confirmations.dc.html`, MEMBERS-020 to MEMBERS-026).
 
 import { type ComponentProps, type ReactNode, useState } from 'react';
 import type { Member, Role } from '../contract';
@@ -27,14 +27,15 @@ const CHANGE = 'PATCH /v1/workspaces/{workspace_id}/members/{user_id}';
 const TRANSFER = 'POST /v1/workspaces/{workspace_id}/transfer';
 const REMOVE = 'DELETE /v1/workspaces/{workspace_id}/members/{user_id}';
 
-/** What the person may do with one member now, and whether a change of the member's role is under way. */
+/** What the person may do with one member now, and what of that is under way. */
 export interface Actions {
   /** The roles that they may give the member, where there is another than the one that the member has, or none. */
   readonly roles: readonly Role[];
   readonly giveRole: (role: Role) => void;
   /** What else they may do with the member, in the order of the row's menu: each asks first. */
   readonly others: readonly RowAction[];
-  readonly isChanging: boolean;
+  /** What was asked of the member and is under way: a change of their role, or what the row's other menu asked. */
+  readonly underWay: 'role' | 'other' | null;
 }
 
 /** What the page gives for what the person does. */
@@ -50,13 +51,16 @@ interface Does {
   readonly giveFocus: () => void;
 }
 
-/** What gives a member another role, and whether that is under way of one, also since before the page showed. */
-function useRoleChanges({ workspace, live, changes: { changing, change } }: Does) {
-  /** The name of the change of the role of `member`, who may be a member of another workspace of the person's too. */
-  const nameOf = ({ user_id }: Member): string => `role ${workspace.id} ${user_id}`;
-  const giveRole = (member: Member, role: Role): void => {
+/** The name under which `what`, asked of `member`, is under way, which holds the workspace, since they may be a member of another of the person's too. */
+const nameOf = (what: What | 'role', { workspace }: Pick<Does, 'workspace'>, { user_id }: Member): string =>
+  `${what} ${workspace.id} ${user_id}`;
+
+/** What gives a member another role. */
+function useRoleChanges(does: Does) {
+  const { workspace, live, changes } = does;
+  return (member: Member, role: Role): void => {
     const path = { workspace_id: workspace.id, user_id: member.user_id };
-    change(nameOf(member), () =>
+    changes.change(nameOf('role', does, member), () =>
       changeRow(live, member.user_id, {
         read: () => send({ operation: MEMBER, path }),
         isAsShown: (now) => now.role === member.role,
@@ -66,7 +70,6 @@ function useRoleChanges({ workspace, live, changes: { changing, change } }: Does
       }),
     );
   };
-  return { giveRole, isChanging: (member: Member): boolean => changing.has(nameOf(member)) };
 }
 
 /** What the person is asked about a member. */
@@ -75,8 +78,9 @@ type What = 'transfer' | 'removal';
 /** What a question says, and what its button does. */
 type Question = Omit<ComponentProps<typeof Confirmation>, 'isOpen' | 'onClose'>;
 
-/** The two questions, each of a member. */
-function useQuestions({ workspace, you, live }: Does): Readonly<Record<What, (member: Member) => Question>> {
+/** The two questions, each of a member. What one began is under way until it has ended, also once the question has gone. */
+function useQuestions(does: Does): Readonly<Record<What, (member: Member) => Question>> {
+  const { workspace, you, live, changes } = does;
   const transfer = useTransfer(workspace);
   const untilSessionEnds = useUntilSessionEnds();
   const transfers = async (member: Member): Promise<() => void> => {
@@ -115,7 +119,7 @@ function useQuestions({ workspace, you, live }: Does): Readonly<Record<What, (me
       title: say.makeThemOwner(member.name, workspace.name),
       line: say.ownerCan(member.name),
       confirm: say.transferOwnership,
-      act: () => transfers(member),
+      act: () => changes.during(nameOf('transfer', does, member), () => transfers(member)),
       failedTitle: say.couldntTransfer,
     }),
     removal: (member) => ({
@@ -124,7 +128,7 @@ function useQuestions({ workspace, you, live }: Does): Readonly<Record<What, (me
       title: say.removeThem(member.name, workspace.name),
       line: say.losesAccess(member.name),
       confirm: say.remove,
-      act: () => removes(member),
+      act: () => changes.during(nameOf('removal', does, member), () => removes(member)),
       failedTitle: say.couldntRemove(member.name),
       // A toast stays past the session, so it names no member (ARCH-13).
       goneTitle: say.couldntRemoveThem,
@@ -141,18 +145,18 @@ export function useActions(does: Does): {
   readonly actionsOf: (member: Member) => Actions;
   readonly dialog: ReactNode;
 } {
-  const { you, live, moving, giveFocus } = does;
+  const { you, live, moving, changes, giveFocus } = does;
   const maySend = useMaySend();
   const below = useRolesBelow();
-  const { giveRole, isChanging } = useRoleChanges(does);
+  const giveRole = useRoleChanges(does);
   const questions = useQuestions(does);
   const [asked, setAsked] = useState<{ readonly what: What; readonly member: Member } | null>(null);
   const { isOpen, open, close } = useOpened(giveFocus);
   // The person's own row can show a role from before theirs changed, which then ranks below the one that they have.
   const mayActOn = ({ user_id, role }: Member): boolean => user_id !== you && below.includes(role);
   const may: Readonly<Record<What, boolean>> = { transfer: maySend(TRANSFER), removal: maySend(REMOVE) };
-  /** `member`, as their row shows them now, or as the person was asked about them, where it has gone. */
-  const nowOf = (member: Member): Member => live.rowOf(member.user_id) ?? member;
+  /** `member` as the list knows them now, also where no row shows them, or as the person was asked about them, where it doesn't. */
+  const nowOf = (member: Member): Member => live.known(member.user_id) ?? member;
   if (isOpen && asked !== null && !(may[asked.what] && mayActOn(nowOf(asked.member)))) {
     // The question goes with the permission, or as the member ranks below the person no more, and doesn't come back with either.
     close();
@@ -160,6 +164,14 @@ export function useActions(does: Does): {
   const asks = (what: What, member: Member) => (button: Element | null) => {
     setAsked({ what, member });
     open(button);
+  };
+  const isUnderWay = (what: What | 'role', member: Member): boolean =>
+    changes.changing.has(nameOf(what, does, member));
+  const underWayOf = (member: Member): Actions['underWay'] => {
+    if (isUnderWay('role', member)) {
+      return 'role';
+    }
+    return isUnderWay('transfer', member) || isUnderWay('removal', member) ? 'other' : null;
   };
   const actionsOf = (member: Member): Actions => {
     const offered = mayActOn(member) && moving.get(member.user_id) !== 'out';
@@ -185,7 +197,7 @@ export function useActions(does: Does): {
       roles: offered && below.length > 1 && maySend(CHANGE) ? below : [],
       giveRole: (role) => giveRole(member, role),
       others,
-      isChanging: isChanging(member),
+      underWay: underWayOf(member),
     };
   };
   const dialog =

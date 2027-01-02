@@ -110,17 +110,26 @@ export function CellBar({ width }: { readonly width: string }) {
   return <Skeleton animationType="none" className={`h-2.5 max-w-full rounded-pill ${width}`} />;
 }
 
-/** `value`, a text of a row, which fades in each time that it takes the place of another (`Motion-02-Moments.dc.html`). */
-export function ChangingText({ value }: { readonly value: string }) {
-  const [shown, setShown] = useState({ value, changed: false });
-  if (value !== shown.value) {
-    setShown({ value, changed: true });
+/**
+ * `value`, a text of a row, which fades in each time that it takes the place of another
+ * (`Motion-02-Moments.dc.html`), also where it moves as it does, as onto the button of a menu, which
+ * `isOnButton` says, and not where it moves alone.
+ */
+export function useChangingText(value: string, isOnButton = false): ReactNode {
+  const [shown, setShown] = useState({ value, isOnButton, changed: false });
+  if (value !== shown.value || isOnButton !== shown.isOnButton) {
+    setShown({ value, isOnButton, changed: value !== shown.value });
   }
   return (
     <span key={value} className={shown.changed ? 'motion-fade-in' : undefined}>
       {value}
     </span>
   );
+}
+
+/** A text of a row, as {@link useChangingText} gives it. */
+export function ChangingText({ value }: { readonly value: string }) {
+  return useChangingText(value);
 }
 
 /** What a list says in its place where nothing was found, with the button that goes back. */

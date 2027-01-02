@@ -29,7 +29,9 @@ import {
   roleButtonOf,
   roleChanged,
   rolesNow,
+  rowOf,
   sends,
+  ZOE,
 } from '../../tests/window/members';
 import { toastOf, tooltip } from '../../tests/window/page';
 import { reduceMotion } from '../../tests/window/system';
@@ -110,15 +112,21 @@ test('members_020_the_button_of_the_actions_has_a_tooltip', async () => {
 });
 
 test('members_020_the_members_role_is_ticked_in_a_menu_that_its_button_names_and_a_choice_of_it_sends_nothing', async () => {
-  const shell = await managed([MIA]);
-  await userEvent.click(roleButtonOf(MIA) as HTMLElement);
-  const menu = await screen.findByRole('menu', { name: 'Member, role of Mia Member' });
-  const ticked = within(menu).getAllByRole('menuitemradio', { checked: true });
-  expect(ticked.map((row) => row.textContent)).toEqual(['Member']);
+  const shell = await managed([MIA, ADAM]);
+  for (const [member, name, role] of [
+    [MIA, 'Member, role of Mia Member', 'Member'],
+    [ADAM, 'Admin, role of Adam Admin', 'Admin'],
+  ] as const) {
+    await userEvent.click(roleButtonOf(member) as HTMLElement);
+    const menu = await screen.findByRole('menu', { name });
+    const ticked = within(menu).getAllByRole('menuitemradio', { checked: true });
+    expect(ticked.map((row) => row.textContent)).toEqual([role]);
 
-  await userEvent.click(ticked[0] as HTMLElement);
+    await userEvent.click(ticked[0] as HTMLElement);
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  }
+
   await settled();
-
   expect(shell.requestsOf(MEMBER)).toEqual([]);
 });
 
@@ -195,15 +203,23 @@ test('members_021_the_row_of_a_member_who_gets_another_role_than_the_filters_goe
 });
 
 test('members_021_where_someone_changed_the_role_meanwhile_nothing_is_changed_and_the_row_shows_it', async () => {
-  const shell = await managed([{ ...ADAM, role: 'member' }]);
-  shell.replies(MEMBER, memberRead(ADAM));
+  // The role that the person chose, and another.
+  for (const [role, words] of [
+    ['admin', 'Admin'],
+    ['owner', 'Owner'],
+  ] as const) {
+    const shell = await managed([{ ...ADAM, role: 'member' }]);
+    shell.replies(MEMBER, memberRead(ADAM, { role }));
 
-  await choosesIn(roleButtonOf(ADAM), 'Admin');
+    await choosesIn(roleButtonOf(ADAM), 'Admin');
 
-  await waitFor(() => expect(rolesNow()).toEqual(['Admin']));
-  expect(shell.requestsOf(CHANGE)).toEqual([]);
-  expectWorking(roleButtonOf(ADAM) as HTMLElement, false);
-  expect(screen.queryByRole('alertdialog')).toBeNull();
+    await waitFor(() => expect(rolesNow()).toEqual([words]));
+    await settled();
+    expect(shell.requestsOf(CHANGE)).toEqual([]);
+    expect(within(rowOf(ADAM) as HTMLElement).queryByRole('status', { hidden: true })).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('members_021_where_the_version_was_changed_since_the_member_is_read_again_and_nothing_is_said', async () => {
@@ -281,6 +297,25 @@ test('members_023_where_the_member_is_no_more_their_row_goes_too', async () => {
 
     await expectToastOf(NO_SUCH, "Couldn't change the role");
     expect(namesNow()).toEqual(['Adam Admin']);
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('shell_155_one_who_joins_again_before_a_change_of_their_role_is_refused_keeps_their_new_row', async () => {
+  for (const operation of [MEMBER, CHANGE] as const) {
+    const shell = await managed([MIA, ADAM]);
+    reduceMotion();
+    shell.replies(MEMBER, mia(7));
+    shell.replies(operation, { kind: 'waits' });
+    await choosesIn(roleButtonOf(MIA), 'Admin');
+    await waitFor(() => expect(shell.requestsOf(operation)).toHaveLength(1));
+    shell.replies(MEMBER, memberRead(MIA, { joined_at: ZOE.joined_at }));
+    await sends(shell, memberFrame('member.left', MIA), memberFrame('member.joined', MIA));
+
+    await act(async () => shell.answerWaiting(operation, NO_SUCH));
+
+    await expectToastOf(NO_SUCH, "Couldn't change the role");
+    expect(namesNow()).toEqual(['Mia Member', 'Adam Admin']);
     undrawAndRemoveStandInShell();
   }
 });
