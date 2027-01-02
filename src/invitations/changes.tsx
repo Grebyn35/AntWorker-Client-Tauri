@@ -6,8 +6,9 @@ import { type ReactNode, useRef, useState } from 'react';
 import type { Invitation, Role } from '../contract';
 import {
   Confirmation,
-  ifMatch,
+  changeRow,
   type LiveList,
+  type RowAction,
   refusedAs,
   type SendFailure,
   send,
@@ -29,10 +30,8 @@ export interface Actions {
   /** The roles that they may have it offer, where there is another than the one that it offers, or none. */
   readonly roles: readonly Role[];
   readonly giveRole: (role: Role) => void;
-  /** What sends it again, or `null` where they may not. */
-  readonly sendAgain: (() => void) | null;
-  /** What asks whether to cancel it, by the menu that a button opened, or `null` where they may not. */
-  readonly cancel: ((button: Element | null) => void) | null;
+  /** What else they may do with it, in the order of its menu: send it again, and cancel it, which asks first. */
+  readonly others: readonly RowAction[];
   /** What was asked of it and is under way: a change of its role, or that it is sent again. */
   readonly underWay: 'role' | 'sent' | null;
 }
@@ -71,29 +70,21 @@ function useChangesOfRows({ workspace, live, countAgain }: Does) {
     }
     toastFailure(title, failure);
   };
-  /** Has `invitation` offer `next` where it still offers the role that its row shows, and otherwise shows what it offers now (UI-06). */
-  const changeRole = async (invitation: Invitation, next: Role): Promise<void> => {
-    const path = pathOf(workspace, invitation);
-    const readAt = live.sends();
-    const { body: now, etag } = await send({ operation: INVITATION, path });
-    live.answered(named(now), readAt);
-    if (now.role !== invitation.role) {
-      return;
-    }
-    const changedAt = live.sends();
-    const { body } = await send({ operation: CHANGE, path, body: { role: next }, ...ifMatch(etag) });
-    live.answered(named(body), changedAt);
+  /** An answer that holds an invitation, as the area holds it. */
+  const answered = async (answer: Promise<{ readonly body: Invitation; readonly etag?: string }>) => {
+    const { body, ...version } = await answer;
+    return { ...version, body: named(body) };
   };
-  const giveRole = (invitation: Invitation, next: Role): void =>
+  const giveRole = (invitation: Invitation, next: Role): void => {
+    const path = pathOf(workspace, invitation);
     change(role(invitation.id), () =>
-      changeRole(invitation, next).catch((failure: SendFailure) => {
-        if (refusedAs(failure, 'request.precondition_failed')) {
-          live.changed(invitation.id, false);
-        } else {
-          failed(invitation, say.couldntChangeRole, failure);
-        }
-      }),
+      changeRow(live, invitation.id, {
+        read: () => answered(send({ operation: INVITATION, path })),
+        isAsShown: (now) => now.role === invitation.role,
+        change: (version) => answered(send({ operation: CHANGE, path, body: { role: next }, ...version })),
+      }).catch((failure: SendFailure) => failed(invitation, say.couldntChangeRole, failure)),
     );
+  };
   const sendAgain = (invitation: Invitation): void =>
     change(sent(invitation.id), async () => {
       const at = live.sends();
@@ -181,12 +172,30 @@ export function useActions(does: Does): {
   const { ask, isCancelled, dialog } = useCancelling(does, mayCancel);
   const actionsOf = (invitation: Invitation): Actions => {
     const mayAct = below.includes(invitation.role) && !isCancelled(invitation);
+    const others: RowAction[] = [];
+    if (mayAct && maySend(SEND_AGAIN)) {
+      others.push({
+        id: 'again',
+        icon: 'Mail',
+        words: say.sendAgain,
+        takesAway: false,
+        act: () => sendAgain(invitation),
+      });
+    }
+    if (mayAct && mayCancel(invitation)) {
+      others.push({
+        id: 'cancel',
+        icon: 'Xmark',
+        words: say.cancelInvitation,
+        takesAway: true,
+        act: (button) => ask(invitation, button),
+      });
+    }
     return {
       // Shown only where there is another role to switch to (`Flow-04-Members.dc.html`).
       roles: mayAct && below.length > 1 && maySend(CHANGE) ? below : [],
       giveRole: (role) => giveRole(invitation, role),
-      sendAgain: mayAct && maySend(SEND_AGAIN) ? () => sendAgain(invitation) : null,
-      cancel: mayAct && mayCancel(invitation) ? (button) => ask(invitation, button) : null,
+      others,
       underWay: underWayOf(invitation),
     };
   };

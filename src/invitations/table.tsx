@@ -1,28 +1,17 @@
 // The table of a workspace's invitations, a row for each, with the menus of what the person may do with it,
 // and the still bars of its place (SHELL-092, `App-03-Invitations.dc.html`, `App-04-Invitations-states.dc.html`).
 
-import { type ReactNode, useState } from 'react';
-import {
-  buttonVariants,
-  Dropdown,
-  Icons,
-  Label,
-  Skeleton,
-  Spinner,
-  StatusPill,
-  Table,
-  Tooltip,
-} from '../components';
+import type { ReactNode } from 'react';
+import { Skeleton, StatusPill, Table } from '../components';
 import type { Invitation, Role } from '../contract';
 import {
   CellBar,
-  ChangingText,
-  type LostFocus,
   type Moving,
   PersonPicture,
+  RowMenu,
+  type RowMenuFocus,
+  RowValue,
   rowMotion,
-  useGivesFocusOn,
-  useLosesFocus,
 } from '../shell';
 import type { SomeoneNamed } from '../workspaces';
 import type { Actions } from './changes';
@@ -84,118 +73,6 @@ function InvitationsTable({
   );
 }
 
-/** What a menu of a row takes beside what it offers. */
-interface MenuProps {
-  /** Gives focus to the list's first control, as the menu goes while it is open, with its row or without it. */
-  readonly giveFocus: () => void;
-  /** What holds the focus that the menu's button takes with it as it goes. */
-  readonly focus: LostFocus;
-}
-
-/** Whether a menu of a row is open, with its button. The focus of either goes on as it goes (UI-10). */
-function useMenu({ giveFocus, focus }: MenuProps) {
-  const button = useLosesFocus(focus);
-  const [isOpen, onOpenChange] = useState(false);
-  useGivesFocusOn(isOpen, button, giveFocus);
-  return { button, isOpen, onOpenChange };
-}
-
-/** The menu of the roles that the person may have `invitation` offer, of which it offers one, on a button of that role's words. */
-function RoleMenu({
-  invitation: { email, role },
-  actions: { roles, giveRole, underWay },
-  ...menu
-}: MenuProps & { readonly invitation: Invitation; readonly actions: Actions }) {
-  const { button, isOpen, onOpenChange } = useMenu(menu);
-  return (
-    <Dropdown isOpen={isOpen} onOpenChange={onOpenChange}>
-      <Dropdown.Trigger
-        ref={button}
-        // The one word of a role never breaks, where a cell's words may.
-        className={`${buttonVariants({ variant: 'quiet', size: 'sm' })} -ml-3 whitespace-nowrap [overflow-wrap:normal]`}
-        aria-label={say.roleOffered(ROLE_WORDS[role], email)}
-        isPending={underWay === 'role'}
-        isDisabled={underWay === 'sent'}
-      >
-        <ChangingText value={ROLE_WORDS[role]} />
-        {underWay === 'role' ? (
-          <Spinner aria-hidden size="sm" color="current" />
-        ) : (
-          <Icons.NavArrowDown width={14} height={14} />
-        )}
-      </Dropdown.Trigger>
-      <Dropdown.Popover placement="bottom start">
-        <Dropdown.Menu
-          selectionMode="single"
-          disallowEmptySelection
-          selectedKeys={[role]}
-          onAction={(key) => {
-            const chosen = roles.find((each) => each === key);
-            if (chosen !== undefined && chosen !== role) {
-              giveRole(chosen);
-            }
-          }}
-        >
-          {roles.map((each) => (
-            <Dropdown.Item key={each} id={each} textValue={ROLE_WORDS[each]}>
-              <Label>{ROLE_WORDS[each]}</Label>
-              <Dropdown.ItemIndicator />
-            </Dropdown.Item>
-          ))}
-        </Dropdown.Menu>
-      </Dropdown.Popover>
-    </Dropdown>
-  );
-}
-
-/** The menu of what else the person may do with the invitation to `email`: send it again, and cancel it. */
-function ActionsMenu({
-  email,
-  actions: { sendAgain, cancel, underWay },
-  ...menu
-}: MenuProps & { readonly email: string; readonly actions: Actions }) {
-  const { button, isOpen, onOpenChange } = useMenu(menu);
-  return (
-    <Dropdown isOpen={isOpen} onOpenChange={onOpenChange}>
-      <Tooltip>
-        <Dropdown.Trigger
-          ref={button}
-          className={buttonVariants({ variant: 'quiet', size: 'sm' })}
-          aria-label={say.actionsFor(email)}
-          isPending={underWay === 'sent'}
-          isDisabled={underWay === 'role'}
-        >
-          {underWay === 'sent' ? <Spinner aria-hidden size="sm" color="current" /> : <Icons.MoreHoriz />}
-        </Dropdown.Trigger>
-        <Tooltip.Content>{say.actions}</Tooltip.Content>
-      </Tooltip>
-      <Dropdown.Popover placement="bottom end">
-        {/* The button that opens it names it. */}
-        <Dropdown.Menu>
-          {sendAgain === null ? null : (
-            <Dropdown.Item id="again" textValue={say.sendAgain} onAction={sendAgain}>
-              <Icons.Mail />
-              <Label>{say.sendAgain}</Label>
-            </Dropdown.Item>
-          )}
-          {sendAgain === null || cancel === null ? null : <Dropdown.Separator />}
-          {cancel === null ? null : (
-            <Dropdown.Item
-              id="cancel"
-              textValue={say.cancelInvitation}
-              variant="danger"
-              onAction={() => cancel(button.current)}
-            >
-              <Icons.Xmark />
-              <Label>{say.cancelInvitation}</Label>
-            </Dropdown.Item>
-          )}
-        </Dropdown.Menu>
-      </Dropdown.Popover>
-    </Dropdown>
-  );
-}
-
 /** Who invited someone: their picture and their name, that they left, a bar while they are read, or nothing. */
 function InvitedBy({ inviter }: { readonly inviter: SomeoneNamed }) {
   switch (inviter) {
@@ -229,7 +106,7 @@ function Expiry({ at }: { readonly at: string }) {
 }
 
 /** What the table of the invitations takes. */
-interface RowsProps extends MenuProps {
+interface RowsProps extends RowMenuFocus {
   readonly invitations: readonly Invitation[];
   readonly actionsOf: (invitation: Invitation) => Actions;
   /** Who invited someone, by their ID. */
@@ -268,11 +145,16 @@ export function Rows({
           <span className="min-w-0 text-ink">{email}</span>
         </Table.Cell>
         <Table.Cell className={CELL}>
-          {actions.roles.length === 0 ? (
-            <ChangingText value={ROLE_WORDS[role]} />
-          ) : (
-            <RoleMenu invitation={invitation} actions={actions} {...menu} />
-          )}
+          <RowValue
+            label={say.roleOffered(ROLE_WORDS[role], email)}
+            value={role}
+            values={actions.roles}
+            words={ROLE_WORDS}
+            onChoose={actions.giveRole}
+            isPending={actions.underWay === 'role'}
+            isDisabled={actions.underWay === 'sent'}
+            {...menu}
+          />
         </Table.Cell>
         <Table.Cell className={CELL}>
           <InvitedBy inviter={inviter === null ? 'no_member' : personOf(inviter)} />
@@ -281,9 +163,14 @@ export function Rows({
           <Expiry at={expires_at} />
         </Table.Cell>
         <Table.Cell className={CELL}>
-          {actions.sendAgain === null && actions.cancel === null ? null : (
-            <ActionsMenu email={email} actions={actions} {...menu} />
-          )}
+          <RowMenu
+            label={say.actionsFor(email)}
+            tooltip={say.actions}
+            actions={actions.others}
+            isPending={actions.underWay === 'sent'}
+            isDisabled={actions.underWay === 'role'}
+            {...menu}
+          />
         </Table.Cell>
       </Table.Row>
     );

@@ -2,30 +2,19 @@
 // of its place (SHELL-092, FILE_LIST-001, FILE_LIST-002, `App-05-Files.dc.html`,
 // `App-06-Files-states.dc.html`, `Acct-07-Your-files.dc.html`).
 
-import { type ReactNode, useState } from 'react';
-import {
-  buttonVariants,
-  Dropdown,
-  formatDate,
-  formatSize,
-  Icons,
-  Label,
-  Skeleton,
-  StatusPill,
-  Table,
-  Tooltip,
-} from '../components';
+import type { ReactNode } from 'react';
+import { formatDate, formatSize, Skeleton, StatusPill, Table } from '../components';
 import {
   CellBar,
   copyLink,
   FileName,
-  type LostFocus,
   type Moving,
+  type RowAction,
+  RowMenu,
+  type RowMenuFocus,
   rowMotion,
   type Upload,
   UploadName,
-  useGivesFocusOn,
-  useLosesFocus,
 } from '../shell';
 import type { Deletion } from './delete_file';
 import type { Downloading } from './download_file';
@@ -120,62 +109,29 @@ function FilesTable({
   );
 }
 
-/** What the menu of a file takes. */
-interface ActionsProps {
-  readonly file: ListedFile;
-  /** What `Delete` does, which takes the menu's button, or `null` where the row offers no deletion. */
-  readonly onDelete: ((button: Element | null) => void) | null;
-  /** Gives focus to the list's first control, as the row goes while the menu is open. */
-  readonly giveFocus: () => void;
-  /** What holds the focus that the menu's button takes with it as its row goes. */
-  readonly focus: LostFocus;
-}
-
 /**
- * The menu of what the person may do with `file` beside its download, which its button opens: a public
- * file gives its link (FILE_LIST-018, FILE_LIST-019).
+ * What the person may do with `file` beside its download: a public file gives its link, and `onDelete` is what
+ * `Delete` does, which takes the menu's button, or `null` where the row offers no deletion (FILE_LIST-018,
+ * FILE_LIST-019).
  */
-function Actions({ file: { name, visibility, content_url }, onDelete, giveFocus, focus }: ActionsProps) {
-  const button = useLosesFocus(focus);
-  const [isOpen, setOpen] = useState(false);
-  useGivesFocusOn(isOpen, button, giveFocus);
-  const isPublic = visibility === 'public';
-  return (
-    <Dropdown isOpen={isOpen} onOpenChange={setOpen}>
-      <Tooltip>
-        <Dropdown.Trigger
-          ref={button}
-          className={buttonVariants({ variant: 'quiet', size: 'sm' })}
-          aria-label={say.actionsFor(name)}
-        >
-          <Icons.MoreHoriz />
-        </Dropdown.Trigger>
-        <Tooltip.Content>{say.actions}</Tooltip.Content>
-      </Tooltip>
-      <Dropdown.Popover placement="bottom end">
-        <Dropdown.Menu aria-label={say.actionsFor(name)}>
-          {isPublic ? (
-            <Dropdown.Item id="copy" textValue={say.copyPublicLink} onAction={() => copyLink(content_url)}>
-              <Icons.Link />
-              <Label>{say.copyPublicLink}</Label>
-            </Dropdown.Item>
-          ) : null}
-          {isPublic && onDelete !== null ? <Dropdown.Separator /> : null}
-          {onDelete === null ? null : (
-            <Dropdown.Item
-              id="delete"
-              textValue={say.delete}
-              variant="danger"
-              onAction={() => onDelete(button.current)}
-            >
-              <Icons.Trash />
-              <Label>{say.delete}</Label>
-            </Dropdown.Item>
-          )}
-        </Dropdown.Menu>
-      </Dropdown.Popover>
-    </Dropdown>
-  );
+function actionsOf(
+  { visibility, content_url }: ListedFile,
+  onDelete: ((button: Element | null) => void) | null,
+): readonly RowAction[] {
+  const actions: RowAction[] = [];
+  if (visibility === 'public') {
+    actions.push({
+      id: 'copy',
+      icon: 'Link',
+      words: say.copyPublicLink,
+      takesAway: false,
+      act: () => copyLink(content_url),
+    });
+  }
+  if (onDelete !== null) {
+    actions.push({ id: 'delete', icon: 'Trash', words: say.delete, takesAway: true, act: onDelete });
+  }
+  return actions;
 }
 
 /** The place of a button of a row, which the row keeps where it has no such button, as the board draws it. */
@@ -213,7 +169,7 @@ function uploadRow(upload: Upload, column: AreaColumn<never> | null, moving: Mov
 }
 
 /** What the table of the files takes. */
-interface RowsProps<F extends ListedFile> {
+interface RowsProps<F extends ListedFile> extends RowMenuFocus {
   /** The table's name. */
   readonly label: string;
   readonly column: AreaColumn<F> | null;
@@ -228,10 +184,6 @@ interface RowsProps<F extends ListedFile> {
   readonly addedRow: (row: HTMLElement | null) => void;
   /** What asks to delete a file, by the menu that a button opened, or `null` where its row offers no deletion. */
   readonly deleteOf: Deletion['askOf'];
-  /** Gives focus to the list's first control, as the row of an open menu goes. */
-  readonly giveFocus: () => void;
-  /** What holds the focus that the button of a row took with it as the row went. */
-  readonly focus: LostFocus;
   readonly foot?: ReactNode;
 }
 
@@ -243,12 +195,6 @@ interface RowsProps<F extends ListedFile> {
  */
 export function Rows<F extends ListedFile>({ label, column, uploads, files, ...props }: RowsProps<F>) {
   const { downloading, moving, added, addedRow, deleteOf, giveFocus, focus, foot } = props;
-  const actionsOf = (file: F): ReactNode => {
-    const onDelete = deleteOf(file);
-    return onDelete === null && file.visibility !== 'public' ? null : (
-      <Actions file={file} onDelete={onDelete} giveFocus={giveFocus} focus={focus} />
-    );
-  };
   const fileRows = files.map((file) => (
     <Table.Row
       key={file.id}
@@ -280,7 +226,15 @@ export function Rows<F extends ListedFile>({ label, column, uploads, files, ...p
       <Table.Cell className={CELL}>
         <span className="ml-auto flex gap-0.5">
           <ButtonPlace>{downloading.buttonOf(file)}</ButtonPlace>
-          <ButtonPlace>{actionsOf(file)}</ButtonPlace>
+          <ButtonPlace>
+            <RowMenu
+              label={say.actionsFor(file.name)}
+              tooltip={say.actions}
+              actions={actionsOf(file, deleteOf(file))}
+              giveFocus={giveFocus}
+              focus={focus}
+            />
+          </ButtonPlace>
         </span>
       </Table.Cell>
     </Table.Row>
