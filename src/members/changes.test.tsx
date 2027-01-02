@@ -162,6 +162,7 @@ test('members_021_a_choice_of_another_role_reads_the_member_and_changes_that_ver
   );
   expectWorking(roleButtonOf(MIA) as HTMLElement, true);
   expectDisabled(actionsButtonOf(MIA) as HTMLElement, true);
+  expect(within(rowOf(MIA) as HTMLElement).getAllByRole('status', { hidden: true })).toHaveLength(1);
   expectWorking(roleButtonOf(ADAM) as HTMLElement, false);
   expectDisabled(actionsButtonOf(ADAM) as HTMLElement, false);
   expect(rolesNow()).toEqual(['Member', 'Admin']);

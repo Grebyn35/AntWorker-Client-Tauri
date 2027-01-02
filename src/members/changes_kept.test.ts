@@ -137,6 +137,7 @@ test('members_017_a_change_is_under_way_in_the_row_also_where_its_workspace_open
 
 test('members_022_what_a_question_asked_for_is_under_way_in_the_row_also_as_the_page_comes_back', async () => {
   const shell = await started();
+  shell.replies(MEMBER, memberRead(MIA));
   shell.replies(REMOVE, { kind: 'waits' });
   await choosesIn(actionsButtonOf(MIA), 'Remove from workspace');
   await userEvent.click(await screen.findByRole('button', { name: 'Remove' }));

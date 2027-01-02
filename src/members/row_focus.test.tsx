@@ -4,7 +4,7 @@ import { act } from 'react';
 import { expect, test, vi } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { moveClock } from '../../tests/window/clock';
-import { aFrameDrawn, focusComesBackTo, tabTo } from '../../tests/window/controls';
+import { aFrameDrawn, closedFading, focusComesBackTo, tabTo } from '../../tests/window/controls';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   ADAM,
@@ -27,6 +27,7 @@ import {
   sends,
   ZOE,
 } from '../../tests/window/members';
+import { goesWhileItsMenuFades } from '../../tests/window/row_menus';
 import { reduceMotion } from '../../tests/window/system';
 import { workspaceRead, workspaceUpdated } from '../../tests/window/window_frame_reads';
 import { BY_ID } from '../../tests/window/workspace_again';
@@ -182,6 +183,38 @@ test('members_024_backing_out_by_a_key_gives_the_focus_back_to_the_button_that_t
       undrawAndRemoveStandInShell();
     }
   }
+});
+
+test('members_026_a_question_that_goes_while_its_menu_still_fades_gives_the_focus_back_to_the_button_that_stays', async () => {
+  for (const [words, gone] of [
+    ['Make owner', 'workspace.transfer'],
+    ['Remove from workspace', 'members.remove'],
+  ] as const) {
+    const shell = await managed([MIA, ADAM]);
+    shell.replies(BY_ID, workspaceRead(acmeAs('owner', gone)));
+
+    await goesWhileItsMenuFades(actionsButtonOf(ADAM), words, () => sends(shell, workspaceUpdated(ACME.id)));
+
+    await waitFor(() => expect(document.activeElement).toBe(actionsButtonOf(ADAM)));
+    await aFrameDrawn();
+    expect(document.activeElement).toBe(actionsButtonOf(ADAM));
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('components_048_the_focus_that_the_person_gives_another_control_while_the_menu_still_fades_stays_there', async () => {
+  await managed([MIA, ADAM]);
+  await userEvent.click(actionsButtonOf(ADAM) as HTMLElement);
+  await screen.findByRole('menu');
+  const theMenuLeaves = await closedFading(() => userEvent.keyboard('{Escape}'));
+  await userEvent.click(field());
+  expect(document.activeElement).toBe(field());
+
+  await theMenuLeaves();
+
+  await aFrameDrawn();
+  await aFrameDrawn();
+  expect(document.activeElement).toBe(field());
 });
 
 test('members_020_a_row_that_comes_has_its_menus_as_it_moves_in', async () => {

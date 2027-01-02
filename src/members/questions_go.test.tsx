@@ -1,8 +1,9 @@
-import { screen, waitFor } from '@testing-library/dom';
+import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
+import { moveClock } from '../../tests/window/clock';
 import { expectDisabled, expectWorking } from '../../tests/window/controls';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
@@ -32,6 +33,7 @@ import {
   REMOVE,
   roleButtonOf,
   roleChanged,
+  rowOf,
   searchFor,
   sends,
   TRANSFER,
@@ -115,6 +117,23 @@ test('shell_162_a_member_of_whom_the_person_is_asked_no_more_isnt_read_where_no_
   await sends(shell, memberFrame('member.updated', MIA));
 
   expect(shell.requestsOf(MEMBER)).toHaveLength(1);
+});
+
+test('members_026_a_question_stays_while_the_members_row_fades_and_once_it_has_gone', async () => {
+  const shell = await managed([MIA, ADAM]);
+  await asks(REMOVAL);
+  vi.useFakeTimers();
+
+  await sends(shell, memberFrame('member.removed', MIA));
+
+  expect(screen.getByText('member@example.com').closest('[role="row"]')?.className).toContain(
+    'motion-row-out',
+  );
+  expect(question(REMOVAL)).toBeDefined();
+  moveClock(400);
+  expect(screen.queryByText('member@example.com')).toBeNull();
+  expect(question(REMOVAL)).toBeDefined();
+  vi.useRealTimers();
 });
 
 test('members_026_a_question_stays_where_the_members_row_goes_and_is_answered_as_the_person_asked', async () => {
@@ -266,6 +285,7 @@ test('members_022_what_a_question_that_went_asked_for_is_under_way_in_the_row_an
 
     expectWorking(actionsButtonOf(member) as HTMLElement, true);
     expectDisabled(roleButtonOf(member) as HTMLElement, true);
+    expect(within(rowOf(member) as HTMLElement).getAllByRole('status', { hidden: true })).toHaveLength(1);
     await userEvent.click(actionsButtonOf(member) as HTMLElement);
     expect(screen.queryByRole('menu')).toBeNull();
     const other = member === MIA ? ADAM : MIA;

@@ -267,10 +267,10 @@ test('members_025_where_the_workspace_couldnt_be_read_again_the_question_closes_
   await waitFor(() => expect(document.activeElement).toBe(actionsButtonOf(ADAM)));
 });
 
-/** Has a person hand Acme over to Adam, which is done, and whose reads of a member after it wait. */
+/** Has a person hand Acme over to Adam, who is read as they are asked, which is done, and whose reads of a member after it wait. */
 async function handsOver(shell: StandInShell): Promise<void> {
   shell.replies(TRANSFER, ENDED);
-  shell.replies(MEMBER, { kind: 'waits' });
+  shell.replies(MEMBER, memberRead(ADAM), { kind: 'waits' });
   await asks(HANDS_OVER);
   await userEvent.click(buttonIn(HANDS_OVER, 'Transfer ownership'));
 }
@@ -283,7 +283,7 @@ test('members_025_of_the_two_the_one_whom_no_row_shows_is_not_read', async () =>
   await handsOver(shell);
 
   await waitFor(() => expect(toastOf('Adam Admin now owns Acme')).toBeDefined());
-  expect(shell.requestsOf(MEMBER)).toEqual([readOf(ADAM)]);
+  expect(shell.requestsOf(MEMBER)).toEqual([readOf(ADAM), readOf(ADAM)]);
 });
 
 test('members_025_while_a_search_holds_the_list_is_read_again_and_of_the_two_the_member_who_was_asked_about', async () => {
@@ -295,7 +295,7 @@ test('members_025_while_a_search_holds_the_list_is_read_again_and_of_the_two_the
   await handsOver(shell);
 
   await waitFor(() => expect(rolesNow()).toEqual(['Owner']));
-  expect(shell.requestsOf(MEMBER)).toEqual([readOf(ADAM)]);
+  expect(shell.requestsOf(MEMBER)).toEqual([readOf(ADAM), readOf(ADAM)]);
 });
 
 test('members_025_confirm_its_you_asks_for_the_proof_over_the_question_which_works_until_it_is_done', async () => {

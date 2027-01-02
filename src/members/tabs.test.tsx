@@ -12,7 +12,9 @@ import {
   choose,
   choosesIn,
   field,
+  MEMBER,
   MEMBERS,
+  memberRead,
   membersPage,
   membersRead,
   namesShown,
@@ -223,8 +225,9 @@ test('members_019_where_nothing_holds_the_focus_it_stays_so_as_the_tabs_come_or_
 
 test('members_026_a_question_stays_as_the_tabs_come_and_go_and_gives_the_focus_to_the_search_field', async () => {
   const page = { usePage: () => useMembersPage(Notes), list: MEMBERS } as const;
-  await pageDrawnFor(page, { workspace: acmeAs('owner') }, membersRead(ADAM, OLIVIA));
+  const shell = await pageDrawnFor(page, { workspace: acmeAs('owner') }, membersRead(ADAM, OLIVIA));
   await namesShown(2);
+  shell.replies(MEMBER, memberRead(ADAM));
   await choosesIn(actionsButtonOf(ADAM), 'Remove from workspace');
   const question = await screen.findByRole('alertdialog', { name: 'Remove Adam Admin from Acme?' });
 

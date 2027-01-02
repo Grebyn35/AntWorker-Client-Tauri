@@ -55,9 +55,11 @@ export async function aFrameDrawn(): Promise<void> {
 
 /**
  * Has `close` close the dialog, whose fade the page of a window test, which runs no animation, then
- * holds as a webview does: gives what ends the fade, with which the dialog leaves the page.
+ * holds as a webview does: gives what ends the fade, with which the dialog leaves the page. Of a dialog that
+ * opens as `close` runs, React Aria asks whether each animation is a transition, by a class that the page lacks.
  */
 export async function closedFading(close: () => Promise<unknown>): Promise<() => Promise<void>> {
+  globalThis.CSSTransition ??= class {} as never;
   const fade = deferred<void>();
   const animations = vi
     .spyOn(Element.prototype, 'getAnimations')

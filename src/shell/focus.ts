@@ -104,14 +104,16 @@ export function useLostFocus(give?: () => void, ends = false): LostFocus {
 
 /**
  * Calls `then` once `dialog` has left the page, in the frame in which React Aria gives focus back to
- * what opened it, after it did, or never, once what this gives is called.
+ * what opened it, after it did, with whether the dialog took the focus with it as it left, or never, once what
+ * this gives is called.
  */
-function onceGone(dialog: Element, then: () => void): () => void {
+function onceGone(dialog: Element, then: (tookFocus: boolean) => void): () => void {
   let frame = 0;
   const left = new MutationObserver(() => {
     if (!dialog.isConnected) {
       left.disconnect();
-      frame = requestAnimationFrame(then);
+      const tookFocus = nowhere();
+      frame = requestAnimationFrame(() => then(tookFocus));
     }
   });
   left.observe(document.body, { childList: true, subtree: true });
@@ -155,8 +157,9 @@ export function useLosesFocus<Control extends HTMLElement = HTMLButtonElement>({
  * gone with what drew it, where the element that `opener` holds as it closes, what opened it, has gone
  * from the page by then, or where `opener` holds none, as of one that is about to go (UI-10). React Aria
  * gives focus back to one that is still there, and otherwise to what it finds, such as a cell of the table
- * that the element stood in, or to nothing, where nothing held it as the dialog opened, as in the frame after
- * another dialog went: what opened the dialog then takes it. A dialog or a menu that the person has opened by
+ * that the element stood in, or another control, where what held it as the dialog opened has gone, as the row of the
+ * menu from which it was opened, or to nothing, where nothing held it then, as in the frame after another dialog
+ * went: what opened the dialog then takes it. A dialog or a menu that the person has opened by
  * then, which holds the focus, keeps it, since a menu closes as its focus is taken, but one that fades out,
  * to which a dialog that closed over it gave the focus back, is waited for. Where one
  * opens again meanwhile, what the close before waited to do is dropped.
@@ -179,13 +182,14 @@ export function useGivesFocusOn(isOpen: boolean, opener: RefObject<Element | nul
       const afterwards = (dialog: Element): void => {
         drop.current = onceGone(dialog, then);
       };
-      const then = (): void => {
+      const then = (tookFocus: boolean): void => {
         const over = document.activeElement?.closest(OVERLAY) ?? null;
         // As React Aria marks an overlay, or what it stands in, while it fades out.
         if (over?.closest('[data-exiting]')) {
           afterwards(over);
         } else if (opened?.isConnected) {
-          if (nowhere()) {
+          // Where the menu's row that held the focus as the dialog opened has gone, React Aria gives it to another control.
+          if (nowhere() || (tookFocus && over === null)) {
             (opened as HTMLElement).focus();
           }
         } else if (over === null) {
@@ -195,7 +199,7 @@ export function useGivesFocusOn(isOpen: boolean, opener: RefObject<Element | nul
       if (closes) {
         afterwards(closes);
       } else {
-        requestAnimationFrame(then);
+        requestAnimationFrame(() => then(nowhere()));
       }
     };
   }, [isOpen, opener]);

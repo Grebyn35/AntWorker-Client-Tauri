@@ -19,6 +19,7 @@ import {
   rowOf,
   ZOE,
 } from '../../tests/window/invitations';
+import { goesWhileItsMenuFades } from '../../tests/window/row_menus';
 import { reduceMotion } from '../../tests/window/system';
 import { sends } from '../../tests/window/table';
 import { workspaceRead, workspaceUpdated } from '../../tests/window/window_frame_reads';
@@ -49,6 +50,17 @@ test('invitations_011_the_focus_of_a_menus_button_goes_to_the_search_field_as_th
 
   await screen.findByText('No invitations waiting');
   await waitFor(() => expect(document.activeElement).toBe(field()));
+});
+
+test('invitations_018_a_confirmation_that_goes_while_its_menu_still_fades_gives_the_focus_back_to_the_button_that_stays', async () => {
+  const shell = await invitationsOf([ZOE, INVITEE]);
+  shell.replies(BY_ID, workspaceRead(acmeWithout('invitations.cancel')));
+
+  await goesWhileItsMenuFades(actionsButtonOf(INVITEE), 'Cancel invitation', () =>
+    sends(shell, workspaceUpdated(ACME.id)),
+  );
+
+  await waitFor(() => expect(document.activeElement).toBe(actionsButtonOf(INVITEE)));
 });
 
 test('invitations_014_where_a_menu_goes_and_its_row_stays_the_focus_of_its_button_goes_to_the_search_field', async () => {

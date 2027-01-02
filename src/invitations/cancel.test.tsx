@@ -264,6 +264,17 @@ test('invitations_018_the_confirmation_goes_where_the_invitation_comes_to_offer_
   await waitFor(() => expect(document.activeElement).toBe(field()));
 });
 
+test('invitations_018_the_confirmation_stays_while_the_row_fades_by_a_frame', async () => {
+  const shell = await invitationsOf([ZOE, INVITEE]);
+  await choosesIn(actionsButtonOf(ZOE), 'Cancel invitation');
+  await screen.findByRole('alertdialog');
+
+  await sends(shell, invitationFrame('invitation.cancelled', ZOE));
+
+  expect(screen.getByText('zoe@example.com').closest('[role="row"]')?.className).toContain('motion-row-out');
+  expect(screen.getByRole('alertdialog')).toBeDefined();
+});
+
 test('invitations_018_the_confirmation_stays_where_the_row_goes_by_a_frame_and_cancels_as_the_person_asked', async () => {
   const shell = await invitationsOf([ZOE, INVITEE]);
   reduceMotion();
