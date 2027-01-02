@@ -2,13 +2,17 @@
 // refuses for a fresh proof, with that refusal and the request's answer, which this file gives from
 // `answers.ts`, where the shell's tests of the bridge's ask for a proof take them, the answers of the
 // proof that they give, a control that holds focus as the dialog opens, the dialog's fields, buttons
-// and lines, and the dialog shown on a signed-in window, with or without the field of a code.
+// and lines, the dialog shown on a signed-in window, with or without the field of a code, and what a person
+// confirmed done while the dialog still fades out over the question.
 
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
+import { act } from 'react';
 import { expect, onTestFinished } from 'vitest';
+import type { OperationName } from '../../src/contract';
 import { send } from '../../src/shell';
 import { ENDED, OTHERS, PROOF } from './answers';
+import { closedFading } from './controls';
 import type { Reply, StandInShell } from './shell';
 import { labeledInput, PASSWORD, refusal, signedInAnew, signedInShown } from './sign_in';
 import { aSession, USER } from './start';
@@ -146,4 +150,34 @@ export async function recoveryAsked(proofs: Reply[]) {
   await userEvent.click(within(dialog()).getByRole('link', { name: 'Use a recovery code' }));
   await waitFor(() => expect(document.activeElement).toBe(recoveryField()));
   return drawn;
+}
+
+/** Types the password of the proof that the API on `shell` asks for, and takes, but for the Enter that sends it. */
+export async function provesOn(shell: StandInShell): Promise<void> {
+  shell.replies(PROVE, { ...PROVED, body: aSession });
+  await dialogShown();
+  await waitFor(() => expect(passwordOf()).toBeDefined());
+  await userEvent.type(passwordOf(), PASSWORD);
+}
+
+/**
+ * Presses the button that `acts` finds in the question that is open, and has the API on `shell` ask for a proof of
+ * its request, of `operation`, and then answer 204 while Confirm it's you still fades out over the question, which
+ * fades out after it.
+ */
+export async function doneWhileTheProofFades(
+  shell: StandInShell,
+  operation: OperationName,
+  acts: () => HTMLElement,
+): Promise<void> {
+  shell.replies(operation, PROOF, { kind: 'waits' });
+  await userEvent.click(acts());
+  await provesOn(shell);
+  const endTheProof = await closedFading(() => userEvent.keyboard('{Enter}'));
+  await waitFor(() => expect(shell.requestsOf(operation)).toHaveLength(2));
+  const endTheQuestion = await closedFading(() => act(async () => shell.answerWaiting(operation, ENDED)));
+  await endTheProof();
+  // The proof gave the focus back to the question, which still fades out.
+  await waitFor(() => expect(document.activeElement).toBe(acts()));
+  await endTheQuestion();
 }

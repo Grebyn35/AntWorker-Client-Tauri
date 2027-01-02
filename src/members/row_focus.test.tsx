@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test, vi } from 'vitest';
+import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { moveClock } from '../../tests/window/clock';
 import { aFrameDrawn, focusComesBackTo, tabTo } from '../../tests/window/controls';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
@@ -13,6 +14,7 @@ import {
   choose,
   field,
   MEMBER,
+  MEMBERS,
   MIA,
   managed,
   memberFrame,
@@ -23,6 +25,7 @@ import {
   roleButtonOf,
   rowOf,
   sends,
+  ZOE,
 } from '../../tests/window/members';
 import { reduceMotion } from '../../tests/window/system';
 import { workspaceRead, workspaceUpdated } from '../../tests/window/window_frame_reads';
@@ -148,5 +151,41 @@ test('members_024_backing_out_by_a_key_gives_the_focus_back_to_the_button_that_t
       expect(document.activeElement).toBe(actionsButtonOf(ADAM));
       undrawAndRemoveStandInShell();
     }
+  }
+});
+
+test('members_020_a_row_that_comes_has_its_menus_as_it_moves_in', async () => {
+  const shell = await managed([MIA]);
+  shell.replies(MEMBER, memberRead(ZOE));
+  await userEvent.click(field());
+
+  await sends(shell, memberFrame('member.joined', ZOE));
+
+  expect(rowOf(ZOE)?.className).toContain('motion-row-in');
+  expect([roleButtonOf(ZOE), actionsButtonOf(ZOE)]).not.toContain(null);
+});
+
+test('members_017_the_menus_go_with_the_row_of_a_member_whose_id_the_answer_gives_in_capitals', async () => {
+  const shell = await managed([{ ...MIA, user_id: MIA.user_id.toUpperCase() }, ADAM]);
+
+  await sends(shell, memberFrame('member.removed', MIA));
+
+  expect(rowOf(MIA)?.className).toContain('motion-row-out');
+  expect([roleButtonOf(MIA), actionsButtonOf(MIA)]).toEqual([null, null]);
+  expect([roleButtonOf(ADAM), actionsButtonOf(ADAM)]).not.toContain(null);
+});
+
+test('shell_161_the_focus_of_a_menus_button_goes_to_the_search_field_and_not_to_the_note_that_takes_the_rows_place', async () => {
+  for (const button of [roleButtonOf, actionsButtonOf]) {
+    const shell = await managed([MIA, ADAM], acmeAs('owner'), { kind: 'waits' });
+    await choose('Admin');
+    await userEvent.click(field());
+    await tabTo(button(ADAM) as HTMLElement);
+
+    await act(async () => shell.answerWaiting(MEMBERS, INTERNAL_ERROR));
+
+    await screen.findByRole('button', { name: 'Try again' });
+    expect(document.activeElement).toBe(field());
+    undrawAndRemoveStandInShell();
   }
 });

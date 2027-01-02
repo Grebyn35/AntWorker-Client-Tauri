@@ -38,7 +38,7 @@ import {
   ZOE,
 } from '../../tests/window/members';
 import { toastOf } from '../../tests/window/page';
-import { PROVE, PROVED } from '../../tests/window/proof';
+import { doneWhileTheProofFades, provesOn } from '../../tests/window/proof';
 import { expectToGoWithTheSession } from '../../tests/window/settings';
 import type { Reply, StandInShell } from '../../tests/window/shell';
 import { NOTHING_CHANGED, refusal } from '../../tests/window/sign_in';
@@ -291,18 +291,29 @@ test('members_025_while_a_search_holds_the_list_is_read_again_in_the_place_of_th
 
 test('members_025_confirm_its_you_asks_for_the_proof_over_the_question_which_works_until_it_is_done', async () => {
   const shell = await confirms(HANDS_OVER, PROOF, ENDED);
-  shell.replies(PROVE, PROVED);
   shell.replies(MEMBER, { kind: 'waits' });
-  const proof = await screen.findByRole('dialog', { name: "Confirm it's you" });
+  await provesOn(shell);
   const over = screen.getByRole('alertdialog', { name: HANDS_OVER, hidden: true });
   expectWorking(within(over).getByRole('button', { name: 'Transfer ownership', hidden: true }), true);
 
-  await userEvent.type(await within(proof).findByLabelText('Password'), 'a password{Enter}');
+  await userEvent.keyboard('{Enter}');
 
   await waitFor(() => expect(toastOf('Adam Admin now owns Acme')).toBeDefined());
   expect(shell.requestsOf(TRANSFER)).toHaveLength(2);
   await isGone(HANDS_OVER);
   await waitFor(() => expect(document.activeElement).toBe(field()));
+});
+
+test('members_025_the_search_field_has_the_focus_also_where_the_answer_comes_while_the_proof_still_fades', async () => {
+  const shell = await managed([MIA, ADAM, OLIVIA]);
+  shell.replies(MEMBER, { kind: 'waits' });
+  await asks(HANDS_OVER);
+
+  await doneWhileTheProofFades(shell, TRANSFER, () => buttonIn(HANDS_OVER, 'Transfer ownership'));
+
+  await isGone(HANDS_OVER);
+  await waitFor(() => expect(document.activeElement).toBe(field()));
+  expect(toastOf('Adam Admin now owns Acme')).toBeDefined();
 });
 
 test('members_025_any_other_failure_stands_in_the_question', async () => {
